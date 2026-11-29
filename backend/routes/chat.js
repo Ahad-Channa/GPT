@@ -3,6 +3,11 @@ const router = express.Router();
 const ChatMessage = require('../models/ChatMessage');
 const User = require('../models/User');
 const admin = require('../config/firebase');
+const {
+  normalizeChatLanguage,
+  getChatRoomName,
+  buildChatLanguageFilter,
+} = require('../utils/chatLanguages');
 
 // ─── Auth middleware for chat moderation ────────────────────────────────────
 // Allows: admin (with manage_chat perm OR primary admin), chat_mod, support_agent, moderator
@@ -61,11 +66,12 @@ const requirePrimaryForChat = async (req, res, next) => {
   }
 };
 
-// GET /api/chat/history - Get the last 50 chat messages, supports pagination via 'before' query
+// GET /api/chat/history - Get the last 50 chat messages for a language room, supports pagination via 'before' query
 router.get('/history', async (req, res) => {
   try {
-    const { before } = req.query;
-    const query = { isDeleted: false };
+    const { before, lang } = req.query;
+    const roomLang = normalizeChatLanguage(lang);
+    const query = { isDeleted: false, ...buildChatLanguageFilter(roomLang) };
 
     if (before) {
       const beforeMsg = await ChatMessage.findById(before);
@@ -83,6 +89,7 @@ router.get('/history', async (req, res) => {
     const formattedMessages = messages.reverse().map(msg => ({
       _id: msg._id,
       message: msg.message,
+      language: normalizeChatLanguage(msg.language),
       createdAt: msg.createdAt,
       user: msg.userId
     }));
@@ -94,10 +101,13 @@ router.get('/history', async (req, res) => {
   }
 });
 
-// GET /api/chat/all - Admin/Mod: get last 200 messages including deleted ones
+// GET /api/chat/all - Admin/Mod: get last 200 messages including deleted ones (optionally filtered by lang)
 router.get('/all', requireChatMod, async (req, res) => {
   try {
-    const messages = await ChatMessage.find()
+    const { lang } = req.query;
+    const query = lang && lang !== 'all' ? buildChatLanguageFilter(lang) : {};
+
+    const messages = await ChatMessage.find(query)
       .sort({ createdAt: -1 })
       .limit(200)
       .populate('userId', 'displayName avatarUrl role totalEarned email');
@@ -105,6 +115,7 @@ router.get('/all', requireChatMod, async (req, res) => {
     const formattedMessages = messages.reverse().map(msg => ({
       _id: msg._id,
       message: msg.message,
+      language: normalizeChatLanguage(msg.language),
       isDeleted: msg.isDeleted,
       createdAt: msg.createdAt,
       user: msg.userId
@@ -126,8 +137,10 @@ router.delete('/messages/:id', requireChatMod, async (req, res) => {
     msg.isDeleted = true;
     await msg.save();
 
-    // Emit socket event so all clients remove the message immediately
-    req.io.emit('messageDeleted', { _id: msg._id.toString() });
+    const msgLang = normalizeChatLanguage(msg.language);
+    const payload = { _id: msg._id.toString(), language: msgLang };
+    req.io.to(getChatRoomName(msgLang)).emit('messageDeleted', payload);
+    req.io.to('adminChat').emit('messageDeleted', payload);
 
     res.status(200).json({ status: 'success', message: 'Message deleted' });
   } catch (error) {
@@ -136,16 +149,29 @@ router.delete('/messages/:id', requireChatMod, async (req, res) => {
   }
 });
 
-// DELETE /api/chat/clear-all - Primary Admin only: nuke the entire active chat
+// DELETE /api/chat/clear-all - Primary Admin only: nuke active chat (all or specific language room)
 router.delete('/clear-all', requirePrimaryForChat, async (req, res) => {
   try {
+    const { lang } = req.query;
+    const isSpecificLang = Boolean(lang && lang !== 'all');
+    const filter = {
+      isDeleted: false,
+      ...(isSpecificLang ? buildChatLanguageFilter(lang) : {}),
+    };
+
     const result = await ChatMessage.updateMany(
-      { isDeleted: false },
+      filter,
       { $set: { isDeleted: true } }
     );
 
-    // Notify all connected clients to clear their chat
-    req.io.emit('chatCleared');
+    if (isSpecificLang) {
+      const targetLang = normalizeChatLanguage(lang);
+      const payload = { language: targetLang };
+      req.io.to(getChatRoomName(targetLang)).emit('chatCleared', payload);
+      req.io.to('adminChat').emit('chatCleared', payload);
+    } else {
+      req.io.emit('chatCleared', { language: 'all' });
+    }
 
     res.status(200).json({
       status: 'success',
@@ -158,13 +184,19 @@ router.delete('/clear-all', requirePrimaryForChat, async (req, res) => {
   }
 });
 
-// DELETE /api/chat/clear-recent - Admin/Mod: nuke the last 30 active messages
+// DELETE /api/chat/clear-recent - Admin/Mod: nuke the last 30 active messages (all or specific language room)
 router.delete('/clear-recent', requireChatMod, async (req, res) => {
   try {
     const limit = parseInt(req.query.count) || 30;
-    
+    const { lang } = req.query;
+    const isSpecificLang = Boolean(lang && lang !== 'all');
+    const filter = {
+      isDeleted: false,
+      ...(isSpecificLang ? buildChatLanguageFilter(lang) : {}),
+    };
+
     // Find the last N active messages
-    const recentMessages = await ChatMessage.find({ isDeleted: false })
+    const recentMessages = await ChatMessage.find(filter)
       .sort({ createdAt: -1 })
       .limit(limit);
 
@@ -180,10 +212,11 @@ router.delete('/clear-recent', requireChatMod, async (req, res) => {
       { $set: { isDeleted: true } }
     );
 
-    // Notify all connected clients for each message so we don't need frontend code changes
-    // or we could emit a new event, but emitting individual messageDeleted works perfectly
-    messageIds.forEach(id => {
-      req.io.emit('messageDeleted', { _id: id.toString() });
+    recentMessages.forEach(m => {
+      const msgLang = normalizeChatLanguage(m.language);
+      const payload = { _id: m._id.toString(), language: msgLang };
+      req.io.to(getChatRoomName(msgLang)).emit('messageDeleted', payload);
+      req.io.to('adminChat').emit('messageDeleted', payload);
     });
 
     res.status(200).json({

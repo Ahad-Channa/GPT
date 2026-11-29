@@ -3,19 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from '../contexts/ThemeContext';
 import { useCookieConsent } from '../contexts/CookieConsentContext';
-
-const LANGUAGES = [
-  { code: 'en', label: 'English', flag: '/coins/EN.png', alt: 'English Flag', triggerAlt: 'EN Flag' },
-  { code: 'de', label: 'Deutsch', flag: '/coins/DE.svg', alt: 'German Flag', triggerAlt: 'DE Flag' },
-  { code: 'fr', label: 'Français', flag: '/coins/FR.svg', alt: 'French Flag', triggerAlt: 'FR Flag' },
-  { code: 'es', label: 'Español', flag: '/coins/ES.svg', alt: 'Spanish Flag', triggerAlt: 'ES Flag' },
-  { code: 'pt', label: 'Português', flag: '/coins/PT.svg', alt: 'Portuguese Flag', triggerAlt: 'PT Flag' },
-  { code: 'it', label: 'Italiano', flag: '/coins/IT.svg', alt: 'Italian Flag', triggerAlt: 'IT Flag' },
-  { code: 'tr', label: 'Türkçe', flag: '/coins/TR.svg', alt: 'Turkish Flag', triggerAlt: 'TR Flag' },
-  { code: 'pl', label: 'Polski', flag: '/coins/PL.svg', alt: 'Polish Flag', triggerAlt: 'PL Flag' },
-  { code: 'ru', label: 'Русский', flag: '/coins/RU.svg', alt: 'Russian Flag', triggerAlt: 'RU Flag' },
-  { code: 'ur', label: 'Urdu (اردو)', flag: '/coins/PK.svg', alt: 'Urdu Flag', triggerAlt: 'UR Flag' },
-];
+import { LANGUAGES, normalizeChatLang } from '../utils/chatLanguage';
 
 const LanguageToggle = ({
   style,
@@ -23,6 +11,9 @@ const LanguageToggle = ({
   pillOnMobile = false,
   showArrowOnMobile = false,
   dropdownAlign = 'left',
+  variant = 'header',
+  selectedLanguage,
+  onSelectLanguage,
 }) => {
   const { i18n } = useTranslation();
   const { isDarkMode } = useTheme();
@@ -31,27 +22,20 @@ const LanguageToggle = ({
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
 
-  const currentLang = i18n.language?.startsWith('ur')
-    ? 'ur'
-    : (i18n.language?.startsWith('de')
-      ? 'de'
-      : (i18n.language?.startsWith('fr')
-        ? 'fr'
-        : (i18n.language?.startsWith('es')
-          ? 'es'
-          : (i18n.language?.startsWith('ru')
-            ? 'ru'
-            : (i18n.language?.startsWith('pt')
-              ? 'pt'
-              : (i18n.language?.startsWith('it')
-                ? 'it'
-                : (i18n.language?.startsWith('pl')
-                  ? 'pl'
-                  : (i18n.language?.startsWith('tr') ? 'tr' : 'en'))))))));
+  const isChatVariant = variant === 'chat' || typeof onSelectLanguage === 'function';
+  const currentLang = isChatVariant
+    ? normalizeChatLang(selectedLanguage)
+    : normalizeChatLang(i18n.language);
 
   const currentLangConfig = LANGUAGES.find(l => l.code === currentLang) || LANGUAGES[0];
 
   const selectLanguage = (lang) => {
+    if (isChatVariant) {
+      onSelectLanguage?.(lang);
+      setIsOpen(false);
+      return;
+    }
+
     i18n.changeLanguage(lang);
     if (typeof window !== 'undefined') {
       window.__taskmintCurrentLang = lang;
@@ -82,21 +66,27 @@ const LanguageToggle = ({
 
   return (
     <div className={`relative shrink-0 ${className}`} ref={dropdownRef}>
-      {/* Trigger Button: Transparent by default on mobile unless pillOnMobile, styled pill on desktop */}
+      {/* Trigger Button */}
       <button
         type="button"
         onClick={() => setIsOpen(prev => !prev)}
-        className={`flex items-center justify-center transition-all cursor-pointer select-none border-0 active:scale-95 ${pillOnMobile
-          ? (isDarkMode
-            ? 'bg-[rgba(255,255,255,0.1)] hover:bg-[rgba(255,255,255,0.16)] px-[10px] h-[44px] rounded-[80px] gap-[6px]'
-            : 'bg-white hover:bg-gray-50 px-[10px] h-[44px] rounded-[80px] gap-[6px]')
-          : 'bg-transparent border-0 p-0 gap-[3px]'
+        className={isChatVariant
+          ? `flex items-center justify-center transition-all cursor-pointer select-none active:scale-95 h-[38px] px-[10px] rounded-[80px] gap-[5px] ${isDarkMode
+            ? 'bg-[rgba(255,255,255,0.1)] hover:bg-[rgba(255,255,255,0.16)] border border-white/10'
+            : 'bg-[#F9F7F1] hover:bg-[#F0ECE0] border border-black/[0.06]'
+          }`
+          : `flex items-center justify-center transition-all cursor-pointer select-none border-0 active:scale-95 ${pillOnMobile
+            ? (isDarkMode
+              ? 'bg-[rgba(255,255,255,0.1)] hover:bg-[rgba(255,255,255,0.16)] px-[10px] h-[44px] rounded-[80px] gap-[6px]'
+              : 'bg-white hover:bg-gray-50 px-[10px] h-[44px] rounded-[80px] gap-[6px]')
+            : 'bg-transparent border-0 p-0 gap-[3px]'
           } lg:gap-[10px] lg:w-[106px] lg:h-[49px] lg:pl-[8px] lg:pr-[14px] lg:rounded-[80px] ${isDarkMode
             ? 'lg:bg-[rgba(255,255,255,0.1)] lg:hover:bg-[rgba(255,255,255,0.16)]'
             : 'lg:bg-white lg:hover:bg-gray-50'
-          }`}
+          }`
+        }
         style={{
-          border: 'none',
+          ...(isChatVariant ? {} : { border: 'none' }),
           outline: 'none',
           boxShadow: 'none',
           opacity: 1,
@@ -105,11 +95,11 @@ const LanguageToggle = ({
           WebkitTapHighlightColor: 'transparent',
           ...style,
         }}
-        title="Change Language"
+        title={isChatVariant ? 'Change Chat Room Language' : 'Change Language'}
       >
-        {/* Flag Icon: 20x20 on mobile, 24x24 on desktop */}
+        {/* Flag Icon */}
         <div
-          className="w-[20px] h-[20px] lg:w-[24px] lg:h-[24px] rounded-full overflow-hidden shrink-0 flex items-center justify-center"
+          className={`${isChatVariant ? 'w-[18px] h-[18px]' : 'w-[20px] h-[20px] lg:w-[24px] lg:h-[24px]'} rounded-full overflow-hidden shrink-0 flex items-center justify-center`}
           style={{
             opacity: 1,
             transform: 'rotate(0deg)',
@@ -122,12 +112,15 @@ const LanguageToggle = ({
           />
         </div>
 
-        {/* Text Code (EN / DE / FR / UR / TR etc.): 18x21 on mobile, 20x24 on desktop */}
+        {/* Text Code (EN / DE / FR / UR / TR etc.) */}
         <span
-          className="flex items-center justify-center shrink-0 w-[18px] h-[21px] text-[14px] leading-[21px] lg:w-[20px] lg:h-[24px] lg:text-[16px] lg:leading-[100%] transition-colors duration-300"
+          className={`flex items-center justify-center shrink-0 transition-colors duration-300 ${isChatVariant
+            ? 'h-[20px] text-[13px] leading-[20px]'
+            : 'w-[18px] h-[21px] text-[14px] leading-[21px] lg:w-[20px] lg:h-[24px] lg:text-[16px] lg:leading-[100%]'
+          }`}
           style={{
             fontFamily: 'Poppins, sans-serif',
-            fontWeight: 400,
+            fontWeight: isChatVariant ? 500 : 400,
             letterSpacing: '0%',
             color: isDarkMode ? '#FFFFFF' : '#000000',
             opacity: 1,
@@ -139,11 +132,11 @@ const LanguageToggle = ({
 
         {/* Arrow / Chevron Button */}
         <svg
-          width="12"
-          height="8"
+          width={isChatVariant ? '10' : '12'}
+          height={isChatVariant ? '7' : '8'}
           viewBox="0 0 12 8"
           fill="none"
-          className={`${showArrowOnMobile ? 'block' : 'hidden lg:block'} shrink-0 transition-transform duration-200`}
+          className={`${(isChatVariant || showArrowOnMobile) ? 'block' : 'hidden lg:block'} shrink-0 transition-transform duration-200`}
           style={{
             transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
             color: isDarkMode ? '#FFFFFF' : '#000000',
@@ -167,13 +160,17 @@ const LanguageToggle = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6, scale: 0.97 }}
             transition={{ duration: 0.15 }}
-            className={`absolute z-50 flex flex-col ${dropdownAlign === 'right'
-              ? 'right-0 top-[48px] lg:top-[56px]'
-              : 'left-0 top-[32px] lg:top-[56px]'
+            className={`absolute z-50 flex flex-col no-scrollbar ${isChatVariant
+              ? 'right-0 top-[44px]'
+              : dropdownAlign === 'right'
+                ? 'right-0 top-[48px] lg:top-[56px]'
+                : 'left-0 top-[32px] lg:top-[56px]'
               }`}
             style={{
               width: '180px',
               maxWidth: 'calc(100vw - 32px)',
+              maxHeight: isChatVariant ? '340px' : undefined,
+              overflowY: isChatVariant ? 'auto' : undefined,
               borderRadius: '16px',
               padding: '14px 16px',
               background: isDarkMode ? 'rgba(18, 22, 28, 0.98)' : '#FFFFFF',

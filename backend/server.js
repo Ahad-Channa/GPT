@@ -160,18 +160,17 @@ cron.schedule('0 0 1 * *', async () => {
 const ChatMessage = require('./models/ChatMessage');
 const User = require('./models/User');
 const { registerSocket } = require('./utils/walletEvents');
+const { normalizeChatLanguage, getChatRoomName } = require('./utils/chatLanguages');
 
-// Track online socket connections
-const onlineSockets = new Set();
-
-const broadcastLiveCount = () => {
-  io.emit('liveCount', { count: onlineSockets.size });
+const broadcastRoomLiveCount = (lang) => {
+  const normalized = normalizeChatLanguage(lang);
+  const roomName = getChatRoomName(normalized);
+  const count = io.sockets.adapter.rooms.get(roomName)?.size || 0;
+  io.to(roomName).emit('liveCount', { language: normalized, count });
 };
 
 io.on('connection', (socket) => {
-  onlineSockets.add(socket.id);
-  broadcastLiveCount();
-  console.log('A user connected:', socket.id, '| Online:', onlineSockets.size);
+  console.log('A user connected:', socket.id);
 
   // ── Identity registration (wallet push) ─────────────────────────────────
   // Client emits this immediately after connecting so we can target them by UID
@@ -179,20 +178,45 @@ io.on('connection', (socket) => {
     if (firebaseUid) registerSocket(firebaseUid, socket);
   });
 
-  // ── Global live chat ────────────────────────────────────────
+  // ── Language-scoped live chat rooms ─────────────────────────────────────
+  socket.on('joinChatRoom', ({ language } = {}) => {
+    const nextLang = normalizeChatLanguage(language);
+    const prevLang = socket.data.chatLanguage;
+
+    if (prevLang && prevLang !== nextLang) {
+      socket.leave(getChatRoomName(prevLang));
+      broadcastRoomLiveCount(prevLang);
+    }
+
+    const nextRoom = getChatRoomName(nextLang);
+    if (!socket.rooms.has(nextRoom)) {
+      socket.join(nextRoom);
+    }
+    socket.data.chatLanguage = nextLang;
+    broadcastRoomLiveCount(nextLang);
+  });
+
+  socket.on('joinAdminChat', () => {
+    socket.join('adminChat');
+  });
+
+  // ── Global live chat (per language room) ────────────────────────────────
   socket.on('sendMessage', async (data) => {
     try {
       if (!data.userId || !data.message) return;
       const user = await User.findById(data.userId);
       if (!user) return;
+      const msgLang = normalizeChatLanguage(data.language || socket.data.chatLanguage);
       const newMsg = new ChatMessage({
         userId: user._id,
-        message: data.message.trim().slice(0, 500)
+        message: data.message.trim().slice(0, 500),
+        language: msgLang
       });
       await newMsg.save();
-      io.emit('newMessage', {
+      const payload = {
         _id: newMsg._id,
         message: newMsg.message,
+        language: msgLang,
         createdAt: newMsg.createdAt,
         user: {
           _id: user._id,
@@ -201,7 +225,10 @@ io.on('connection', (socket) => {
           role: user.role,
           totalEarned: user.totalEarned
         }
-      });
+      };
+      io.to(getChatRoomName(msgLang)).emit('newMessage', payload);
+      io.to('adminChat').emit('newMessage', payload);
+      io.emit('chatActivity', { language: msgLang });
     } catch (err) {
       console.error('Socket send message error:', err);
     }
@@ -227,9 +254,10 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    onlineSockets.delete(socket.id);
-    broadcastLiveCount();
-    console.log('User disconnected:', socket.id, '| Online:', onlineSockets.size);
+    if (socket.data.chatLanguage) {
+      broadcastRoomLiveCount(socket.data.chatLanguage);
+    }
+    console.log('User disconnected:', socket.id);
   });
 });
 

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { persistChatLang, clearChatLang } from '../utils/chatLanguage';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const CONSENT_STORAGE_KEY = 'taskmint_cookie_consent';
@@ -99,6 +100,10 @@ export const CookieConsentProvider = ({ children }) => {
           document.cookie = `chatOpen=${currentChat}; max-age=${COOKIE_MAX_AGE}; path=/; SameSite=Lax`;
         }
 
+        // Save current chat room language independently
+        const currentChatLang = window.__taskmintChatLang || localStorage.getItem('chatLang') || 'en';
+        persistChatLang(currentChatLang);
+
         window.dispatchEvent(new CustomEvent('taskmint_functional_consent_granted', { detail: { theme: themeVal, lang: currentLang } }));
       } else {
         // User withdrew or rejected functional consent: delete cookies and storage
@@ -109,6 +114,9 @@ export const CookieConsentProvider = ({ children }) => {
         localStorage.removeItem('taskmint_theme');
         localStorage.removeItem('i18nextLng');
         localStorage.removeItem('chatOpen');
+
+        clearChatLang();
+        window.__taskmintChatLang = 'en';
 
         // Immediately revert website to defaults: Light Mode and English
         window.dispatchEvent(new CustomEvent('taskmint_reset_functional_preferences'));

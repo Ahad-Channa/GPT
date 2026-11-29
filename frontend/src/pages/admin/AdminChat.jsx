@@ -7,9 +7,11 @@ import {
 } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import UserAvatar from '../../components/UserAvatar';
+import { LANGUAGES } from '../../utils/chatLanguage';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const SOCKET_URL = API.replace(/\/api\/?$/, '');
+const LANG_MAP = Object.fromEntries(LANGUAGES.map((l) => [l.code, l]));
 
 const AdminChat = () => {
   const { currentUser, isPrimaryAdmin } = useAuth();
@@ -17,16 +19,23 @@ const AdminChat = () => {
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState(null);
   const [filter, setFilter] = useState('all'); // all | deleted | active
+  const [langFilter, setLangFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [liveCount, setLiveCount] = useState(0);
   const socketRef = useRef(null);
+  const langFilterRef = useRef(langFilter);
 
-  const fetchMessages = async () => {
+  useEffect(() => {
+    langFilterRef.current = langFilter;
+  }, [langFilter]);
+
+  const fetchMessages = async (selectedLang = langFilter) => {
     if (!currentUser) return;
     setLoading(true);
     try {
       const token = await currentUser.getIdToken();
-      const res = await fetch(`${API}/chat/all`, {
+      const query = selectedLang && selectedLang !== 'all' ? `?lang=${encodeURIComponent(selectedLang)}` : '';
+      const res = await fetch(`${API}/chat/all${query}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
@@ -44,14 +53,22 @@ const AdminChat = () => {
   };
 
   useEffect(() => {
-    fetchMessages();
+    fetchMessages(langFilter);
+  }, [currentUser, langFilter]);
 
+  useEffect(() => {
     // Connect to socket for live updates
     const socket = io(SOCKET_URL);
     socketRef.current = socket;
 
+    const joinAdminRoom = () => socket.emit('joinAdminChat');
+    socket.on('connect', joinAdminRoom);
+    if (socket.connected) joinAdminRoom();
+
     socket.on('newMessage', (msg) => {
-      setMessages((prev) => [...prev, { ...msg, isDeleted: false }]);
+      const msgLang = msg.language || 'en';
+      if (langFilterRef.current !== 'all' && msgLang !== langFilterRef.current) return;
+      setMessages((prev) => [...prev, { ...msg, language: msgLang, isDeleted: false }]);
       setLiveCount((c) => c + 1);
     });
 
@@ -61,9 +78,15 @@ const AdminChat = () => {
       );
     });
 
-    // Clear all event — nuke entire local state
-    socket.on('chatCleared', () => {
-      setMessages((prev) => prev.map(m => ({ ...m, isDeleted: true })));
+    // Clear all event — nuke matching room state
+    socket.on('chatCleared', ({ language } = {}) => {
+      setMessages((prev) =>
+        prev.map((m) =>
+          !language || language === 'all' || (m.language || 'en') === language
+            ? { ...m, isDeleted: true }
+            : m
+        )
+      );
       toast.success('Chat cleared!');
     });
 
@@ -96,17 +119,21 @@ const AdminChat = () => {
 
   const handleClearAll = async () => {
     if (!isPrimaryAdmin) return;
-    if (!window.confirm('⚠️ This will DELETE ALL active messages in the live chat. This cannot be undone. Continue?')) return;
+    const scopeLabel = langFilter === 'all' ? 'ALL languages' : `${langFilter.toUpperCase()} chat room`;
+    if (!window.confirm(`⚠️ This will DELETE ALL active messages in ${scopeLabel}. This cannot be undone. Continue?`)) return;
     try {
       const token = await currentUser.getIdToken();
-      const res = await fetch(`${API}/chat/clear-all`, {
+      const query = langFilter !== 'all' ? `?lang=${encodeURIComponent(langFilter)}` : '';
+      const res = await fetch(`${API}/chat/clear-all${query}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
       if (data.status === 'success') {
         toast.success(`Chat cleared — ${data.clearedCount} messages removed`);
-        setMessages(prev => prev.map(m => ({ ...m, isDeleted: true })));
+        setMessages(prev => prev.map(m => (
+          langFilter === 'all' || (m.language || 'en') === langFilter ? { ...m, isDeleted: true } : m
+        )));
       } else {
         toast.error('Failed to clear chat');
       }
@@ -117,6 +144,7 @@ const AdminChat = () => {
   };
 
   const filtered = messages.filter((msg) => {
+    if (langFilter !== 'all' && (msg.language || 'en') !== langFilter) return false;
     if (filter === 'deleted' && !msg.isDeleted) return false;
     if (filter === 'active' && msg.isDeleted) return false;
     if (search.trim()) {
@@ -216,9 +244,25 @@ const AdminChat = () => {
           ))}
         </div>
 
+        {/* Language Room Filter */}
+        <select
+          value={langFilter}
+          onChange={(e) => setLangFilter(e.target.value)}
+          className="admin-input"
+          style={{ width: 'auto', minWidth: '150px', padding: '0.5rem 0.85rem', fontSize: '0.82rem', fontWeight: 600 }}
+          aria-label="Filter by chat language room"
+        >
+          <option value="all">All Rooms</option>
+          {LANGUAGES.map((lang) => (
+            <option key={lang.code} value={lang.code}>
+              {lang.code.toUpperCase()} — {lang.label}
+            </option>
+          ))}
+        </select>
+
         {/* Refresh */}
         <button
-          onClick={fetchMessages}
+          onClick={() => fetchMessages(langFilter)}
           disabled={loading}
           className="admin-btn-secondary"
           style={{ padding: '0.55rem 1rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
@@ -230,17 +274,19 @@ const AdminChat = () => {
         {/* Clear Recent 30 Chat */}
         <button
           onClick={async () => {
-            if (!window.confirm('Delete the last 30 messages?')) return;
+            const scopeLabel = langFilter === 'all' ? 'all rooms' : `${langFilter.toUpperCase()} room`;
+            if (!window.confirm(`Delete the last 30 messages in ${scopeLabel}?`)) return;
             try {
               const token = await currentUser.getIdToken();
-              const res = await fetch(`${API}/chat/clear-recent?count=30`, {
+              const langParam = langFilter !== 'all' ? `&lang=${encodeURIComponent(langFilter)}` : '';
+              const res = await fetch(`${API}/chat/clear-recent?count=30${langParam}`, {
                 method: 'DELETE',
                 headers: { Authorization: `Bearer ${token}` }
               });
               const data = await res.json();
               if (data.status === 'success') {
                 toast.success(`Cleared ${data.clearedCount} recent messages`);
-                fetchMessages();
+                fetchMessages(langFilter);
               } else {
                 toast.error('Failed to clear recent chat');
               }
@@ -294,7 +340,7 @@ const AdminChat = () => {
         {/* Table Header */}
         <div style={{
           display: 'grid',
-          gridTemplateColumns: '44px 1fr 160px 130px 90px 64px',
+          gridTemplateColumns: '44px 74px 1fr 160px 130px 90px 64px',
           padding: '0.75rem 1.25rem',
           background: '#F9FAFB',
           borderBottom: '1px solid #E5E7EB',
@@ -303,6 +349,7 @@ const AdminChat = () => {
           gap: '0.75rem', alignItems: 'center'
         }}>
           <div>#</div>
+          <div>Room</div>
           <div>Message</div>
           <div>User</div>
           <div>Sent At</div>
@@ -322,12 +369,15 @@ const AdminChat = () => {
             <p style={{ margin: 0, fontSize: '0.85rem' }}>No messages found</p>
           </div>
         ) : (
-          filtered.map((msg, idx) => (
+          filtered.map((msg, idx) => {
+            const msgLang = msg.language || 'en';
+            const langMeta = LANG_MAP[msgLang] || LANG_MAP.en;
+            return (
             <div
               key={msg._id}
               style={{
                 display: 'grid',
-                gridTemplateColumns: '44px 1fr 160px 130px 90px 64px',
+                gridTemplateColumns: '44px 74px 1fr 160px 130px 90px 64px',
                 padding: '0.85rem 1.25rem',
                 borderBottom: '1px solid #F3F4F6',
                 gap: '0.75rem', alignItems: 'center',
@@ -339,6 +389,25 @@ const AdminChat = () => {
               {/* Index */}
               <div style={{ fontSize: '0.75rem', color: '#9CA3AF', fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>
                 {idx + 1}
+              </div>
+
+              {/* Language Room */}
+              <div>
+                <span style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+                  fontSize: '0.7rem', fontWeight: 700,
+                  padding: '0.2rem 0.5rem', borderRadius: 100,
+                  background: '#F3F4F6', color: '#1F2937', border: '1px solid #E5E7EB'
+                }}>
+                  {langMeta && (
+                    <img
+                      src={langMeta.flag}
+                      alt={langMeta.triggerAlt}
+                      style={{ width: 14, height: 14, borderRadius: '50%', objectFit: 'cover' }}
+                    />
+                  )}
+                  {msgLang.toUpperCase()}
+                </span>
               </div>
 
               {/* Message */}
@@ -420,7 +489,8 @@ const AdminChat = () => {
                 )}
               </div>
             </div>
-          ))
+            );
+          })
         )}
       </div>
 
