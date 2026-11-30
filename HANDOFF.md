@@ -363,6 +363,12 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
 ### Fiverr order
 - Order has about 1 day left (2026-11-28). The user is asking Harun whether to extend again, what is still open, and for how many days (German message drafted in chat).
 
+### 6. Main merged into `merge-main-test` again (2026-11-30, office)
+- Harun: his developer added more on `main`. `merge-main-test` now contains `origin/main` = `7ab51a9` (merge commit `691b070`, tests follow-up `f19ef6d`; tip `f19ef6d`). New from main: admin Overview statistics (`6b451c4`: `/admin/user-activity`, reworked `overview-stats`, `SummaryMetricCards`, `UserActivityChart`) and community chat per language (`7ab51a9`: socket rooms `joinChatRoom`/`joinAdminChat`, `chatActivity` event, `ChatMessage.language`, `chatLang` cookie, `utils/chatLanguage.js`, `LanguageToggle` chat variant).
+- No merge conflicts. Verified our work is intact: the merge changed only main's 18 files (`git diff bce85d3 HEAD`), our markers are all still present (coin sound, cron switch via `utils/cronSchedule.js`, Click Logs step approve, chargeback notice, daily bonus display, `isOfferClosed`, Conversions user filter).
+- One test followed main's design: `phase30-locale-registry.test.js` now reads the 10-language list from `frontend/src/utils/chatLanguage.js` (main moved it out of `LanguageToggle.jsx`). Totals: backend 635 / 631 pass / 4 fail; frontend 100 / 96 / 4 (all pre-existing); build ok.
+- Deploy: backend restart (server.js, chat.js, admin.js changed) + frontend build.
+
 ### Next steps
 1. User deploys `02b6a5a` on staging (backend restart + frontend build) and runs `node scripts/remove-dummy-offerwalls.js` (dry run) then `--yes` in `backend/`.
 2. Harun tests everything on staging and sends a list; fix it on `merge-main-test`.
