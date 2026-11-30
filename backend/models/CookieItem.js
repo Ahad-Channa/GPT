@@ -79,6 +79,17 @@ const DEFAULT_COOKIES = [
     order: 6,
   },
   {
+    name: 'chatLang',
+    provider: 'TaskMint',
+    category: 'functional',
+    duration: 'Persistent',
+    description_en: 'Remembers your selected community chat room language independently from the website language.',
+    description_de: 'Speichert Ihre gewählte Chatraum-Sprache unabhängig von der Website-Sprache.',
+    isDefault: true,
+    isActive: true,
+    order: 7,
+  },
+  {
     name: 'ref',
     provider: 'TaskMint',
     category: 'marketing',
@@ -87,7 +98,7 @@ const DEFAULT_COOKIES = [
     description_de: 'Speichert den Empfehlungscode eines Affiliate-Links, um Empfehlungsprämien bei der Registrierung korrekt zuzuordnen.',
     isDefault: true,
     isActive: true,
-    order: 7,
+    order: 8,
   },
 ];
 

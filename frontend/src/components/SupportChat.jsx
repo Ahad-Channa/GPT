@@ -5,6 +5,7 @@ import { FiHeadphones } from 'react-icons/fi';
 import { getLevelFromEarned, LEVEL_BADGES } from '../utils/vipLevels';
 import UserAvatar from './UserAvatar';
 import { useTheme } from '../contexts/ThemeContext';
+import { getChatDateLocale } from '../utils/chatLanguage';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -116,8 +117,9 @@ const AvatarWithBadge = ({ user, isSupport = false, size = 40 }) => {
   );
 };
 
-const RoleBadges = ({ user, isSupport = false }) => {
+const RoleBadges = ({ user, isSupport = false, chatT }) => {
   const { t } = useTranslation();
+  const translate = chatT || t;
   if (isSupport) {
     return (
       <div className="flex items-center gap-1.5 shrink-0">
@@ -139,7 +141,7 @@ const RoleBadges = ({ user, isSupport = false }) => {
             transform: 'rotate(0deg)',
           }}
         >
-          {t('chat.roleSupport', 'Support')}
+          {translate('chat.roleSupport', 'Support')}
         </span>
       </div>
     );
@@ -173,7 +175,7 @@ const RoleBadges = ({ user, isSupport = false }) => {
             transform: 'rotate(0deg)',
           }}
         >
-          {t('chat.roleAdmin', 'Admin')}
+          {translate('chat.roleAdmin', 'Admin')}
         </span>
       )}
 
@@ -197,7 +199,7 @@ const RoleBadges = ({ user, isSupport = false }) => {
             transform: 'rotate(0deg)',
           }}
         >
-          {t('chat.roleMod', 'Mod')}
+          {translate('chat.roleMod', 'Mod')}
         </span>
       )}
 
@@ -230,17 +232,18 @@ const RoleBadges = ({ user, isSupport = false }) => {
 };
 
 /* ─── MessageRow (matching Live Chat exactly) ─── */
-const MessageRow = ({ msg, isOwn, mongoUser }) => {
+const MessageRow = ({ msg, isOwn, mongoUser, chatLang, chatT }) => {
   const { isDarkMode } = useTheme();
   const { t, i18n } = useTranslation();
+  const translate = chatT || t;
   const isSupport = !isOwn;
-  const senderUser = isOwn ? mongoUser : { displayName: t('chat.supportTeam', 'Support Team'), role: 'moderator' };
+  const senderUser = isOwn ? mongoUser : { displayName: translate('chat.supportTeam', 'Support Team'), role: 'moderator' };
 
   const date = new Date(msg.createdAt || Date.now());
-  const formattedDate = date.toLocaleDateString(i18n.language === 'de' ? 'de-DE' : (i18n.language === 'fr' ? 'fr-FR' : 'en-US'), { month: 'short', day: 'numeric' });
+  const formattedDate = date.toLocaleDateString(getChatDateLocale(chatLang || i18n.language), { month: 'short', day: 'numeric' });
 
   const displayName = isSupport
-    ? t('chat.supportTeam', 'Support Team')
+    ? translate('chat.supportTeam', 'Support Team')
     : (senderUser?.displayName || senderUser?.username || (senderUser?.email ? senderUser.email.split('@')[0] : '') || 'User');
 
   return (
@@ -302,7 +305,7 @@ const MessageRow = ({ msg, isOwn, mongoUser }) => {
         </div>
 
         {/* Badges on right */}
-        <RoleBadges user={senderUser} isSupport={isSupport} />
+        <RoleBadges user={senderUser} isSupport={isSupport} chatT={translate} />
       </div>
 
       {/* Bottom Message Text (Starts directly below image/avatar, full width) */}
@@ -328,9 +331,11 @@ const MessageRow = ({ msg, isOwn, mongoUser }) => {
   );
 };
 
-const SupportChat = ({ socket }) => {
+const SupportChat = ({ socket, chatLang }) => {
   const { isDarkMode } = useTheme();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const activeLang = chatLang || i18n.language;
+  const chatT = chatLang ? i18n.getFixedT(chatLang) : t;
   const { mongoUser, currentUser } = useAuth();
   const [ticket, setTicket] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -477,7 +482,7 @@ const SupportChat = ({ socket }) => {
           margin: 0,
         }}
       >
-        {t('chat.loginToContactSupport', 'Log in to contact support')}
+        {chatT('chat.loginToContactSupport', 'Log in to contact support')}
       </p>
     </div>
   );
@@ -534,7 +539,7 @@ const SupportChat = ({ socket }) => {
                     color: isDarkMode ? '#FFFFFF' : '#000000',
                   }}
                 >
-                  {t('chat.contactSupport', 'Contact Support')}
+                  {chatT('chat.contactSupport', 'Contact Support')}
                 </h3>
                 <p
                   style={{
@@ -546,7 +551,7 @@ const SupportChat = ({ socket }) => {
                     color: isDarkMode ? 'rgba(255, 255, 255, 0.65)' : 'rgba(14, 15, 12, 0.7)',
                   }}
                 >
-                  {t('chat.contactSupportDesc', 'Send us a message below and our team will respond as soon as possible.')}
+                  {chatT('chat.contactSupportDesc', 'Send us a message below and our team will respond as soon as possible.')}
                 </p>
               </div>
             </div>
@@ -562,6 +567,8 @@ const SupportChat = ({ socket }) => {
               msg={msg}
               isOwn={isOwn}
               mongoUser={mongoUser}
+              chatLang={activeLang}
+              chatT={chatT}
             />
           );
         })}
@@ -594,7 +601,7 @@ const SupportChat = ({ socket }) => {
               type="text"
               value={text}
               onChange={e => setText(e.target.value)}
-              placeholder={ticket ? t('chat.replyToSupport', 'Reply to support...') : t('chat.describeIssue', 'Describe your issue...')}
+              placeholder={ticket ? chatT('chat.replyToSupport', 'Reply to support...') : chatT('chat.describeIssue', 'Describe your issue...')}
               maxLength={2000}
               disabled={sending}
               style={{
@@ -635,7 +642,7 @@ const SupportChat = ({ socket }) => {
             >
               <img
                 src="/coins/ChatSend.png"
-                alt={t('chat.send', 'Send')}
+                alt={chatT('chat.send', 'Send')}
                 style={{
                   width: '18px',
                   height: '18px',

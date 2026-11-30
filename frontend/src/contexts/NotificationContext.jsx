@@ -79,9 +79,25 @@ export const NotificationProvider = ({ children }) => {
 
     useEffect(() => {
         const sock = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
-        sock.on('newMessage', () => {
+        sock.on('chatActivity', ({ language } = {}) => {
             const isChatOpen = localStorage.getItem('chatOpen') === 'true';
-            if (!isChatOpen) {
+            if (isChatOpen) return;
+
+            let activeChatLang = window.__taskmintChatLang || 'en';
+            if (!window.__taskmintChatLang) {
+                try {
+                    const rawConsent = localStorage.getItem('taskmint_cookie_consent');
+                    const parsed = rawConsent ? JSON.parse(rawConsent) : null;
+                    if (parsed?.functional) {
+                        const match = document.cookie.match(/(?:^|; )chatLang=([^;]*)/);
+                        activeChatLang = (match ? decodeURIComponent(match[1]) : localStorage.getItem('chatLang')) || 'en';
+                    }
+                } catch {
+                    activeChatLang = 'en';
+                }
+            }
+
+            if (!language || language === activeChatLang) {
                 setHasUnreadChat(true);
             }
         });

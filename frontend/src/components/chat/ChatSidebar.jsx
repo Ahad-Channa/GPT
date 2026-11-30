@@ -11,6 +11,9 @@ import PublicProfileModal from '../PublicProfileModal';
 import { getLevelFromEarned, getLevelLabel, LEVEL_BADGES } from '../../utils/vipLevels';
 import UserAvatar from '../UserAvatar';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useCookieConsent } from '../../contexts/CookieConsentContext';
+import LanguageToggle from '../LanguageToggle';
+import { getStoredChatLang, persistChatLang, clearChatLang, getChatDateLocale } from '../../utils/chatLanguage';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const SOCKET_URL = API.replace(/\/api\/?$/, '');
@@ -95,8 +98,9 @@ const AvatarWithBadge = ({ user, size = 40 }) => {
   );
 };
 
-const RoleBadges = ({ user }) => {
+const RoleBadges = ({ user, chatT }) => {
   const { t } = useTranslation();
+  const translate = chatT || t;
   const role = user?.role || 'user';
   const vipLevel = getLevelFromEarned(user?.totalEarned || 0);
   const tierName = vipLevel?.tier || 'Bronze';
@@ -125,7 +129,7 @@ const RoleBadges = ({ user }) => {
             transform: 'rotate(0deg)',
           }}
         >
-          {t('chat.roleAdmin', 'Admin')}
+          {translate('chat.roleAdmin', 'Admin')}
         </span>
       )}
 
@@ -149,7 +153,7 @@ const RoleBadges = ({ user }) => {
             transform: 'rotate(0deg)',
           }}
         >
-          {t('chat.roleMod', 'Mod')}
+          {translate('chat.roleMod', 'Mod')}
         </span>
       )}
 
@@ -181,14 +185,15 @@ const RoleBadges = ({ user }) => {
   );
 };
 
-const MessageRow = ({ msg, canModerate, onDelete, deletingId, onUserClick }) => {
+const MessageRow = ({ msg, canModerate, onDelete, deletingId, onUserClick, chatLang, chatT }) => {
   const { isDarkMode } = useTheme();
   const { t, i18n } = useTranslation();
+  const translate = chatT || t;
   const [hov, setHov] = useState(false);
   const isDeleting = deletingId === msg._id;
 
   const date = new Date(msg.createdAt || Date.now());
-  const formattedDate = date.toLocaleDateString(i18n.language === 'de' ? 'de-DE' : (i18n.language === 'fr' ? 'fr-FR' : 'en-US'), { month: 'short', day: 'numeric' });
+  const formattedDate = date.toLocaleDateString(getChatDateLocale(chatLang || i18n.language), { month: 'short', day: 'numeric' });
 
   return (
     <div
@@ -263,7 +268,7 @@ const MessageRow = ({ msg, canModerate, onDelete, deletingId, onUserClick }) => 
         </div>
 
         {/* Badges on right */}
-        <RoleBadges user={msg.user} />
+        <RoleBadges user={msg.user} chatT={translate} />
       </div>
 
       {/* Bottom Message Text (Starts directly below image/avatar, full width) */}
@@ -294,7 +299,7 @@ const MessageRow = ({ msg, canModerate, onDelete, deletingId, onUserClick }) => 
               ? 'bg-[#171A1D] text-gray-300 border border-white/10 hover:text-red-400'
               : 'bg-white/95 text-gray-400 border border-gray-200/80 hover:text-red-600'
           }`}
-          title={t('chat.deleteMessage', 'Delete message')}
+          title={translate('chat.deleteMessage', 'Delete message')}
         >
           <FiTrash2 size={12} />
         </button>
@@ -305,17 +310,27 @@ const MessageRow = ({ msg, canModerate, onDelete, deletingId, onUserClick }) => 
 
 const ChatSidebar = ({ isOpen, onClose }) => {
   const { isDarkMode } = useTheme();
-  const { t } = useTranslation();
+  const { i18n } = useTranslation();
   const { mongoUser, currentUser, isAdmin } = useAuth();
   const { setHasUnreadChat } = useNotifications();
+  const { hasConsent } = useCookieConsent();
+  const hasFunctionalConsent = hasConsent('functional');
   const isMod = mongoUser?.role === 'moderator';
   const canModerate = isAdmin || isMod;
 
   const [activeTab, setActiveTab] = useState('chat'); // 'chat' | 'support'
+  const [chatLang, setChatLang] = useState(() => {
+    const initial = getStoredChatLang(hasFunctionalConsent);
+    if (typeof window !== 'undefined') {
+      window.__taskmintChatLang = initial;
+    }
+    return initial;
+  });
+  const chatT = i18n.getFixedT(chatLang);
   const [messages, setMessages] = useState([]);
   const [newMsg, setNewMsg] = useState('');
   const [socket, setSocket] = useState(null);
-  const [liveCount, setLiveCount] = useState(9);
+  const [liveCount, setLiveCount] = useState(0);
   const [deletingId, setDeletingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedUserId, setSelectedUserId] = useState(null);
@@ -326,6 +341,40 @@ const ChatSidebar = ({ isOpen, onClose }) => {
   const endRef = useRef(null);
   const inputRef = useRef(null);
   const scrollContainerRef = useRef(null);
+  const chatLangRef = useRef(chatLang);
+
+  useEffect(() => {
+    chatLangRef.current = chatLang;
+    if (typeof window !== 'undefined') {
+      window.__taskmintChatLang = chatLang;
+    }
+  }, [chatLang]);
+
+  useEffect(() => {
+    const handleReset = () => {
+      setChatLang('en');
+      chatLangRef.current = 'en';
+      if (typeof window !== 'undefined') {
+        window.__taskmintChatLang = 'en';
+      }
+    };
+    window.addEventListener('taskmint_reset_functional_preferences', handleReset);
+    return () => window.removeEventListener('taskmint_reset_functional_preferences', handleReset);
+  }, []);
+
+  const handleChatLangChange = (nextLang) => {
+    if (nextLang === chatLang) return;
+    setChatLang(nextLang);
+    chatLangRef.current = nextLang;
+    if (typeof window !== 'undefined') {
+      window.__taskmintChatLang = nextLang;
+    }
+    if (hasFunctionalConsent) {
+      persistChatLang(nextLang);
+    } else {
+      clearChatLang();
+    }
+  };
 
   const scrollToBottom = useCallback((behavior = 'smooth') => {
     endRef.current?.scrollIntoView({ behavior });
@@ -337,7 +386,7 @@ const ChatSidebar = ({ isOpen, onClose }) => {
     if (isOpen) {
       isInitialScroll.current = true;
     }
-  }, [isOpen, activeTab]);
+  }, [isOpen, activeTab, chatLang]);
 
   useLayoutEffect(() => {
     if (!loading && messages.length > 0 && isInitialScroll.current && activeTab === 'chat') {
@@ -369,34 +418,59 @@ const ChatSidebar = ({ isOpen, onClose }) => {
     }
   }, [isOpen, setHasUnreadChat]);
 
-  /* fetch history when first opened */
+  /* fetch history for the active language room */
   useEffect(() => {
     if (!isOpen) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    isInitialScroll.current = true;
+    setMessages([]);
+    setHasMore(true);
     setLoading(true);
     const startTime = Date.now();
     (async () => {
       try {
-        const res = await fetch(`${API}/chat/history`);
+        const res = await fetch(`${API}/chat/history?lang=${encodeURIComponent(chatLang)}`, {
+          signal: controller.signal,
+        });
         const data = await res.json();
-        if (data.status === 'success') {
+        if (!cancelled && data.status === 'success') {
           setMessages(data.data);
           if (data.data.length < 50) setHasMore(false);
         }
-      } catch (e) { console.error(e); }
-      finally {
-        const elapsed = Date.now() - startTime;
-        const remaining = Math.max(0, 400 - elapsed);
-        setTimeout(() => setLoading(false), remaining);
+      } catch (e) {
+        if (e.name !== 'AbortError') console.error(e);
+      } finally {
+        if (!cancelled) {
+          const elapsed = Date.now() - startTime;
+          const remaining = Math.max(0, 400 - elapsed);
+          setTimeout(() => {
+            if (!cancelled) setLoading(false);
+          }, remaining);
+        }
       }
     })();
-  }, [isOpen]);
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [isOpen, chatLang]);
 
   /* socket */
   useEffect(() => {
     if (!isOpen) return;
     const sock = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
     setSocket(sock);
+
+    const joinActiveRoom = () => {
+      sock.emit('joinChatRoom', { language: chatLangRef.current });
+    };
+    sock.on('connect', joinActiveRoom);
+    if (sock.connected) joinActiveRoom();
+
     sock.on('newMessage', (m) => {
+      const msgLang = m.language || 'en';
+      if (msgLang !== chatLangRef.current) return;
       setMessages(p => [...p, m]);
       const el = scrollContainerRef.current;
       if (el) {
@@ -404,10 +478,28 @@ const ChatSidebar = ({ isOpen, onClose }) => {
         if (isNearBottom) setTimeout(() => scrollToBottom('smooth'), 50);
       }
     });
-    sock.on('messageDeleted', ({ _id }) => setMessages(p => p.filter(m => m._id !== _id)));
-    sock.on('liveCount', ({ count }) => setLiveCount(count || 1));
-    return () => sock.disconnect();
+    sock.on('messageDeleted', ({ _id, language }) => {
+      if (language && language !== chatLangRef.current) return;
+      setMessages(p => p.filter(m => m._id !== _id));
+    });
+    sock.on('chatCleared', ({ language } = {}) => {
+      if (language && language !== 'all' && language !== chatLangRef.current) return;
+      setMessages([]);
+    });
+    sock.on('liveCount', ({ language, count }) => {
+      if (language && language !== chatLangRef.current) return;
+      setLiveCount(count ?? 0);
+    });
+    return () => {
+      sock.disconnect();
+      setSocket(null);
+    };
   }, [isOpen, scrollToBottom]);
+
+  useEffect(() => {
+    if (!isOpen || !socket) return;
+    socket.emit('joinChatRoom', { language: chatLang });
+  }, [isOpen, socket, chatLang]);
 
   useEffect(() => {
     if (isOpen && activeTab === 'chat') setTimeout(() => inputRef.current?.focus(), 350);
@@ -416,7 +508,7 @@ const ChatSidebar = ({ isOpen, onClose }) => {
   const sendMessage = (e) => {
     e.preventDefault();
     if (!newMsg.trim() || !socket || !mongoUser) return;
-    socket.emit('sendMessage', { userId: mongoUser._id, message: newMsg.trim() });
+    socket.emit('sendMessage', { userId: mongoUser._id, message: newMsg.trim(), language: chatLang });
     setNewMsg('');
     setTimeout(() => scrollToBottom('smooth'), 50);
   };
@@ -427,7 +519,7 @@ const ChatSidebar = ({ isOpen, onClose }) => {
       setLoadingMore(true);
       const oldestId = messages[0]._id;
       try {
-        const res = await fetch(`${API}/chat/history?before=${oldestId}`);
+        const res = await fetch(`${API}/chat/history?lang=${encodeURIComponent(chatLang)}&before=${oldestId}`);
         const data = await res.json();
         if (data.status === 'success') {
           if (data.data.length < 50) setHasMore(false);
@@ -457,8 +549,8 @@ const ChatSidebar = ({ isOpen, onClose }) => {
         method: 'DELETE', headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
-      if (data.status !== 'success') toast.error(data.message || t('chat.deleteFailed', 'Failed to delete message'));
-    } catch { toast.error(t('chat.deleteFailed', 'Failed to delete message')); }
+      if (data.status !== 'success') toast.error(data.message || chatT('chat.deleteFailed', 'Failed to delete message'));
+    } catch { toast.error(chatT('chat.deleteFailed', 'Failed to delete message')); }
     finally { setDeletingId(null); }
   };
 
@@ -491,20 +583,19 @@ const ChatSidebar = ({ isOpen, onClose }) => {
           >
             {/* ── Header Area ── */}
             <div className="p-4 pb-3 flex flex-col gap-3 shrink-0">
-              {/* Row 1: Tab Pills (Live Chat / Support) & Close Button */}
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+              {/* Row 1: Tab Pills (Live Chat / Support), Independent Chat Language Dropdown & Close Button */}
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5 min-w-0">
                   <button
                     onClick={() => setActiveTab('chat')}
+                    className="min-w-0 truncate"
                     style={{
-                      minWidth: '99px',
-                      width: 'auto',
-                      height: '39px',
+                      height: '38px',
                       borderRadius: '100px',
                       background: activeTab === 'chat' ? 'rgba(36, 50, 77, 1)' : (isDarkMode ? '#FFFFFF' : 'rgba(249, 247, 241, 1)'),
                       color: activeTab === 'chat' ? '#FFFFFF' : '#000000',
-                      padding: '10px 18px',
-                      gap: '8px',
+                      padding: '8px 13px',
+                      gap: '6px',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -513,7 +604,7 @@ const ChatSidebar = ({ isOpen, onClose }) => {
                       cursor: 'pointer',
                       fontFamily: '"Bricolage Grotesque", sans-serif',
                       fontWeight: 700,
-                      fontSize: '14px',
+                      fontSize: '13.5px',
                       lineHeight: '100%',
                       letterSpacing: '0%',
                       textAlign: 'center',
@@ -523,19 +614,18 @@ const ChatSidebar = ({ isOpen, onClose }) => {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {t('chat.liveChat', 'Live Chat')}
+                    {chatT('chat.liveChat', 'Live Chat')}
                   </button>
                   <button
                     onClick={() => setActiveTab('support')}
+                    className="min-w-0 truncate"
                     style={{
-                      minWidth: '99px',
-                      width: 'auto',
-                      height: '39px',
+                      height: '38px',
                       borderRadius: '100px',
                       background: activeTab === 'support' ? 'rgba(36, 50, 77, 1)' : (isDarkMode ? '#FFFFFF' : 'rgba(249, 247, 241, 1)'),
                       color: activeTab === 'support' ? '#FFFFFF' : '#000000',
-                      padding: '10px 18px',
-                      gap: '8px',
+                      padding: '8px 13px',
+                      gap: '6px',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -544,7 +634,7 @@ const ChatSidebar = ({ isOpen, onClose }) => {
                       cursor: 'pointer',
                       fontFamily: '"Bricolage Grotesque", sans-serif',
                       fontWeight: 700,
-                      fontSize: '14px',
+                      fontSize: '13.5px',
                       lineHeight: '100%',
                       letterSpacing: '0%',
                       textAlign: 'center',
@@ -554,33 +644,42 @@ const ChatSidebar = ({ isOpen, onClose }) => {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {t('chat.support', 'Support')}
+                    {chatT('chat.support', 'Support')}
                   </button>
                 </div>
 
-                {/* Close Button (White Circle in dark mode, Black in light mode) */}
-                <button
-                  onClick={onClose}
-                  style={{
-                    width: '22px',
-                    height: '22px',
-                    borderRadius: '50%',
-                    background: isDarkMode ? '#FFFFFF' : '#000000',
-                    color: isDarkMode ? '#000000' : '#FFFFFF',
-                    border: 'none',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    transition: 'transform 0.15s, opacity 0.15s',
-                    flexShrink: 0,
-                    opacity: 1,
-                    transform: 'rotate(0deg)',
-                  }}
-                  className="hover:opacity-85 active:scale-95"
-                >
-                  <FiX size={12} />
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <LanguageToggle
+                    variant="chat"
+                    selectedLanguage={chatLang}
+                    onSelectLanguage={handleChatLangChange}
+                    dropdownAlign="right"
+                  />
+
+                  {/* Close Button (White Circle in dark mode, Black in light mode) */}
+                  <button
+                    onClick={onClose}
+                    style={{
+                      width: '22px',
+                      height: '22px',
+                      borderRadius: '50%',
+                      background: isDarkMode ? '#FFFFFF' : '#000000',
+                      color: isDarkMode ? '#000000' : '#FFFFFF',
+                      border: 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      transition: 'transform 0.15s, opacity 0.15s',
+                      flexShrink: 0,
+                      opacity: 1,
+                      transform: 'rotate(0deg)',
+                    }}
+                    className="hover:opacity-85 active:scale-95"
+                  >
+                    <FiX size={12} />
+                  </button>
+                </div>
               </div>
 
               {/* Row 2: Online Status Banner (Green pill - 341x29) */}
@@ -624,7 +723,7 @@ const ChatSidebar = ({ isOpen, onClose }) => {
                       color: '#000000',
                     }}
                   >
-                    {t('chat.online', 'Online')}
+                    {chatT('chat.online', 'Online')}
                   </span>
                 </div>
                 <span
@@ -644,7 +743,7 @@ const ChatSidebar = ({ isOpen, onClose }) => {
 
             {/* ── Body Area ── */}
             {activeTab === 'support' ? (
-              <SupportChat socket={socket} />
+              <SupportChat socket={socket} chatLang={chatLang} />
             ) : loading ? (
               <div className="flex-1 flex items-center justify-center">
                 <div
@@ -688,7 +787,7 @@ const ChatSidebar = ({ isOpen, onClose }) => {
                   {messages.length === 0 ? (
                     <div className="flex-1 flex flex-col items-center justify-center text-center text-gray-400 gap-2 py-12">
                       <FiMessageSquare size={28} className={isDarkMode ? 'text-white/40' : 'text-gray-300'} />
-                      <p className={`text-sm font-medium m-0 ${isDarkMode ? 'text-white/60' : 'text-gray-500'}`}>{t('chat.noMessages', 'No messages yet — say hi! 👋')}</p>
+                      <p className={`text-sm font-medium m-0 ${isDarkMode ? 'text-white/60' : 'text-gray-500'}`}>{chatT('chat.noMessages', 'No messages yet — say hi! 👋')}</p>
                     </div>
                   ) : (
                     messages.map((msg, idx) => (
@@ -699,6 +798,8 @@ const ChatSidebar = ({ isOpen, onClose }) => {
                         onDelete={deleteMessage}
                         deletingId={deletingId}
                         onUserClick={setSelectedUserId}
+                        chatLang={chatLang}
+                        chatT={chatT}
                       />
                     ))
                   )}
@@ -732,7 +833,7 @@ const ChatSidebar = ({ isOpen, onClose }) => {
                           type="text"
                           value={newMsg}
                           onChange={e => setNewMsg(e.target.value)}
-                          placeholder={t('chat.inputPlaceholder', 'Message everyone...')}
+                          placeholder={chatT('chat.inputPlaceholder', 'Message everyone...')}
                           maxLength={500}
                           style={{
                             flex: 1,
@@ -772,7 +873,7 @@ const ChatSidebar = ({ isOpen, onClose }) => {
                         >
                           <img
                             src="/coins/ChatSend.png"
-                            alt={t('chat.send', 'Send')}
+                            alt={chatT('chat.send', 'Send')}
                             style={{
                               width: '18px',
                               height: '18px',
@@ -789,7 +890,7 @@ const ChatSidebar = ({ isOpen, onClose }) => {
                     </form>
                   ) : (
                     <div className={`text-center py-2 text-xs font-semibold ${isDarkMode ? 'text-white/60' : 'text-gray-500'}`}>
-                      {t('chat.loginToChat', 'Log in to join the conversation')}
+                      {chatT('chat.loginToChat', 'Log in to join the conversation')}
                     </div>
                   )}
                 </div>

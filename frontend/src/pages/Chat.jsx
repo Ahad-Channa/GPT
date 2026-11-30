@@ -167,7 +167,7 @@ const Chat = () => {
   useEffect(() => {
     (async () => {
       try {
-        const res  = await fetch(`${API}/chat/history`);
+        const res  = await fetch(`${API}/chat/history?lang=en`);
         const data = await res.json();
         if (data.status === 'success') setMessages(data.data);
       } catch (e) { console.error(e); }
@@ -179,11 +179,16 @@ const Chat = () => {
   useEffect(() => {
     const sock = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
     setSocket(sock);
+    const joinDefaultRoom = () => sock.emit('joinChatRoom', { language: 'en' });
+    sock.on('connect', joinDefaultRoom);
+    if (sock.connected) joinDefaultRoom();
     sock.on('newMessage',     (m)       => setMessages(p => [...p, m]));
     sock.on('messageDeleted', ({ _id }) => setMessages(p => p.filter(m => m._id !== _id)));
     sock.on('liveCount',      ({ count }) => setLiveCount(count));
     // When a mod clears the entire chat
-    sock.on('chatCleared', () => setMessages([]));
+    sock.on('chatCleared', ({ language } = {}) => {
+      if (!language || language === 'all' || language === 'en') setMessages([]);
+    });
     return () => sock.disconnect();
   }, []);
 
@@ -193,7 +198,7 @@ const Chat = () => {
   const sendMessage = (e) => {
     e.preventDefault();
     if (!newMsg.trim() || !socket || !mongoUser) return;
-    socket.emit('sendMessage', { userId: mongoUser._id, message: newMsg.trim() });
+    socket.emit('sendMessage', { userId: mongoUser._id, message: newMsg.trim(), language: 'en' });
     setNewMsg('');
   };
 

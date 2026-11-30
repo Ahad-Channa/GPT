@@ -12,6 +12,13 @@ const chatMessageSchema = new mongoose.Schema({
     trim: true,
     maxlength: 500
   },
+  language: {
+    type: String,
+    default: 'en',
+    trim: true,
+    lowercase: true,
+    index: true
+  },
   isDeleted: {
     type: Boolean,
     default: false
