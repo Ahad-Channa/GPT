@@ -45,12 +45,16 @@ test('release registry exposes all 10 languages in dropdowns', async () => {
   assert.equal(actual.resources.en.translation.nav.home, en.nav.home);
   assert.equal(actual.resources.de.translation.nav.home, de.nav.home);
 
-  // i18n.js and LanguageToggle.jsx are the client's own (main); they list every language explicitly.
+  // i18n.js and the language list are the client's own (main); they list every language explicitly.
+  // Main moved the list out of LanguageToggle.jsx into utils/chatLanguage.js (LANGUAGES),
+  // which LanguageToggle imports.
   const i18nSource = read('frontend/src/i18n/i18n.js');
   const toggle = read('frontend/src/components/LanguageToggle.jsx');
+  const languageList = read('frontend/src/utils/chatLanguage.js');
+  assert.match(toggle, /import \{ LANGUAGES[^}]*\} from '\.\.\/utils\/chatLanguage'/, 'LanguageToggle uses the shared list');
   for (const code of ALL_LOCALES) {
     assert.match(i18nSource, new RegExp(`from './${code}\\.json'`), `i18n.js loads ${code}`);
-    assert.match(toggle, new RegExp(`code: '${code}'`), `LanguageToggle lists ${code}`);
+    assert.match(languageList, new RegExp(`code: '${code}'`), `language list has ${code}`);
   }
 
   const admin = read('frontend/src/pages/admin/AdminDirectOffers.jsx');
