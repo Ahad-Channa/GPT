@@ -362,7 +362,7 @@ test('an adapter is enabled only when every confirmation is true AND the env fla
   assert.equal(isAdapterEnabled(registry.ayet, { OFFERWALL_ADAPTER_AYET_ENABLED: 'true' }), false);
 });
 
-test('Lootably requires the webhook secret, placement, exact IP allowlist and coin-unit confirmation', () => {
+test('Lootably requires the webhook secret, placement and coin-unit confirmation; the IP allowlist is optional but never silently wrong', () => {
   const lootably = buildAdapters().lootably;
   const base = {
     OFFERWALL_ADAPTER_LOOTABLY_ENABLED: 'true',
@@ -372,7 +372,10 @@ test('Lootably requires the webhook secret, placement, exact IP allowlist and co
   };
   assert.equal(isAdapterEnabled(lootably, base), false);
   assert.equal(isAdapterEnabled(lootably, { ...base, LOOTABLY_CURRENCY_REWARD_IS_COINS: 'true' }), true);
-  assert.equal(isAdapterEnabled(lootably, { ...base, LOOTABLY_CURRENCY_REWARD_IS_COINS: 'true', LOOTABLY_WEBHOOK_ALLOWED_IPS: '' }), false);
+  // Optional allowlist: empty = no IP check; text without any valid IP = refused.
+  assert.equal(isAdapterEnabled(lootably, { ...base, LOOTABLY_CURRENCY_REWARD_IS_COINS: 'true', LOOTABLY_WEBHOOK_ALLOWED_IPS: '' }), true);
+  assert.equal(isAdapterEnabled(lootably, { ...base, LOOTABLY_CURRENCY_REWARD_IS_COINS: 'true', LOOTABLY_WEBHOOK_ALLOWED_IPS: '<placeholder>' }), false);
+  assert.equal(isAdapterEnabled(lootably, { ...base, LOOTABLY_CURRENCY_REWARD_IS_COINS: 'true', LOOTABLY_WEBHOOK_SECRET: '' }), false);
 });
 
 test('Lootably webhook authentication checks the header, configured placement, event, path and source IP', () => {
@@ -388,7 +391,9 @@ test('Lootably webhook authentication checks the header, configured placement, e
   assert.equal(verifyLootablyWebhook(lootablyReq({ placementId: 'other-placement' }), { env }).passed, false);
   assert.equal(verifyLootablyWebhook(lootablyReq({ eventHeader: 'rejected' }), { env }).passed, false);
   assert.equal(verifyLootablyWebhook({ ...req, method: 'GET', path: '/postback/lootably' }, { env }).passed, false);
-  assert.equal(verifyLootablyWebhook(req, { env: { ...env, LOOTABLY_WEBHOOK_ALLOWED_IPS: '' } }).passed, false);
+  // Allowlist left empty: the IP is not checked, the other checks still apply.
+  assert.equal(verifyLootablyWebhook(lootablyReq({ sourceIp: '203.0.113.99' }), { env: { ...env, LOOTABLY_WEBHOOK_ALLOWED_IPS: '' } }).passed, true);
+  assert.equal(verifyLootablyWebhook(lootablyReq({ secret: 'wrong', sourceIp: '203.0.113.99' }), { env: { ...env, LOOTABLY_WEBHOOK_ALLOWED_IPS: '' } }).passed, false);
 });
 
 test('Lootably parses per-step completion identity and maps webhook states without trusting query parameters', () => {
@@ -407,6 +412,11 @@ test('Lootably parses per-step completion identity and maps webhook states witho
   assert.equal(parseLootablyWebhook(lootablyReq({ event: 'pending' })).kind, 'ignore');
   assert.equal(parseLootablyWebhook(lootablyReq({ event: 'rejected' })).kind, 'reversal');
   assert.equal(parseLootablyWebhook(lootablyReq({ currencyReward: 1.5 })).ok, false);
+  assert.equal(parseLootablyWebhook(lootablyReq({ currencyReward: -3 })).ok, false);
+  // A whole-number reward of 0 is acknowledged without crediting (no pointless retries).
+  const zero = parseLootablyWebhook(lootablyReq({ currencyReward: 0 }));
+  assert.equal(zero.ok, true);
+  assert.equal(zero.kind, 'ignore');
   assert.equal(parseLootablyWebhook(lootablyReq({ offerType: 'multistep', goalId: '' })).ok, false);
 });
 

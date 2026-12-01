@@ -54,7 +54,7 @@ const fs = require('fs');
 const { validateProviderAdapterKey } = require('../services/tracking/providerAdapterRegistry');
 const { processReward, findExistingClickRewardTransaction } = require('../services/rewards/rewardService');
 const { processReversal } = require('../services/rewards/reversalService');
-const { readAllowedIps: readLootablyAllowedIps } = require('../services/offerwalls/lootablyWebhook');
+const { getAllowlistMode: getLootablyAllowlistMode } = require('../services/offerwalls/lootablyWebhook');
 const {
   createOrResolveConversion,
   findCreditedConversionForClickLog,
@@ -1034,7 +1034,7 @@ router.get('/settings', requirePermission('manage_withdrawals'), async (req, res
           process.env.LOOTABLY_WEBHOOK_SECRET &&
           process.env.LOOTABLY_PLACEMENT_ID &&
           process.env.LOOTABLY_CURRENCY_REWARD_IS_COINS === 'true' &&
-          readLootablyAllowedIps(process.env).length > 0
+          getLootablyAllowlistMode(process.env) !== 'invalid'
         );
         pObj.webhookEnabled = process.env.OFFERWALL_ADAPTER_LOOTABLY_ENABLED === 'true';
       }
@@ -1224,7 +1224,7 @@ router.get('/offerwall-providers', requirePermission('manage_offerwalls'), async
         process.env.LOOTABLY_WEBHOOK_SECRET &&
         process.env.LOOTABLY_PLACEMENT_ID &&
         process.env.LOOTABLY_CURRENCY_REWARD_IS_COINS === 'true' &&
-        readLootablyAllowedIps(process.env).length > 0
+        getLootablyAllowlistMode(process.env) !== 'invalid'
       );
       return {
         ...pObj,

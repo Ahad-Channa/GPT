@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 
 const { getClientIp } = require('../../utils/geo');
-const { parseLootablyWebhook, readAllowedIps, verifyLootablyWebhook } = require('./lootablyWebhook');
+const { getAllowlistMode, parseLootablyWebhook, verifyLootablyWebhook } = require('./lootablyWebhook');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Legacy offerwall provider adapters (fail-closed registry).
@@ -214,7 +214,7 @@ const buildAdapters = () => ({
       String(env.LOOTABLY_WEBHOOK_SECRET || '').trim() &&
       String(env.LOOTABLY_PLACEMENT_ID || '').trim() &&
       env.LOOTABLY_CURRENCY_REWARD_IS_COINS === 'true' &&
-      readAllowedIps(env).length > 0
+      getAllowlistMode(env) !== 'invalid'
     ),
     legacyIdMatchesNew: false,
     legacyIdMatchesNewAllowed: false,

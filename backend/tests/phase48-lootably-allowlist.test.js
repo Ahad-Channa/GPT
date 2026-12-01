@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { readAllowedIps, verifyLootablyWebhook } = require('../services/offerwalls/lootablyWebhook');
+const { getAllowlistMode, readAllowedIps, verifyLootablyWebhook } = require('../services/offerwalls/lootablyWebhook');
 const { buildAdapters, isAdapterEnabled } = require('../services/offerwalls/adapters');
 
 const PLACEHOLDER = '<Lootably se mile exact IPs, comma-separated>';
@@ -50,7 +50,7 @@ test('the adapter is NOT configured with placeholder text, and is enabled with a
   assert.equal(isAdapterEnabled(adapter, good), true);
 });
 
-test('verification: placeholder allowlist reports "not configured"; real IP passes; other IP is refused', async () => {
+test('verification: placeholder allowlist fails closed; empty = no IP check; real IPs are enforced', async () => {
   const req = (ip) => ({
     method: 'POST',
     path: '/webhook/lootably',
@@ -72,7 +72,14 @@ test('verification: placeholder allowlist reports "not configured"; real IP pass
     env: { ...baseEnv, LOOTABLY_WEBHOOK_ALLOWED_IPS: PLACEHOLDER },
   }));
   assert.equal(bad.passed, false);
-  assert.match(bad.reason, /not configured/);
+  assert.match(bad.reason, /no valid IP/);
+
+  // Allowlist optional: empty -> any source IP passes (secret/placement/headers still checked).
+  const open = { ...baseEnv, LOOTABLY_WEBHOOK_ALLOWED_IPS: '' };
+  assert.equal(getAllowlistMode(open), 'off');
+  assert.equal(verifyLootablyWebhook(withApp(req('198.51.100.9')), { env: open }).passed, true);
+  assert.equal(getAllowlistMode({ ...baseEnv, LOOTABLY_WEBHOOK_ALLOWED_IPS: '203.0.113.7' }), 'on');
+  assert.equal(getAllowlistMode({ ...baseEnv, LOOTABLY_WEBHOOK_ALLOWED_IPS: PLACEHOLDER }), 'invalid');
 
   const env = { ...baseEnv, LOOTABLY_WEBHOOK_ALLOWED_IPS: '203.0.113.7' };
   assert.equal(verifyLootablyWebhook(withApp(req('203.0.113.7')), { env }).passed, true);
@@ -84,7 +91,8 @@ test('verification: placeholder allowlist reports "not configured"; real IP pass
 test('admin "configured" indicator and the simulator use the same IP parser', () => {
   const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
   const admin = read('routes/admin.js');
-  assert.equal((admin.match(/readLootablyAllowedIps\(process\.env\)\.length > 0/g) || []).length, 2);
+  assert.equal((admin.match(/getLootablyAllowlistMode\(process\.env\) !== 'invalid'/g) || []).length, 2);
   assert.doesNotMatch(admin, /LOOTABLY_WEBHOOK_ALLOWED_IPS \|\| ''\)\.split/);
   assert.match(read('scripts/simulate-lootably-webhook.js'), /readAllowedIps\(process\.env\)\[0\]/);
+  assert.match(read('scripts/simulate-lootably-webhook.js'), /getAllowlistMode\(process\.env\)/);
 });

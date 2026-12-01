@@ -27,13 +27,32 @@ const readAllowedIps = (env = process.env) => {
   return valid;
 };
 
+// The IP allowlist is optional (Lootably only publishes its egress IPs on
+// request, via business@lootably.com; its documented authentication is the
+// secret header):
+//  - variable empty/unset -> 'off': no IP check, secret + placement id + headers still apply
+//  - at least one valid IP -> 'on': the source IP must be in the list
+//  - something is written but no entry is a valid IP (placeholder, typo) -> 'invalid':
+//    fail closed, so a typo can never silently turn the check off
+const getAllowlistMode = (env = process.env) => {
+  const raw = String(env.LOOTABLY_WEBHOOK_ALLOWED_IPS || '').split(',').map((ip) => ip.trim()).filter(Boolean);
+  if (raw.length === 0) return 'off';
+  return readAllowedIps(env).length > 0 ? 'on' : 'invalid';
+};
+
 const verifyLootablyWebhook = (req, { env = process.env } = {}) => {
   const secret = String(env.LOOTABLY_WEBHOOK_SECRET || '').trim();
   const placementId = String(env.LOOTABLY_PLACEMENT_ID || '').trim();
   const allowedIps = readAllowedIps(env);
+  const allowlistMode = getAllowlistMode(env);
 
-  if (!secret || !placementId || allowedIps.length === 0) {
-    return { passed: false, reason: 'Lootably webhook secret, placement ID or IP allowlist is not configured.' };
+  if (!secret || !placementId || allowlistMode === 'invalid') {
+    return {
+      passed: false,
+      reason: allowlistMode === 'invalid'
+        ? 'LOOTABLY_WEBHOOK_ALLOWED_IPS contains no valid IP address (leave it empty or list real IPs).'
+        : 'Lootably webhook secret or placement ID is not configured.',
+    };
   }
   if (req?.method !== 'POST' || req?.path !== LOOTABLY_WEBHOOK_PATH) {
     return { passed: false, reason: 'Unexpected method or route.' };
@@ -48,9 +67,11 @@ const verifyLootablyWebhook = (req, { env = process.env } = {}) => {
     return { passed: false, reason: 'Lootably webhook secret is missing or invalid.' };
   }
 
-  const clientIp = getClientIp(req);
-  if (!clientIp || !allowedIps.includes(clientIp)) {
-    return { passed: false, reason: 'Source IP is not in the configured Lootably allowlist.' };
+  if (allowlistMode === 'on') {
+    const clientIp = getClientIp(req);
+    if (!clientIp || !allowedIps.includes(clientIp)) {
+      return { passed: false, reason: 'Source IP is not in the configured Lootably allowlist.' };
+    }
   }
 
   const webhookId = req?.headers?.['x-lootably-webhook-id'];
@@ -101,8 +122,11 @@ const parseLootablyWebhook = (req) => {
   }
 
   const reward = data.currencyReward;
-  if (event === 'approved' && (!Number.isSafeInteger(reward) || reward < 1)) {
-    return { ok: false, reason: 'Lootably currencyReward must be a positive whole-number coin reward.' };
+  // A whole-number reward of 0 (tiny offer after Floor rounding) is acknowledged
+  // without crediting, so Lootably does not resend it five times. Fractions or
+  // negative numbers are a configuration error and stay refused.
+  if (event === 'approved' && (!Number.isSafeInteger(reward) || reward < 0)) {
+    return { ok: false, reason: 'Lootably currencyReward must be a whole-number coin reward.' };
   }
 
   // Composite identity keeps goal steps independent if the provider reuses a
@@ -110,7 +134,7 @@ const parseLootablyWebhook = (req) => {
   // this same identity and therefore cannot re-credit after reversal.
   const identityKey = `${providerTransactionId.trim()}:${offerType === 'multistep' ? goalId.trim() : 'single'}`;
   const transactionId = `webhook:${identityKey}`;
-  const kind = event === 'approved' ? 'credit' : event === 'rejected' ? 'reversal' : 'ignore';
+  const kind = event === 'approved' ? (reward === 0 ? 'ignore' : 'credit') : event === 'rejected' ? 'reversal' : 'ignore';
 
   return {
     ok: true,
@@ -132,6 +156,7 @@ const parseLootablyWebhook = (req) => {
 module.exports = {
   LOOTABLY_WEBHOOK_PATH,
   parseLootablyWebhook,
+  getAllowlistMode,
   readAllowedIps,
   verifyLootablyWebhook,
 };
