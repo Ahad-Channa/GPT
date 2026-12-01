@@ -1,3 +1,4 @@
+const net = require('net');
 const { getClientIp } = require('../../utils/geo');
 const { safeCompare } = require('../tracking/providerSecurity');
 
@@ -6,11 +7,25 @@ const LOOTABLY_EVENTS = new Set(['approved', 'pending', 'rejected']);
 const MAX_WEBHOOK_ID_LENGTH = 200;
 const MAX_PROVIDER_ID_LENGTH = 160;
 
-const readAllowedIps = (env = process.env) =>
-  String(env.LOOTABLY_WEBHOOK_ALLOWED_IPS || '')
+let warnedInvalidIps = '';
+
+// Exact source IPs Lootably sends webhooks from. Only real IPv4/IPv6 addresses
+// count: placeholder text or typos in .env (e.g. "<Lootably IPs here>") are
+// ignored with a warning, so the adapter then reports "not configured" instead
+// of silently rejecting every real webhook.
+const readAllowedIps = (env = process.env) => {
+  const entries = String(env.LOOTABLY_WEBHOOK_ALLOWED_IPS || '')
     .split(',')
     .map((ip) => ip.trim())
     .filter(Boolean);
+  const valid = entries.filter((ip) => net.isIP(ip) !== 0);
+  const invalid = entries.filter((ip) => net.isIP(ip) === 0);
+  if (invalid.length && warnedInvalidIps !== invalid.join('|')) {
+    warnedInvalidIps = invalid.join('|');
+    console.warn(`[Lootably] LOOTABLY_WEBHOOK_ALLOWED_IPS contains entries that are not IP addresses and are ignored: ${invalid.join(', ')}`);
+  }
+  return valid;
+};
 
 const verifyLootablyWebhook = (req, { env = process.env } = {}) => {
   const secret = String(env.LOOTABLY_WEBHOOK_SECRET || '').trim();

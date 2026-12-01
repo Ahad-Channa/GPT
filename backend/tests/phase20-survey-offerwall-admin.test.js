@@ -261,7 +261,8 @@ test('Lootably admin card explains direct coin rewards and shows webhook activat
   assert.match(adminUi, /getConversionControl/);
   assert.match(adminUi, /provider\.webhookConfigured && provider\.webhookEnabled/);
   assert.match(adminApi, /LOOTABLY_WEBHOOK_SECRET/);
-  assert.match(adminApi, /LOOTABLY_WEBHOOK_ALLOWED_IPS/);
+  // The IP allowlist is read through the shared parser (real IP addresses only).
+  assert.match(adminApi, /readLootablyAllowedIps\(process\.env\)/);
   assert.match(adminApi, /LOOTABLY_CURRENCY_REWARD_IS_COINS === 'true'/);
   assert.match(adminApi, /OFFERWALL_ADAPTER_LOOTABLY_ENABLED === 'true'/);
 });

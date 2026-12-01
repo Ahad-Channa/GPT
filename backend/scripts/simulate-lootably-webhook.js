@@ -49,11 +49,12 @@ if (event === 'approved' && (!Number.isSafeInteger(coins) || coins < 1)) fail('-
 
 const secret = String(process.env.LOOTABLY_WEBHOOK_SECRET || '').trim();
 const placementId = String(process.env.LOOTABLY_PLACEMENT_ID || '').trim();
-const allowedIp = String(process.env.LOOTABLY_WEBHOOK_ALLOWED_IPS || '').split(',').map((ip) => ip.trim()).filter(Boolean)[0];
+const { readAllowedIps } = require('../services/offerwalls/lootablyWebhook');
+const allowedIp = readAllowedIps(process.env)[0];
 const port = process.env.PORT || 5000;
 
 if (!secret || !placementId || !allowedIp) {
-  fail('LOOTABLY_WEBHOOK_SECRET, LOOTABLY_PLACEMENT_ID and LOOTABLY_WEBHOOK_ALLOWED_IPS must be set in backend/.env.');
+  fail('LOOTABLY_WEBHOOK_SECRET, LOOTABLY_PLACEMENT_ID and LOOTABLY_WEBHOOK_ALLOWED_IPS (real IP addresses, comma separated) must be set in backend/.env.');
 }
 if (process.env.OFFERWALL_ADAPTER_LOOTABLY_ENABLED !== 'true') {
   console.warn('Warning: OFFERWALL_ADAPTER_LOOTABLY_ENABLED is not "true"; the server will refuse the webhook.');
