@@ -65,15 +65,25 @@ test('transaction lists use the live-feed lines: source, then offer name plus st
   // Legacy offerwall rows without a stored offer name omit "Offer details unavailable" in transaction lists.
   assert.deepEqual(
     getTransactionLines({ transactionType: 'offer_reward', description: 'Lootably Offer Reward', metadata: { providerId: 'lootably' } }),
-    { primary: 'Offerwall: Lootably', secondary: '' },
+    { primary: 'Lootably', secondary: '' },
   );
   assert.equal(
     getTransactionText({ transactionType: 'offer_reward', description: 'Lootably Offer Reward', metadata: { providerId: 'lootably' } }),
-    'Offerwall: Lootably',
+    'Lootably',
   );
   assert.equal(getTransactionLines({ transactionType: 'withdrawal' }), null);
   const modal = fs.readFileSync(path.join(root, 'src', 'components', 'PublicProfileModal.jsx'), 'utf8');
   const wallet = fs.readFileSync(path.join(root, 'src', 'components', 'wallet', 'TransactionHistory.jsx'), 'utf8');
   assert.match(modal, /getTransactionLines\(offer\)/);
   assert.match(wallet, /getTransactionLines\(tx\)/);
+});
+
+test('offer covers keep more detail: 1200 px / webp 0.9, and the admin form says what size gives a sharp card', async () => {
+  const mod = await import('../src/utils/imageUpload.js');
+  assert.equal(mod.IMAGE_MAX_DIMENSION, 1200);
+  assert.equal(mod.IMAGE_WEBP_QUALITY, 0.9);
+  assert.deepEqual(mod.fitWithin(2400, 1200), { width: 1200, height: 600 });
+  assert.deepEqual(mod.fitWithin(300, 200), { width: 300, height: 200 }, 'never enlarged');
+  const form = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/pages/admin/AdminDirectOffers.jsx'), 'utf8');
+  assert.match(form, /at least 800 x 800 px/);
 });

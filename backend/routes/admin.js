@@ -55,6 +55,8 @@ const { validateProviderAdapterKey } = require('../services/tracking/providerAda
 const { processReward, findExistingClickRewardTransaction } = require('../services/rewards/rewardService');
 const { processReversal } = require('../services/rewards/reversalService');
 const { getAllowlistMode: getLootablyAllowlistMode } = require('../services/offerwalls/lootablyWebhook');
+const { releaseEarningHoldTransaction } = require('../utils/earningHoldJob');
+const { EARNING_HOLD_RELEASE_TYPES } = require('../utils/earningTypes');
 const {
   createOrResolveConversion,
   findCreditedConversionForClickLog,
@@ -2351,6 +2353,53 @@ router.post('/earnings-holds/release-now', requirePermission('manage_withdrawals
   } catch (error) {
     console.error('[Admin] Manual earnings hold release failed:', error);
     res.status(500).json({ success: false, error: 'Failed to release earnings holds.' });
+  }
+});
+
+// POST /api/admin/transactions/:id/release-hold
+// Release ONE held reward early (Admin -> Users -> Activity), e.g. for a trusted,
+// active user. Same idempotent claim + wallet credit as the nightly release job
+// (releaseEarningHoldTransaction); only the holdUntil date is skipped. A reward
+// that was already released, reversed or is being released is refused.
+router.post('/transactions/:id/release-hold', requirePermission('manage_withdrawals'), async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ success: false, error: 'Transaction not found' });
+    }
+    const tx = await Transaction.findById(req.params.id);
+    if (!tx) return res.status(404).json({ success: false, error: 'Transaction not found' });
+    if (tx.status !== 'hold') {
+      return res.status(400).json({ success: false, error: 'This reward is not on hold (already released, reversed or paid).' });
+    }
+    if (!EARNING_HOLD_RELEASE_TYPES.includes(tx.transactionType)) {
+      return res.status(400).json({ success: false, error: 'This kind of hold cannot be released here (use the referral hold release).' });
+    }
+
+    const reason = parseAdminManualReason(req.body?.reason);
+    const result = await releaseEarningHoldTransaction({
+      tx,
+      force: true,
+      releasedBy: `admin:${req.dbUser._id}`,
+    });
+
+    if (result.duplicate) {
+      return res.json({ success: true, duplicate: true, transaction: result.transaction, walletBalance: result.user?.walletBalance ?? null });
+    }
+    if (!result.released) {
+      return res.status(409).json({ success: false, error: 'This reward is being released or was just changed. Refresh and check its status.' });
+    }
+
+    emitWalletUpdate(result.user.firebaseUid, result.user.walletBalance);
+    await createLog(req.dbUser._id, 'MANUAL_HOLD_RELEASE_TX', tx.userId, {
+      transactionId: tx._id,
+      transactionType: tx.transactionType,
+      amount: tx.amount,
+      reason: reason || '',
+    });
+    res.json({ success: true, transaction: result.transaction, walletBalance: result.user.walletBalance });
+  } catch (error) {
+    console.error('[Admin] Single hold release failed:', error);
+    res.status(500).json({ success: false, error: 'Failed to release this hold.' });
   }
 });
 

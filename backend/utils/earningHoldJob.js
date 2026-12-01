@@ -7,11 +7,14 @@ const { humanizeDisplayLabel } = require('./displayLabels');
 
 const RELEASE_STALE_MS = 15 * 60 * 1000;
 
-const buildReleaseClaimQuery = (txId, now) => ({
+// `force` is for an admin who releases ONE held reward early (Admin -> Users ->
+// Activity): the holdUntil date is not required, everything else (status 'hold',
+// not already released, not reversed, not being released) still applies.
+const buildReleaseClaimQuery = (txId, now, { force = false } = {}) => ({
   _id: txId,
   transactionType: { $in: EARNING_HOLD_RELEASE_TYPES },
   status: 'hold',
-  holdUntil: { $lte: now },
+  ...(force ? {} : { holdUntil: { $lte: now } }),
   'metadata.walletApplied': { $ne: true },
   'metadata.reversalApplied': { $ne: true },
   $or: [
@@ -38,6 +41,8 @@ const releaseEarningHoldTransaction = async ({
   now = new Date(),
   models = {},
   hooks = {},
+  force = false,
+  releasedBy = '',
 } = {}) => {
   const transactionModel = models.Transaction || Transaction;
   const userModel = models.User || User;
@@ -45,7 +50,7 @@ const releaseEarningHoldTransaction = async ({
   const txId = tx?._id || tx;
 
   const claimedTx = await transactionModel.findOneAndUpdate(
-    buildReleaseClaimQuery(txId, now),
+    buildReleaseClaimQuery(txId, now, { force }),
     {
       $set: {
         'metadata.releaseState': 'processing',
@@ -103,6 +108,7 @@ const releaseEarningHoldTransaction = async ({
           'metadata.releaseState': 'completed',
           'metadata.walletApplied': true,
           'metadata.releasedAt': now.toISOString(),
+          ...(releasedBy && { 'metadata.releasedBy': releasedBy }),
         },
       },
       { new: true }
@@ -128,6 +134,7 @@ const releaseEarningHoldTransaction = async ({
         'metadata.releaseState': 'completed',
         'metadata.walletApplied': true,
         'metadata.releasedAt': now.toISOString(),
+        ...(releasedBy && { 'metadata.releasedBy': releasedBy }),
       },
     },
     { new: true }

@@ -3723,7 +3723,7 @@ const Profile = () => {
                                   style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}
                                   className={`${isDarkMode ? 'text-white' : 'text-[#1e293b]'} leading-tight break-words line-clamp-2 text-[10px] md:text-[16px] md:leading-[26px]`}
                                 >
-                                  {tx.description}
+                                  {getTransactionText(tx) || tx.description}
                                 </span>
                                 <span
                                   style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}

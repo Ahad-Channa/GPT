@@ -2,7 +2,10 @@
 // compact data URL that is saved in the offer's existing `coverImage` field.
 
 export const MAX_IMAGE_FILE_BYTES = 5 * 1024 * 1024;
-export const IMAGE_MAX_DIMENSION = 800;
+// 1200 px keeps offer covers sharp on retina screens (cards are ~167 px, modals larger).
+// The image is never enlarged: quality can not be better than the uploaded file.
+export const IMAGE_MAX_DIMENSION = 1200;
+export const IMAGE_WEBP_QUALITY = 0.9;
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
 export const validateImageFile = (file) => {
@@ -34,7 +37,7 @@ export const readImageAsDataUrl = (file) => new Promise((resolve, reject) => {
       canvas.height = height;
       canvas.getContext('2d').drawImage(img, 0, 0, width, height);
       // WebP keeps transparency and stays small.
-      resolve(canvas.toDataURL('image/webp', 0.85));
+      resolve(canvas.toDataURL('image/webp', IMAGE_WEBP_QUALITY));
     };
     img.src = reader.result;
   };

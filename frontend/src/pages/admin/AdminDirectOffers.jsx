@@ -484,7 +484,7 @@ export const OfferFormModal = ({ offer, onClose, onSaved, adminApi, initialLangu
                     Remove image
                   </button>
                 )}
-                <span className="text-[10px] text-slate-500">PNG, JPG, WebP or GIF, up to 5 MB. Resized automatically.</span>
+                <span className="text-[10px] text-slate-500">PNG, JPG, WebP or GIF, up to 5 MB. For a sharp card use a square image of at least 800 x 800 px (it is never enlarged, so a small file stays blurry).</span>
               </div>
             </div>
           </div>

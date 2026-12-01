@@ -7,6 +7,7 @@ import {
 import toast from 'react-hot-toast';
 import CoinDisplay from '../../components/CoinDisplay';
 import UserAvatar from '../../components/UserAvatar';
+import { getTransactionText } from '../../utils/earningDisplay';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -97,6 +98,31 @@ const UserDetailModal = ({ user, onClose, currentUser }) => {
       console.error(e);
     }
     setLoadingTx(false);
+  };
+
+  // Release ONE held reward early (trusted, active user). The server uses the same
+  // idempotent release as the nightly job, so a double click cannot pay twice.
+  const [releasingTxId, setReleasingTxId] = useState('');
+  const releaseHold = async (tx) => {
+    const label = getTransactionText(tx) || tx.description || 'this reward';
+    if (!window.confirm(`Release the held reward "${label}" (${tx.amount?.toLocaleString()} coins) now? The coins go to the user's wallet immediately.`)) return;
+    setReleasingTxId(tx._id);
+    try {
+      const token = await currentUser.getIdToken();
+      const res = await fetch(`${API}/admin/transactions/${tx._id}/release-hold`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'Manual early release from user activity' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.error || 'Release failed');
+      toast.success('Hold released');
+      await fetchTransactions();
+    } catch (e) {
+      toast.error(e.message || 'Release failed');
+    } finally {
+      setReleasingTxId('');
+    }
   };
 
   const fetchLinkedAccounts = async () => {
@@ -363,7 +389,7 @@ const UserDetailModal = ({ user, onClose, currentUser }) => {
                       <div style={{ width: 8, height: 8, borderRadius: '50%', background: txTypeColor(tx.transactionType), flexShrink: 0 }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <p style={{ fontSize: '0.85rem', color: '#0E0F0C', fontWeight: 600, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {tx.description || tx.transactionType}
+                          {getTransactionText(tx) || tx.description || tx.transactionType}
                         </p>
                         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: 2 }}>
                           <span style={{ fontSize: '0.68rem', fontWeight: 700, color: txTypeColor(tx.transactionType), textTransform: 'uppercase' }}>
@@ -376,6 +402,20 @@ const UserDetailModal = ({ user, onClose, currentUser }) => {
                             <span style={{ fontSize: '0.68rem', color: tx.status === 'pending' ? '#D97706' : '#DC2626', fontWeight: 700 }}>
                               · {tx.status}
                             </span>
+                          )}
+                          {tx.status === 'hold' && tx.transactionType !== 'referral_reward' && (
+                            <button
+                              type="button"
+                              disabled={releasingTxId === tx._id}
+                              onClick={() => releaseHold(tx)}
+                              style={{
+                                fontSize: '0.68rem', fontWeight: 700, color: '#065F46', background: '#D1FAE5',
+                                border: '1px solid #A7F3D0', borderRadius: 999, padding: '1px 10px',
+                                cursor: releasingTxId === tx._id ? 'wait' : 'pointer',
+                              }}
+                            >
+                              {releasingTxId === tx._id ? 'Releasing…' : 'Release now'}
+                            </button>
                           )}
                         </div>
                       </div>

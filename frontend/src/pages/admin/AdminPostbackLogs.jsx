@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { FiFileText, FiRefreshCw, FiX } from 'react-icons/fi';
 
@@ -19,14 +19,14 @@ const AdminPostbackLogs = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = useCallback(async (page = pagination.page) => {
+  const load = useCallback(async (page = 1, activeFilters = filters) => {
     if (!currentUser) return;
     setLoading(true);
     setError('');
     try {
       const token = await currentUser.getIdToken();
       const params = new URLSearchParams({ page: String(page), limit: String(pagination.limit) });
-      Object.entries(filters).forEach(([key, value]) => { if (value) params.set(key, value); });
+      Object.entries(activeFilters).forEach(([key, value]) => { if (value) params.set(key, value); });
       const res = await fetch(`${API}/admin/postback-logs?${params}`, { headers: { Authorization: `Bearer ${token}` } });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Failed to load postback logs');
@@ -37,9 +37,18 @@ const AdminPostbackLogs = () => {
     } finally {
       setLoading(false);
     }
-  }, [currentUser, filters, pagination.limit, pagination.page]);
+  }, [currentUser, filters, pagination.limit]);
 
-  useEffect(() => { load(1); }, []);
+  // Filters apply by themselves (a short pause after the last change), not only
+  // when "Refresh" is pressed. The first load runs immediately.
+  const firstLoad = useRef(true);
+  useEffect(() => {
+    if (!currentUser) return undefined;
+    const timer = setTimeout(() => load(1, filters), firstLoad.current ? 0 : 350);
+    firstLoad.current = false;
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters, currentUser]);
 
   const openDetail = async (id) => {
     const token = await currentUser.getIdToken();
@@ -55,7 +64,7 @@ const AdminPostbackLogs = () => {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="admin-page-title flex items-center gap-2"><FiFileText /> Postback Logs</h1>
-          <p className="admin-page-sub">Sanitized provider postback diagnostics.</p>
+          <p className="admin-page-sub">Every message a provider (Lootably, advertisers, admin actions) sent to the platform, with the result. For checking why a user did not get coins; nothing needs to be done here.</p>
         </div>
         <button onClick={() => load(1)} className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-slate-300 flex items-center gap-2">
           <FiRefreshCw className={loading ? 'spin' : ''} /> Refresh
@@ -66,16 +75,29 @@ const AdminPostbackLogs = () => {
         <input className="admin-input" value={filters.providerId} onChange={set('providerId')} placeholder="Provider" />
         <select className="admin-input" value={filters.processingResult} onChange={set('processingResult')}>
           <option value="">Any result</option>
-          {['received', 'accepted', 'rejected', 'duplicate', 'ignored', 'error'].map(v => <option key={v} value={v}>{v}</option>)}
+          {[
+            ['received', 'received'],
+            ['accepted', 'accepted (processed)'],
+            ['rejected', 'rejected (failed a check)'],
+            ['duplicate', 'duplicate (repeat)'],
+            ['ignored', 'ignored (nothing to do)'],
+            ['error', 'error'],
+          ].map(([v, label]) => <option key={v} value={v}>{label}</option>)}
         </select>
         <select className="admin-input" value={filters.duplicate} onChange={set('duplicate')}>
-          <option value="">Duplicate?</option>
-          <option value="true">Duplicate</option>
-          <option value="false">Not duplicate</option>
+          <option value="">Repeated or not (all)</option>
+          <option value="true">Only repeated messages</option>
+          <option value="false">Only first-time messages</option>
         </select>
         <input className="admin-input" value={filters.clickId} onChange={set('clickId')} placeholder="Click ID" />
         <input className="admin-input" value={filters.transactionId} onChange={set('transactionId')} placeholder="Mapped txn" />
       </div>
+
+      <p className="text-xs text-slate-400 mb-3 mt-3">
+        accepted = processed (coins credited or reversed) · ignored = acknowledged, nothing changed (pending, user not found,
+        provider off) · rejected = failed a security check (the reason is in the row) · duplicate / repeated = the same
+        message arrived again and was processed only once.
+      </p>
 
       {error && <div className="admin-card text-rose-400">{error}</div>}
       <div className="admin-card admin-table-container">

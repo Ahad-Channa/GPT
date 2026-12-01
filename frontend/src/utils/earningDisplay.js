@@ -189,7 +189,8 @@ export const getLiveFeedDisplay = (tx = {}) => {
   const providerText = provider.replace(/^offerwall:\s*/i, '').trim();
   const sourceLine = isOwnOffer
     ? DIRECT_OFFER_SOURCE_LABEL
-    : (providerText ? `Offerwall: ${providerText}` : 'Offerwall');
+    // Just the provider name, like "Goodpicks" (Harun): "Lootably", not "Offerwall: Lootably".
+    : (providerText || 'Offerwall');
 
   const rawStep = clean(meta.stepLabel) || clean(meta.goalLabel);
   let detailLine = resolveLiveOfferName(tx, meta, provider, type, rawStep);
@@ -262,7 +263,7 @@ export const getWithdrawalFeedDisplay = (tx = {}) => {
 };
 
 // Same two lines as the live feed, for transaction lists (profile Recent
-// Activity, wallet history): line 1 = "Goodpicks" / "Offerwall: <name>",
+// Activity, wallet history): line 1 = "Goodpicks" / the provider name ("Lootably"),
 // line 2 = offer name, plus " - <step>" for multi-step offers, so it stays two
 // lines. Returns null for non-offer transactions (callers keep their own text).
 export const getTransactionLines = (tx = {}) => {

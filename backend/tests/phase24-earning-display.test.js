@@ -143,7 +143,7 @@ test('live feed 3: offerwall single-step = provider + offer name, no popup step'
       description: 'Survey X',
       metadata: { providerId: 'lootably', providerName: 'Lootably', offerTitle: 'Survey X', campaignTitle: 'Survey X', stepLabel: null },
     }),
-    single('Offerwall: Lootably', 'Survey X')
+    single('Lootably', 'Survey X')
   );
   // A "step" that merely repeats the offer name is not a second step.
   assert.deepEqual(
@@ -151,7 +151,7 @@ test('live feed 3: offerwall single-step = provider + offer name, no popup step'
       transactionType: 'offer_reward',
       metadata: { providerName: 'CPX Research', offerTitle: 'Survey 42', stepLabel: 'Survey 42' },
     }),
-    single('Offerwall: CPX Research', 'Survey 42')
+    single('CPX Research', 'Survey 42')
   );
 });
 
@@ -163,7 +163,7 @@ test('live feed 4: offerwall multi-step = provider + offer name, humanized step 
       description: 'fight_20_battles',
       metadata: { providerId: 'lootably', providerName: 'Lootably', offerTitle: 'Plarium', campaignTitle: 'Plarium', stepLabel: 'fight_20_battles' },
     }),
-    { sourceLine: 'Offerwall: Lootably', detailLine: 'Plarium', isMultiStep: true, stepLabel: 'Fight 20 Battles' }
+    { sourceLine: 'Lootably', detailLine: 'Plarium', isMultiStep: true, stepLabel: 'Fight 20 Battles' }
   );
   assert.deepEqual(
     getLiveFeedDisplay({
@@ -174,13 +174,13 @@ test('live feed 4: offerwall multi-step = provider + offer name, humanized step 
       metadata: { providerId: 'lootably', providerName: 'Lootably', offerTitle: 'Game Install', stepLabel: 'Reach Level 5' },
       userId: { _id: 'user-1', displayName: 'Player' },
     }),
-    { sourceLine: 'Offerwall: Lootably', detailLine: 'Game Install', isMultiStep: true, stepLabel: 'Reach Level 5' }
+    { sourceLine: 'Lootably', detailLine: 'Game Install', isMultiStep: true, stepLabel: 'Reach Level 5' }
   );
 });
 
 test('live feed 5: legacy/missing metadata falls back safely and never shows the provider as the offer name', async () => {
   const { getLiveFeedDisplay } = await loadDisplay();
-  const unavailable = single('Offerwall: Lootably', 'Offer details unavailable');
+  const unavailable = single('Lootably', 'Offer details unavailable');
   assert.deepEqual(getLiveFeedDisplay({ transactionType: 'offer_reward', metadata: { providerName: 'Lootably' } }), unavailable);
   assert.deepEqual(
     getLiveFeedDisplay({ transactionType: 'offer_reward', metadata: { providerName: 'Lootably', offerTitle: 'Lootably' } }),
@@ -200,7 +200,7 @@ test('live feed 5: legacy/missing metadata falls back safely and never shows the
       description: 'Reach Level 5',
       metadata: { providerName: 'Lootably', stepLabel: 'Reach Level 5' },
     }),
-    { sourceLine: 'Offerwall: Lootably', detailLine: 'Offer details unavailable', isMultiStep: true, stepLabel: 'Reach Level 5' }
+    { sourceLine: 'Lootably', detailLine: 'Offer details unavailable', isMultiStep: true, stepLabel: 'Reach Level 5' }
   );
   // Privacy-scrubbed / no provider at all.
   assert.deepEqual(
@@ -240,7 +240,7 @@ test('live feed: other provider names stay dynamic', async () => {
   const { getLiveFeedDisplay } = await loadDisplay();
   assert.deepEqual(
     getLiveFeedDisplay({ transactionType: 'offer_reward', metadata: { providerName: 'CPX Research', offerTitle: 'Survey 42' } }),
-    single('Offerwall: CPX Research', 'Survey 42')
+    single('CPX Research', 'Survey 42')
   );
 });
 
@@ -318,11 +318,11 @@ test('live feed offerwall: provider offerType decides when present', async () =>
   // singlestep: a goalDescription must not create a popup.
   assert.deepEqual(
     getLiveFeedDisplay({ transactionType: 'offer_reward', metadata: { ...base, offerType: 'singlestep', stepLabel: 'Install and open' } }),
-    single('Offerwall: Lootably', 'Plarium')
+    single('Lootably', 'Plarium')
   );
   assert.deepEqual(
     getLiveFeedDisplay({ transactionType: 'offer_reward', metadata: { ...base, offerType: 'multistep', stepLabel: 'fight_20_battles' } }),
-    { sourceLine: 'Offerwall: Lootably', detailLine: 'Plarium', isMultiStep: true, stepLabel: 'Fight 20 Battles' }
+    { sourceLine: 'Lootably', detailLine: 'Plarium', isMultiStep: true, stepLabel: 'Fight 20 Battles' }
   );
 });
 
@@ -332,15 +332,15 @@ test('live feed offerwall fallback (no offerType, e.g. CPX or legacy rows): step
   // signal today; other providers fall back to this heuristic.
   assert.deepEqual(
     getLiveFeedDisplay({ transactionType: 'offer_reward', metadata: { providerName: 'CPX Research', offerTitle: 'Survey 42' } }),
-    single('Offerwall: CPX Research', 'Survey 42')
+    single('CPX Research', 'Survey 42')
   );
   assert.deepEqual(
     getLiveFeedDisplay({ transactionType: 'offer_reward', metadata: { providerName: 'Lootably', offerTitle: 'Plarium', stepLabel: 'Reach Level 5' } }),
-    { sourceLine: 'Offerwall: Lootably', detailLine: 'Plarium', isMultiStep: true, stepLabel: 'Reach Level 5' }
+    { sourceLine: 'Lootably', detailLine: 'Plarium', isMultiStep: true, stepLabel: 'Reach Level 5' }
   );
   assert.deepEqual(
     getLiveFeedDisplay({ transactionType: 'offer_reward', metadata: { providerName: 'Lootably', offerTitle: 'Plarium', stepLabel: 'Plarium' } }),
-    single('Offerwall: Lootably', 'Plarium')
+    single('Lootably', 'Plarium')
   );
 });
 

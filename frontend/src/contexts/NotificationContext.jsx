@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from './AuthContext';
 import io from 'socket.io-client';
+import { EARNINGS_CHANGE_NOTIFICATION_TYPES, emitEarningsChanged } from '../utils/earningsEvents';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const SOCKET_URL = API.replace(/\/api\/?$/, '');
@@ -141,6 +142,12 @@ export const NotificationProvider = ({ children }) => {
                     
                     if (newEarningNotifs.length > 0) {
                         playCoinSound();
+                    }
+
+                    // A reward or a chargeback changes today's earnings: let the
+                    // Daily Bonus bar refetch (no page reload needed).
+                    if (incoming.some((n) => !prevIds.has(n._id) && EARNINGS_CHANGE_NOTIFICATION_TYPES.has(n.type))) {
+                        emitEarningsChanged();
                     }
                 }
                 
