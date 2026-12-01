@@ -369,11 +369,32 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
 - One test followed main's design: `phase30-locale-registry.test.js` now reads the 10-language list from `frontend/src/utils/chatLanguage.js` (main moved it out of `LanguageToggle.jsx`). Totals: backend 635 / 631 pass / 4 fail; frontend 100 / 96 / 4 (all pre-existing); build ok.
 - Deploy: backend restart (server.js, chat.js, admin.js changed) + frontend build.
 
+### 7. Lootably testing (2026-11-30 / 2026-12-01, no code change)
+- **Simulation done on staging** with `backend/scripts/simulate-lootably-webhook.js` for test user testtheway (`6b0745a51d76a62d81ae0f35`). `sim-001` was sent approved with 500 coins, then rejected. Both returned HTTP 200 `1`. The balances before and after were not noted, so wallet/VIP/notification effects are not confirmed. The user decided Harun should test Lootably himself.
+- Harun's questions and the answers drafted for him (German, points 1-5):
+  - **How we tested:** a script on the server sends the same webhook Lootably sends.
+  - **Conversion Webhooks:** our backend expects these (JSON body, header `X-Lootably-Webhook-Secret`, events approved / pending / rejected; pending is ignored). Staging URL: `https://taskmint.itskode.com/api/offerwalls/webhook/lootably`. The secret must equal `LOOTABLY_WEBHOOK_SECRET` in the backend `.env`.
+  - **Currency Reward Rounding:** keep "Floor". `lootablyWebhook.js` rejects a non-integer `currencyReward`.
+  - **Lootably support:** the test postback is sent from their publisher dashboard.
+- **"Internal error while trying to load offers"** appears at the bottom of the Lootably list in our iframe. The cause is not known yet. Hypotheses:
+  - the placement domain does not match on Lootably's side;
+  - the iframe `sandbox` attribute in `frontend/src/components/offers/OfferwallModal.jsx:174` (`allow-scripts allow-same-origin allow-popups allow-forms allow-popups-to-escape-sandbox`). The wall URL is `https://desktop-wall.lootably.com/?placementID=..&sid=<userId>` (`frontend/src/utils/providerUrl.js`).
+- **Test guide given to the user** (results pending):
+  - **Test A:** on staging as testtheway, open DevTools → Network, filter `lootably`, and scroll to the bottom of the list. Screenshot the failing request (Headers and Response). Then open "Open Lootably in a new tab" and scroll there too:
+    - error there as well: Lootably-side, Harun asks Lootably support;
+    - no error there: our iframe is at fault; adjust `sandbox` on `merge-main-test`.
+  - **Test B:** in the Lootably publisher dashboard, check the webhook URL and that the secret matches (do not share the secret). Send a test approved postback (sid testtheway, 100 coins), then a rejected one. Check:
+    - Admin Postback Logs;
+    - balance +100, then back;
+    - notification and kaching sound.
+  - **Warning:** if the webhook URL points to taskmint.me (live), switching it to staging sends real users' conversions to staging. Ask Harun first, or switch it back right after the test.
+
 ### Next steps
-1. User deploys `02b6a5a` on staging (backend restart + frontend build) and runs `node scripts/remove-dummy-offerwalls.js` (dry run) then `--yes` in `backend/`.
+0. Wait for the Lootably Test A/B results (section 7). Then either fix the iframe on `merge-main-test`, or send Harun a German note for Lootably support.
+1. User deploys `f19ef6d` on staging (backend restart + frontend build) and runs `node scripts/remove-dummy-offerwalls.js` (dry run) then `--yes` in `backend/`.
 2. Harun tests everything on staging and sends a list; fix it on `merge-main-test`.
 3. Then plan the go-live to taskmint.me (`main`): only our reviewed work, main's design wins, never a whole-branch overwrite; include the withdrawal privacy fix and run the dummy-offerwall script on the live DB.
-4. Still open: Lootably simulation test (section 9 of 2026-11-27), remove admin "Featured Offers" section (waiting for "kar do"), VIP claim race, new features only after scope/payment.
+4. Still open: remove admin "Featured Offers" section (waiting for "kar do"), VIP claim race, new features only after scope/payment.
 
 ## Working rules used in this project
 - Commit and push tested work to the working branch (`merge-main-test`) without waiting to be asked (user, 2026-11-26). Never push to `main` without an explicit go-ahead. Server deploys are run by the user.
