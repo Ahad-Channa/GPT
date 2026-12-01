@@ -396,6 +396,27 @@ test('Lootably webhook authentication checks the header, configured placement, e
   assert.equal(verifyLootablyWebhook(lootablyReq({ secret: 'wrong', sourceIp: '203.0.113.99' }), { env: { ...env, LOOTABLY_WEBHOOK_ALLOWED_IPS: '' } }).passed, false);
 });
 
+test('a Lootably chargeback pushes the new balance to the user live (no refresh needed)', async () => {
+  const world = makeWorld();
+  const pushes = [];
+  const deps = { ...world.deps, emitWalletUpdate: (uid, balance) => pushes.push([uid, balance]) };
+  const before = wallet(world);
+  await runLootably(world, lootablyReq({ webhookId: 'wh-live-1', transactionId: 'T-live', goalId: 'goal-a', currencyReward: 125 }), { deps });
+  assert.equal(wallet(world), before + 125);
+  const creditPushes = pushes.length;
+  assert.equal(creditPushes, 1, 'credit pushes the balance');
+
+  const res = await runLootably(world, lootablyReq({ event: 'rejected', webhookId: 'wh-live-2', transactionId: 'T-live', goalId: 'goal-a', currencyReward: 125 }), { deps });
+  assert.equal(res.statusCode, 200);
+  assert.equal(wallet(world), before);
+  assert.equal(pushes.length, creditPushes + 1, 'chargeback pushes the balance too');
+  assert.deepEqual(pushes.at(-1), ['fb-1', before]);
+
+  // A repeated rejected webhook does not push again (nothing changed).
+  await runLootably(world, lootablyReq({ event: 'rejected', webhookId: 'wh-live-3', transactionId: 'T-live', goalId: 'goal-a', currencyReward: 125 }), { deps });
+  assert.equal(pushes.length, creditPushes + 1);
+});
+
 test('Lootably parses per-step completion identity and maps webhook states without trusting query parameters', () => {
   const approved = parseLootablyWebhook(lootablyReq({ transactionId: 'T1', goalId: 'goal-a', currencyReward: 125 }));
   assert.equal(approved.ok, true);

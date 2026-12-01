@@ -35,11 +35,15 @@ const LEGACY_PROVIDER_IDS = ['cpx', 'adgem', 'lootably', 'torox', 'primeearn', '
 const isSafePostbackScalar = (value, maxLength = 128) =>
   typeof value === 'string' && value.trim().length > 0 && value.trim().length <= maxLength;
 
-const sanitizeOfferTitle = (value) => (
-  isSafePostbackScalar(value, 160) && !/[\u0000-\u001f\u007f]/.test(value)
-    ? value.trim()
-    : ''
-);
+// Trim first: a trailing tab/newline from the provider (or a pasted test form)
+// must not discard the whole title. Control characters INSIDE the text are
+// still refused.
+const sanitizeOfferTitle = (value) => {
+  const trimmed = typeof value === 'string' ? value.trim() : value;
+  return isSafePostbackScalar(trimmed, 160) && !/[\u0000-\u001f\u007f]/.test(trimmed)
+    ? trimmed
+    : '';
+};
 
 const readOfferTitle = (...sources) => {
   const titleKeys = ['offer_name', 'offer_title', 'campaign_name', 'campaign_title', 'offerName', 'offerTitle', 'campaignName', 'campaignTitle'];
@@ -570,6 +574,14 @@ const handleLegacyOfferwallPostback = async (providerId, req, res, params = {}, 
           message: `Auto-chargeback triggered by ${provider.label} for user ${user.displayName || user._id}`,
           permissionRequired: 'manage_offerwalls'
         });
+        // Push the new balance to the user's open browser like the credit path does,
+        // so the header does not keep showing the charged-back coins until a refresh.
+        try {
+          const freshUser = await User.findById(user._id);
+          if (freshUser) emitWalletUpdate(user.firebaseUid, freshUser.walletBalance);
+        } catch (error) {
+          console.warn(`[Reward Engine] ${providerId} chargeback wallet push failed:`, error.message);
+        }
       }
       await logPostback({
         userId: user._id,
