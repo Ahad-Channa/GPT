@@ -1,6 +1,6 @@
 # TaskMint: project handoff (for a new Claude chat or a new developer)
 
-Read this first, then continue. Last updated 2026-11-28 (home, late): Live Feed bonus/withdrawal chips + real time, withdrawal privacy fix, logo (snapping reverted), Goodpicks only under Gaming, dummy offerwalls deleted, Featured cards no longer move on page scroll, kaching sound added (`06e6fa3` .. `02b6a5a`, see "Session of 2026-11-28" at the end, read it first). Before that, 2026-11-27 (office, evening): staging tests of `0138cbb` + `b29ed0d` all passed (Conversions filters now apply while typing); before that negative balance, chargeback notification with offer name, Conversions user filter, coin sound (`0138cbb`); before that Click Logs chargeback `e2b7b70`, chargeback/hold-release wallet fix `9fb9da2`, direct-offer test mode `6721d5f`. All pushed on `merge-main-test`. Office worktree path: C:/Users/farrukh.saleeem/Documents/GitHub/GPT-merge-test. **The newest state is in the last section: "Session of 2026-11-27". The frontend rule from "Session of 2026-11-26" still applies (main's design wins).**
+Read this first, then continue. **Last updated 2026-12-02: Lootably audit (section 8) and the shared-database warning (section 9) are the newest and most important; the old "Next steps" were rewritten.** Earlier, 2026-11-28 (home, late): Live Feed bonus/withdrawal chips + real time, withdrawal privacy fix, logo (snapping reverted), Goodpicks only under Gaming, dummy offerwalls deleted, Featured cards no longer move on page scroll, kaching sound added (`06e6fa3` .. `02b6a5a`, see "Session of 2026-11-28" at the end, read it first). Before that, 2026-11-27 (office, evening): staging tests of `0138cbb` + `b29ed0d` all passed (Conversions filters now apply while typing); before that negative balance, chargeback notification with offer name, Conversions user filter, coin sound (`0138cbb`); before that Click Logs chargeback `e2b7b70`, chargeback/hold-release wallet fix `9fb9da2`, direct-offer test mode `6721d5f`. All pushed on `merge-main-test`. Office worktree path: C:/Users/farrukh.saleeem/Documents/GitHub/GPT-merge-test. **The newest state is in the last section: "Session of 2026-11-27". The frontend rule from "Session of 2026-11-26" still applies (main's design wins).**
 
 ## Project
 - TaskMint: rewards/offerwall site. Frontend `frontend/` (React + Vite), backend `backend/` (Node/Express + MongoDB).
@@ -389,12 +389,39 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
     - notification and kaching sound.
   - **Warning:** if the webhook URL points to taskmint.me (live), switching it to staging sends real users' conversions to staging. Ask Harun first, or switch it back right after the test.
 
+### 8. Lootably audit (2026-12-02, from Harun's dashboard screenshots; nothing deployed yet)
+**Code facts (verified in the repo):**
+- Credit only through the JSON webhook `POST /api/offerwalls/webhook/lootably` (`backend/services/offerwalls/lootablyWebhook.js`, route in `routes/offerwalls.js`). Event comes from header `x-lootably-webhook-type` AND body `event` (must match): `approved` credits `data.currencyReward` as TaskMint coins (positive integer required), `pending` is acknowledged and ignored, `rejected` reverses (chargeback rules from section 9 of 2026-11-27). Identity: `transactionID` (+ `goalID` for multistep).
+- The adapter is active only if ALL of these are set in the backend `.env`: `LOOTABLY_WEBHOOK_SECRET`, `LOOTABLY_PLACEMENT_ID` (must equal the placement id in Lootably), `LOOTABLY_CURRENCY_REWARD_IS_COINS=true`, `LOOTABLY_WEBHOOK_ALLOWED_IPS` (comma separated, exact Lootably source IPs; request IP is `req.ip`, `trust proxy` = 1) and `OFFERWALL_ADAPTER_LOOTABLY_ENABLED=true`. Otherwise the webhook answers 503 `0`. A wrong secret / IP / placement id answers 400 `0` and writes a rejected row in Admin -> Postback Logs with the reason.
+- **Test results can mislead:** a callback for a user id that is not a Mongo user is logged as `ignored: User not found` but answered `200 1` (success). So Lootably's "Test" button can look green while nothing was credited. `data.userID` must be a real TaskMint Mongo `_id` (the iframe `sid` is `mongoUser._id`). Check Postback Logs, not only the Lootably result.
+- The old GET `/api/offerwalls/postback/lootably` is deliberately disabled (answers 200 `0`, plus one admin alert per day "callbacks refused").
+
+**What the screenshots show (Lootably placement, id in the iframe URL; secrets were visible in the screenshots and chat):**
+- Currency: Coin/Coins, pre-split rate 1000 per $1, split to user 80%, rounding Floor, so a $1.00 offer pays 800 coins (matches TaskMint's 1000 coins = $1). We credit `currencyReward` directly; the admin "conversion ratio" of Lootably is not used for webhook credits. Change the user share in Lootably, not in our admin.
+- Webhooks tab: approved / pending / rejected all point to `https://taskmint.itskode.com/api/offerwalls/webhook/lootably` (correct, because the type is read from the header). Webhook secret header is `x-lootably-webhook-secret`.
+- **Postback tab still has the OLD postback URL** `http://<server ip>:5055/api/offerwalls/postback/lootably?user_id=...` (raw IP, plain http, internal port 5055). Our server refuses it by design, so Lootably sees failures and may retry, and the admin gets the daily "refused" alert. **Harun must clear it** (Lootably recommends webhooks anyway). Port 5055 should also be closed to the internet (only Nginx should reach it).
+- General tab: **Website URL is empty**, name "Internal Placement". Possible cause of "Internal error while trying to load offers" (hypothesis, ask Lootably support). Set it to the real site URL.
+- Official embed in the dashboard is `https://wall.lootably.com/?placementID=...&sid={USER_ID}` with an iframe WITHOUT sandbox and `allow="clipboard-write"`. We used `desktop-wall.lootably.com` with a sandbox: fixed in `35effd9` (wall.lootably.com default, old host mapped, no sandbox for Lootably only). Not yet deployed or verified in a browser.
+- API tab: Lootably Offers API V2 (`POST https://api.lootably.com/api/v2/offers/get`, needs apiKey + user IP). Option for later: render Lootably offers in TaskMint's own design instead of the iframe. Not needed now. Promotions: none.
+- Rotate after testing: webhook secret, postback secret and API key were exposed in chat/screenshots (use "reset" in the dashboard, then update `LOOTABLY_WEBHOOK_SECRET` on every server).
+
+**How to test (for Harun, real flow):** sign up a new test account on staging, get its Mongo id from Admin -> Users, in Lootably Webhooks use the Test button for approved (userID = that id, small amount) and check Postback Logs, balance, notification, kaching sound, Live Feed; then rejected with the same transaction id (coins back). A real offer can take days (Lootably reports via approved after the partner confirms).
+
+**Go-live for Lootably:** set the same five env vars on the live server, switch all three webhook URLs to `https://taskmint.me/api/offerwalls/webhook/lootably`, clear the old Postback URL, make sure the live code contains the adapter (main does).
+
+### 9. Staging and taskmint.me share ONE MongoDB (found 2026-11-28/29, important)
+- Staging `.env` `MONGODB_URI` points to the same cluster/database (`gpt-platform`) as the live site. Everything tested on staging (test users, balances, chargebacks) is in the live database.
+- Live's older code re-adds missing standard offerwalls on every load (enabled). Therefore `remove-dummy-offerwalls.js --yes` is useless until live runs the new code; **do not run it now**. Switch the dummies OFF in Admin -> Offerwalls instead (OFF entries are not touched). Run the script at go-live.
+- Both backends ran the midnight jobs (leaderboard prizes, referral hold release, streak warnings) on the same database, which can pay twice. `bce85d3` added `DISABLE_CRON_JOBS=true` (`backend/utils/cronSchedule.js`). **Staging `.env` must contain `DISABLE_CRON_JOBS=true`** (restart with `--update-env`); the log line `[CRON] DISABLE_CRON_JOBS=true ...` confirms it. Past nights may have double-paid: check leaderboard prize and referral release transactions since the first staging deploy.
+- Recommended: give staging its own copy of the database. Waiting for Harun's decision.
+
 ### Next steps
-0. Wait for the Lootably Test A/B results (section 7). Then either fix the iframe on `merge-main-test`, or send Harun a German note for Lootably support.
-1. User deploys `f19ef6d` on staging (backend restart + frontend build) and runs `node scripts/remove-dummy-offerwalls.js` (dry run) then `--yes` in `backend/`.
-2. Harun tests everything on staging and sends a list; fix it on `merge-main-test`.
-3. Then plan the go-live to taskmint.me (`main`): only our reviewed work, main's design wins, never a whole-branch overwrite; include the withdrawal privacy fix and run the dummy-offerwall script on the live DB.
-4. Still open: remove admin "Featured Offers" section (waiting for "kar do"), VIP claim race, new features only after scope/payment.
+0. Do NOT deploy until the user says so (2026-12-02). Then: pull `35effd9` (Lootably iframe) on staging, frontend build, check scrolling to the bottom of the Lootably list.
+1. Tell Harun (German, drafted in chat): clear the old Postback URL, fill the Website URL, rotate the exposed secrets, test with a real new test account, ask Lootably support about the "Internal error" if it persists after the iframe fix.
+2. Confirm staging `.env` has `DISABLE_CRON_JOBS=true` and the 5 Lootably variables (mask secrets when printing).
+3. Harun tests everything on staging and sends a list; fix it on `merge-main-test`.
+4. Then plan the go-live to taskmint.me (`main`): only our reviewed work, main's design wins, never a whole-branch overwrite; include the withdrawal privacy fix, switch the dummy offerwalls with the script once live runs the new code, and move the Lootably webhook URLs to taskmint.me.
+5. After that: Harun's new landing page (he says it is coming), then the spin reward feature. Still open: remove admin "Featured Offers" section (waiting for "kar do"), VIP claim race, scope and price for the new features.
 
 ## Working rules used in this project
 - Commit and push tested work to the working branch (`merge-main-test`) without waiting to be asked (user, 2026-11-26). Never push to `main` without an explicit go-ahead. Server deploys are run by the user.
