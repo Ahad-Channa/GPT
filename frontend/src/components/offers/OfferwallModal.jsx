@@ -171,7 +171,11 @@ export const OfferwallModal = ({ provider, userId, token, onClose }) => {
                 title={`${provider.label || 'Provider'} Offerwall`}
                 className="w-full h-full border-none block"
                 style={{ width: '100%', height: '100%' }}
-                sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-popups-to-escape-sandbox"
+                {...(provider.id === 'lootably'
+                  // Lootably's official embed has no sandbox and uses allow="clipboard-write";
+                  // the sandbox broke its "load more offers" request ("Internal error").
+                  ? { allow: 'clipboard-write' }
+                  : { sandbox: 'allow-scripts allow-same-origin allow-popups allow-forms allow-popups-to-escape-sandbox' })}
               />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center gap-3">

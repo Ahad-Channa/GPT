@@ -4,7 +4,15 @@
 // query-parameter edge cases it normalizes so only one effective `sid` (and one
 // effective `placementID`) remains.
 const CPX_APP_ID = '32283';
-const LOOTABLY_WALL_URL = 'https://desktop-wall.lootably.com/';
+// Lootably's official embed URL (publisher dashboard -> placement -> General ->
+// Integration Link). The older desktop-wall.lootably.com host showed "Internal
+// error while trying to load offers" when scrolling, so it is mapped to this one.
+const LOOTABLY_WALL_URL = 'https://wall.lootably.com/';
+const LOOTABLY_LEGACY_WALL_HOST = 'https://desktop-wall.lootably.com';
+const useOfficialLootablyHost = (url) =>
+  String(url || '').startsWith(LOOTABLY_LEGACY_WALL_HOST)
+    ? LOOTABLY_WALL_URL.replace(/\/$/, '') + String(url).slice(LOOTABLY_LEGACY_WALL_HOST.length)
+    : url;
 
 const fillUserMacros = (url, userId) => {
   if (!url || !userId) return url || null;
@@ -58,7 +66,7 @@ export const buildProviderUrl = (provider, userId) => {
       if (configuredUrl) {
         // Keep any admin-configured URL, ensure a single effective sid, and
         // collapse duplicate placementID params without inventing one.
-        const withSid = ensureSingleParam(configuredUrl, 'sid', userId);
+        const withSid = ensureSingleParam(useOfficialLootablyHost(configuredUrl), 'sid', userId);
         return ensureSingleParam(withSid, 'placementID', undefined);
       }
       const placementId = provider.placementId || provider.placementID || provider.lootablyPlacementId;

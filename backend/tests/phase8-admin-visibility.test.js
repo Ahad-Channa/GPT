@@ -512,7 +512,7 @@ test('frontend admin pages do not render plaintext provider or direct-offer secr
 
 test('frontend offerwall URL builder supports Lootably placement and sid', () => {
   const providerUrl = read('frontend/src/utils/providerUrl.js');
-  assert.match(providerUrl, /desktop-wall\.lootably\.com/);
+  assert.match(providerUrl, /wall\.lootably\.com/);
   assert.match(providerUrl, /placementID/);
   assert.match(providerUrl, /sid/);
   assert.match(providerUrl, /LOOTABLY_PLACEMENT_ID|placementId/);

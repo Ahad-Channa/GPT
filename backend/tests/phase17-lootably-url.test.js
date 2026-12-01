@@ -16,7 +16,16 @@ const SECRETISH = /secret|token|api[_-]?key|password|authorization|bearer/i;
 test('Lootably wall URL is built from placementId + SID', async () => {
   const { buildProviderUrl } = await loadProviderUrl();
   const url = buildProviderUrl({ id: 'lootably', placementId: 'p123' }, 'user-1');
-  assert.equal(url, 'https://desktop-wall.lootably.com/?placementID=p123&sid=user-1');
+  assert.equal(url, 'https://wall.lootably.com/?placementID=p123&sid=user-1');
+});
+
+test('an old desktop-wall.lootably.com URL from admin/.env is mapped to the official wall.lootably.com', async () => {
+  const { buildProviderUrl } = await loadProviderUrl();
+  const url = buildProviderUrl(
+    { id: 'lootably', iframeUrl: 'https://desktop-wall.lootably.com/?placementID=p9&sid={USER_ID}' },
+    'user-1'
+  );
+  assert.equal(url, 'https://wall.lootably.com/?placementID=p9&sid=user-1');
 });
 
 test('configured URL keeps existing query params and appends SID once', async () => {
@@ -99,4 +108,11 @@ test('OfferCards re-exports the shared builder and the modal opens the same URL 
   // Same `url` used for the iframe and the new-tab action.
   assert.match(modal, /src=\{url\}/);
   assert.match(modal, /window\.open\(url, '_blank', 'noopener,noreferrer'\)/);
+});
+
+test('Lootably iframe follows the official embed (no sandbox, allow=clipboard-write); other providers keep the sandbox', () => {
+  const modal = read('frontend/src/components/offers/OfferwallModal.jsx');
+  assert.match(modal, /provider\.id === 'lootably'/);
+  assert.match(modal, /\{ allow: 'clipboard-write' \}/);
+  assert.match(modal, /\{ sandbox: 'allow-scripts allow-same-origin allow-popups allow-forms allow-popups-to-escape-sandbox' \}/);
 });
