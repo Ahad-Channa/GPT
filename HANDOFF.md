@@ -1,6 +1,6 @@
 # TaskMint: project handoff (for a new Claude chat or a new developer)
 
-Read this first, then continue. **Last updated 2026-12-02: Lootably audit (section 8) and the shared-database warning (section 9) are the newest and most important; the old "Next steps" were rewritten.** Earlier, 2026-11-28 (home, late): Live Feed bonus/withdrawal chips + real time, withdrawal privacy fix, logo (snapping reverted), Goodpicks only under Gaming, dummy offerwalls deleted, Featured cards no longer move on page scroll, kaching sound added (`06e6fa3` .. `02b6a5a`, see "Session of 2026-11-28" at the end, read it first). Before that, 2026-11-27 (office, evening): staging tests of `0138cbb` + `b29ed0d` all passed (Conversions filters now apply while typing); before that negative balance, chargeback notification with offer name, Conversions user filter, coin sound (`0138cbb`); before that Click Logs chargeback `e2b7b70`, chargeback/hold-release wallet fix `9fb9da2`, direct-offer test mode `6721d5f`. All pushed on `merge-main-test`. Office worktree path: C:/Users/farrukh.saleeem/Documents/GitHub/GPT-merge-test. **The newest state is in the last section: "Session of 2026-11-27". The frontend rule from "Session of 2026-11-26" still applies (main's design wins).**
+Read this first, then continue. **Last updated 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
 
 ## Project
 - TaskMint: rewards/offerwall site. Frontend `frontend/` (React + Vite), backend `backend/` (Node/Express + MongoDB).
@@ -477,11 +477,12 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
 - **Every push to `main` deploys to live automatically** (webhook.js, main only). Harun's developer must `git pull` first and never force push.
 - Support promise sent to Harun (draft): bugs in our work are fixed after the order; new features, others' changes and third parties are not included.
 
-### Next steps
-1. Find out how live deploys (auto or manual) and which folder / PM2 apps it runs from (`pm2 list`, `pm2 describe <app>`).
-2. Before the live deploy: database backup (staging and live share one MongoDB); live `.env` gets `LOOTABLY_PLACEMENT_ID`, `LOOTABLY_WEBHOOK_SECRET` (new), `LOOTABLY_CURRENCY_REWARD_IS_COINS=true`, `OFFERWALL_ADAPTER_LOOTABLY_ENABLED=true`; do NOT set `DISABLE_CRON_JOBS` on live.
-3. Deploy (section 10), then `remove-dummy-offerwalls.js` (dry run, then `--yes`), Lootably dashboard URLs to taskmint.me, smoke test.
-4. After that: Harun's new landing page, then the spin reward feature. Still open: admin "Featured Offers" removal (waiting for "kar do"), VIP claim race, exposed Lootably secrets reset.
+### Next steps (current, 2026-12-04)
+1. Harun tests taskmint.me (German message drafted in chat: what is new, please test login / Earn / Goodpicks / Lootably / withdrawal on PC and phone). Fix what he reports on `merge-main-test`; push to `main` only with the user's explicit OK (it goes live immediately).
+2. When Harun is satisfied: user marks the Fiverr order delivered. Promised: bugs in our work are fixed afterwards; new features, others' changes and third-party problems are separate.
+3. User's small items: ban the live Lootably test account; reset the exposed Lootably secrets (new webhook secret into live `backend/.env`, `pm2 restart gpt-backend`; staging too while it runs); after a few quiet days delete `/root/db-backup-2026-12-03T20-42-02` on live; shut staging down when no longer needed.
+4. Later, agreed or open: Plarium direct offer together with Harun via the admin panel (no programming expected; he asks for postback info help), Harun's new landing page, spin reward feature (scope and price not agreed yet), admin "Featured Offers" removal (waiting for "kar do"), VIP claim race, cover images stored as files instead of data URLs.
+5. Optional: sound check on live (coin sound plays only for offer rewards), Lootably "Internal error" stayed gone.
 
 ## Working rules used in this project
 - Commit and push tested work to the working branch (`merge-main-test`) without waiting to be asked (user, 2026-11-26). Never push to `main` without an explicit go-ahead, and ask the user right before each push (2026-12-03). Server deploys are run by the user.
