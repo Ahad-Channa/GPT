@@ -461,6 +461,12 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
 - **The live server deploy is NOT done or not confirmed.** It is not known whether taskmint.me deploys automatically from `main` (`frontend/vercel.json` exists), and the live folder / PM2 names have not been checked.
 - Rollback: `7ab51a9`.
 
+### 13. Live (taskmint.me) already deployed automatically + corrections (2026-12-04)
+- Live server `217.160.51.219`, folder `/var/www/gpt-platform` (`backend/`, `frontend/`, `deploy.sh`, `webhook.js`, both untracked). The public checks show the push to `main` **auto-deployed**: the live frontend was rebuilt 2026-12-03 10:31 UTC and contains the new code; `api.taskmint.me` serves the new routes. So `webhook.js` almost certainly runs `deploy.sh` on a push to `main`: **every future push to `main` goes live immediately.**
+- **Correction:** staging does NOT share the live database. Public totals: `api.taskmint.me` 20 users; staging and `gpt-platform-backend.onrender.com` (the Vercel preview `gpt-jet-one.vercel.app`) both 85. Sections 9, 10 and 12 that say "staging and live share one MongoDB" are wrong: staging shares with the Render preview.
+- **Correction:** the live API is `https://api.taskmint.me`. `https://taskmint.me/api/...` returns the frontend HTML with 200, so a webhook pointed there would look successful and lose rewards. Lootably webhook URL for live: `https://api.taskmint.me/api/offerwalls/webhook/lootably`; `PUBLIC_APP_URL=https://api.taskmint.me`.
+- Still to verify/do on live: `.env` Lootably variables (+ restart with `--update-env`), database backup, dummy offerwalls script (dry run first), Lootably dashboard URLs, smoke test.
+
 ### Next steps
 1. Find out how live deploys (auto or manual) and which folder / PM2 apps it runs from (`pm2 list`, `pm2 describe <app>`).
 2. Before the live deploy: database backup (staging and live share one MongoDB); live `.env` gets `LOOTABLY_PLACEMENT_ID`, `LOOTABLY_WEBHOOK_SECRET` (new), `LOOTABLY_CURRENCY_REWARD_IS_COINS=true`, `OFFERWALL_ADAPTER_LOOTABLY_ENABLED=true`; do NOT set `DISABLE_CRON_JOBS` on live.
