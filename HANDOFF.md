@@ -454,15 +454,20 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
 - **New payout methods in the Live Feed:** a developer adds the id to `Transaction.method` enum (`models/Transaction.js`), adds the method in Settings (`withdrawalMethods`, admin UI), and optionally one line in `WITHDRAWAL_METHOD_LABELS` (`earningDisplay.js`); without a label the id is capitalised automatically. The feed itself does not filter by method.
 - Tests: backend 651 / 647 pass / 4 fail, frontend 111 / 107 / 4 (pre-existing), build ok. Deploy: backend restart + frontend build.
 
+### 12. `main` updated to `b66fa25` (2026-12-03, Harun's go-ahead)
+- Harun relayed his developer: "tell him to merge it in main branch smoothly then push it". The user then said "ok push to main".
+- Fast-forward only: `origin/main` `7ab51a9` -> `b66fa25` (`git push origin origin/merge-main-test:main`). No force, no merge commit, no conflicts.
+- Checked before the push: frontend 111 tests / 107 pass / 4 fail, build ok; backend only the 4 known failures (some test files had to be run with `--test-force-exit` on the office PC because the process did not exit).
+- **The live server deploy is NOT done or not confirmed.** It is not known whether taskmint.me deploys automatically from `main` (`frontend/vercel.json` exists), and the live folder / PM2 names have not been checked.
+- Rollback: `7ab51a9`.
+
 ### Next steps
-0. Do NOT deploy until the user says so (2026-12-02). Then: pull `41c5196` (includes `35effd9` Lootably iframe) on staging, backend restart + frontend build; fix the `.env` (real Lootably IPs, `DISABLE_CRON_JOBS=true`); check scrolling to the bottom of the Lootably list; run the Lootably test (section 8). Tests after `ce522b6`: backend 642 / 638 pass / 4 fail, frontend 100 / 96 / 4 (pre-existing). An in-memory MongoDB run was not possible that day (the 700 MB mongod download was too slow); the changed part is pure parsing and is unit tested.
-1. Tell Harun (German, drafted in chat): clear the old Postback URL, fill the Website URL, rotate the exposed secrets, test with a real new test account, ask Lootably support about the "Internal error" if it persists after the iframe fix.
-2. Confirm staging `.env` has `DISABLE_CRON_JOBS=true` and the 5 Lootably variables (mask secrets when printing).
-3. Harun tests everything on staging and sends a list; fix it on `merge-main-test`.
-4. Then do the go-live to taskmint.me (`main`) by the plan in section 10 (fast-forward via a Pull Request, only after Harun's explicit go-ahead; the user pushes to `main`, not before).
-5. After that: Harun's new landing page (he says it is coming), then the spin reward feature. Still open: remove admin "Featured Offers" section (waiting for "kar do"), VIP claim race, scope and price for the new features.
+1. Find out how live deploys (auto or manual) and which folder / PM2 apps it runs from (`pm2 list`, `pm2 describe <app>`).
+2. Before the live deploy: database backup (staging and live share one MongoDB); live `.env` gets `LOOTABLY_PLACEMENT_ID`, `LOOTABLY_WEBHOOK_SECRET` (new), `LOOTABLY_CURRENCY_REWARD_IS_COINS=true`, `OFFERWALL_ADAPTER_LOOTABLY_ENABLED=true`; do NOT set `DISABLE_CRON_JOBS` on live.
+3. Deploy (section 10), then `remove-dummy-offerwalls.js` (dry run, then `--yes`), Lootably dashboard URLs to taskmint.me, smoke test.
+4. After that: Harun's new landing page, then the spin reward feature. Still open: admin "Featured Offers" removal (waiting for "kar do"), VIP claim race, exposed Lootably secrets reset.
 
 ## Working rules used in this project
-- Commit and push tested work to the working branch (`merge-main-test`) without waiting to be asked (user, 2026-11-26). Never push to `main` without an explicit go-ahead. Server deploys are run by the user.
+- Commit and push tested work to the working branch (`merge-main-test`) without waiting to be asked (user, 2026-11-26). Never push to `main` without an explicit go-ahead, and ask the user right before each push (2026-12-03). Server deploys are run by the user.
 - Do not touch reward calculation, holds, reversal/idempotency, click identity, or manual-offer logic unless that is the task.
 - Report test results with exact totals and name remaining failures.
