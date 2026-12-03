@@ -471,6 +471,12 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
 - **Done (2026-12-04):** database backup on the live server `/root/db-backup-2026-12-03T20-42-02` (434 documents, 21 users; contains user data, keep private); webhook filter verified (a push to `delivery-postback-clean` did not restart live); `www.taskmint.me` now 301-redirects to `https://taskmint.me` (line added in `location /` of `/etc/nginx/sites-enabled/gpt-frontend`, backup `/root/gpt-frontend.nginx.bak`; `/deploy` untouched); `remove-dummy-offerwalls.js --yes` run (7 removed; second run "Nothing to remove").
 - **Open:** turn Lootably ON in live Admin -> Offerwalls; Lootably dashboard: three webhook URLs to `https://api.taskmint.me/api/offerwalls/webhook/lootably`, Website URL `https://taskmint.me`; live smoke test with a LIVE test user id (approved + rejected Test); then ban that test user; reset the exposed Lootably secrets (update `.env` + `pm2 restart gpt-backend`); delete the server backup once go-live is confirmed good.
 
+### 14. GO-LIVE COMPLETE (2026-12-04)
+- Lootably turned ON in live Admin -> Offerwalls; Lootably webhooks + Website URL point to live. Live tests passed (user confirmed "all ok"): wall opens and scrolls without the "Internal error", approved Test credited 100 coins, rejected Test charged them back.
+- Remaining small items (user): ban the live test account used for the Lootably test; reset the exposed Lootably secrets (webhook secret -> live `.env` + `pm2 restart gpt-backend`; staging `.env` too if staging is still used); delete `/root/db-backup-2026-12-03T20-42-02` after a few quiet days; staging can be shut down (keep `DISABLE_CRON_JOBS=true` while it runs, its database is shared with the Render/Vercel preview).
+- **Every push to `main` deploys to live automatically** (webhook.js, main only). Harun's developer must `git pull` first and never force push.
+- Support promise sent to Harun (draft): bugs in our work are fixed after the order; new features, others' changes and third parties are not included.
+
 ### Next steps
 1. Find out how live deploys (auto or manual) and which folder / PM2 apps it runs from (`pm2 list`, `pm2 describe <app>`).
 2. Before the live deploy: database backup (staging and live share one MongoDB); live `.env` gets `LOOTABLY_PLACEMENT_ID`, `LOOTABLY_WEBHOOK_SECRET` (new), `LOOTABLY_CURRENCY_REWARD_IS_COINS=true`, `OFFERWALL_ADAPTER_LOOTABLY_ENABLED=true`; do NOT set `DISABLE_CRON_JOBS` on live.
