@@ -4,6 +4,7 @@ import { FiExternalLink, FiX } from 'react-icons/fi';
 import { useTheme } from '../../contexts/ThemeContext';
 import { buildProviderUrl, getProviderLogo } from './OfferCards';
 import { GoodpicksOfferwallModal } from './GoodpicksModal';
+import { OfferwallHeader, ProviderLogoImage, PROVIDER_LOGO_BOX } from './OfferwallHeader.jsx';
 
 export const OfferwallModal = ({ provider, userId, token, onClose }) => {
   const { isDarkMode } = useTheme();
@@ -49,60 +50,34 @@ export const OfferwallModal = ({ provider, userId, token, onClose }) => {
           className="w-full max-w-[1000px] h-[95vh] sm:h-[92vh] max-h-[900px] rounded-[18px] sm:rounded-[24px] bg-white shadow-[0px_25px_60px_0px_rgba(0,0,0,0.28)] border border-[rgba(223,225,209,0.7)] flex flex-col gap-1 sm:gap-2 p-1.5 sm:p-2.5 overflow-hidden box-border relative"
         >
           {/* ── Top Header Bar ── */}
-          <div
-            style={{
-              background: 'rgba(248, 245, 239, 1)',
-            }}
-            className="w-full h-[54px] sm:h-[72px] md:h-[86px] px-2.5 sm:px-6 flex items-center justify-between box-border shrink-0 relative rounded-[14px] sm:rounded-[16px]"
-          >
-            {/* Left: Provider Logo / Name */}
-            <div
-              className="max-w-[105px] sm:max-w-[166px] h-[30px] sm:h-[43px] flex items-center justify-start shrink-0"
-            >
-              {logoUrl ? (
-                <img
-                  src={logoUrl}
-                  alt={provider.label || 'Provider'}
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'contain',
-                    objectPosition: 'left center',
-                    display: 'block',
-                  }}
-                  className="select-none"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                />
-              ) : (
-                <span
-                  style={{
-                    fontFamily: '"Bricolage Grotesque", sans-serif',
-                    fontWeight: 700,
-                    color: '#000000',
-                  }}
-                  className="text-[14px] sm:text-[18px] whitespace-nowrap overflow-hidden text-ellipsis"
-                >
-                  {provider.label || 'Offerwall'}
-                </span>
-              )}
-            </div>
-
-            {/* Center: TaskMint Platform Brand Logo (evenly spaced between provider logo & close button) */}
-            <div className="flex-1 flex items-center justify-center pointer-events-none px-2 -translate-x-1 sm:translate-x-0">
-              <img
-                src="/coins/logo final.svg"
-                alt="TaskMint Logo"
-                className="h-[22px] sm:h-8 max-w-[110px] sm:max-w-[150px] object-contain select-none"
-                onError={(e) => {
-                  e.currentTarget.src = '/coins/logo copy.png';
-                }}
-              />
-            </div>
-
-            {/* Right: Black Circular Close Button */}
-            <div className="flex items-center gap-2 shrink-0 z-10">
+          <OfferwallHeader
+            background="rgba(248, 245, 239, 1)"
+            providerLogo={
+              <div className={PROVIDER_LOGO_BOX}>
+                {logoUrl ? (
+                  <ProviderLogoImage
+                    src={logoUrl}
+                    alt={provider.label || 'Provider'}
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <span
+                    style={{
+                      fontFamily: '"Bricolage Grotesque", sans-serif',
+                      fontWeight: 700,
+                      color: '#000000',
+                    }}
+                    className="text-[14px] sm:text-[18px] whitespace-nowrap overflow-hidden text-ellipsis"
+                  >
+                    {provider.label || 'Offerwall'}
+                  </span>
+                )}
+              </div>
+            }
+            actions={
+              <>
               {provider.id === 'lootably' && url && (
                 <button
                   type="button"
@@ -148,8 +123,9 @@ export const OfferwallModal = ({ provider, userId, token, onClose }) => {
               >
                 <FiX size={12} />
               </button>
-            </div>
-          </div>
+              </>
+            }
+          />
 
           {/* ── Body: Offerwall Iframe Area ── */}
           <div

@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate, Navigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   FiGrid, FiUsers, FiShield, FiArrowRight, FiLogOut, FiDollarSign,
-  FiActivity, FiSettings, FiTarget, FiTag, FiStar, FiCheckSquare,
+  FiActivity, FiSettings, FiTarget, FiTag, FiCheckSquare,
   FiAward, FiBook, FiUser, FiMessageSquare, FiHelpCircle, FiBell,
   FiLink, FiFileText, FiMail
 } from 'react-icons/fi';
@@ -65,7 +65,6 @@ const AdminLayout = () => {
     // Offerwalls group — manage_offerwalls perm or primary admin
     ...(hasPerm('manage_offerwalls') ? [{ to: '/admin/offerwalls', end: false, icon: FiTarget, label: 'Offerwalls', badgeKey: 'offerwalls' }] : []),
     ...(hasPerm('manage_offerwalls') ? [{ to: '/admin/promocodes', end: false, icon: FiTag, label: 'Promo Codes' }] : []),
-    ...(hasPerm('manage_offerwalls') ? [{ to: '/admin/featured-offers', end: false, icon: FiStar, label: 'Featured Offers' }] : []),
     ...(hasPerm('manage_offerwalls') ? [{ to: '/admin/direct-offers', end: false, icon: FiLink, label: 'Direct Offers' }] : []),
     ...(hasPerm('manage_offerwalls') ? [{ to: '/admin/partner-integration', end: false, icon: FiFileText, label: 'Partner Integration' }] : []),
     ...(hasPerm('manage_offerwalls') ? [{ to: '/admin/testing-guides', end: false, icon: FiHelpCircle, label: 'Testing Guides (DE)' }] : []),

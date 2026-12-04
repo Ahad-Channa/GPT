@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { FiX, FiCheck, FiChevronDown, FiExternalLink, FiLoader } from 'react-icons/fi';
 import { FaAndroid, FaApple, FaDesktop } from 'react-icons/fa';
 import OfferQrSection from './OfferQrSection.jsx';
+import { OfferwallHeader, ProviderLogoImage, PROVIDER_LOGO_BOX } from './OfferwallHeader.jsx';
 import { formatGoalTimeLimit, formatGoalTimeLimitText } from '../../utils/goalTimeLimit';
 import { getOfferDisplayLocale, getOfferDisplayText } from '../../utils/offerTranslations';
 import { formatGoalRewardInstruction } from '../../utils/offerGoalDisplay.js';
@@ -17,137 +18,6 @@ import { ProofUploadView } from './ProofUploadView';
 import { closeReservedOfferTab, hasManualOfferStarted, getProofInstructionsView, navigateReservedOfferTab, rememberManualOfferStarted, reserveOfferTab } from '../../utils/manualOfferState.js';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-
-// Default mock offers matching the screenshot if DB is empty
-const defaultGoodpicksOffers = [
-  {
-    _id: 'gp_1',
-    title: 'Treehouse Fishing',
-    description: 'Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia curae; Nullam posuere nulla at varius commodo.',
-    rewardAmount: 7000000,
-    externalLink: 'https://example.com/treehouse-fishing',
-    icon: '/coins/Mask group.png',
-    platforms: { android: true, ios: false, desktop: false },
-    requirements: [
-      'Register → receive 10 coins',
-      'Deposit €50 → receive 50,000 coins',
-      'Deposit €50 → receive 50,000 coins',
-      'Generate €200 in revenue → receive 10,000 coins',
-    ],
-    requirementType: 'bullets',
-  },
-  {
-    _id: 'gp_2',
-    title: 'Treehouse Fishing',
-    description: 'Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia curae; Nullam posuere nulla at varius commodo.',
-    rewardAmount: 7000000,
-    externalLink: 'https://example.com/treehouse-fishing',
-    icon: '/coins/Mask group.png',
-    platforms: { android: true, ios: false, desktop: false },
-    requirements: [
-      'Register → receive 10 coins',
-      'Deposit €50 → receive 50,000 coins',
-      'Generate €200 in revenue → receive 10,000 coins',
-    ],
-    requirementType: 'bullets',
-  },
-  {
-    _id: 'gp_3',
-    title: 'Treehouse Fishing',
-    description: 'Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia curae; Nullam posuere nulla at varius commodo.',
-    rewardAmount: 7000000,
-    externalLink: 'https://example.com/treehouse-fishing',
-    icon: '/coins/Mask group.png',
-    platforms: { android: true, ios: false, desktop: false },
-    requirements: [
-      'Register → receive 10 coins',
-      'Deposit €50 → receive 50,000 coins',
-      'Generate €200 in revenue → receive 10,000 coins',
-    ],
-    requirementType: 'bullets',
-  },
-  {
-    _id: 'gp_4',
-    title: 'Treehouse Fishing',
-    description: 'Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia curae; Nullam posuere nulla at varius commodo.',
-    rewardAmount: 7000000,
-    externalLink: 'https://example.com/treehouse-fishing',
-    icon: '/coins/Mask group.png',
-    platforms: { android: true, ios: false, desktop: false },
-    requirements: [
-      'Register → receive 10 coins',
-      'Deposit €50 → receive 50,000 coins',
-    ],
-    requirementType: 'bullets',
-  },
-  {
-    _id: 'gp_5',
-    title: 'Treehouse Fishing',
-    description: 'Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia curae; Nullam posuere nulla at varius commodo.',
-    rewardAmount: 7000000,
-    externalLink: 'https://example.com/treehouse-fishing',
-    icon: '/coins/Mask group.png',
-    platforms: { android: true, ios: false, desktop: false },
-    requirements: [
-      'Register → receive 10 coins',
-      'Deposit €50 → receive 50,000 coins',
-    ],
-    requirementType: 'bullets',
-  },
-  {
-    _id: 'gp_6',
-    title: 'Treehouse Fishing',
-    description: 'Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia curae; Nullam posuere nulla at varius commodo.',
-    rewardAmount: 7000000,
-    externalLink: 'https://example.com/treehouse-fishing',
-    icon: '/coins/Mask group.png',
-    platforms: { android: true, ios: false, desktop: false },
-    requirements: [
-      'Register → receive 10 coins',
-      'Deposit €50 → receive 50,000 coins',
-    ],
-    requirementType: 'bullets',
-  },
-  {
-    _id: 'gp_7',
-    title: 'Treehouse Fishing',
-    description: 'Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia curae; Nullam posuere nulla at varius commodo.',
-    rewardAmount: 7000000,
-    externalLink: 'https://example.com/treehouse-fishing',
-    icon: '/coins/Mask group.png',
-    platforms: { android: true, ios: false, desktop: false },
-    requirements: [
-      'Register → receive 10 coins',
-    ],
-    requirementType: 'bullets',
-  },
-  {
-    _id: 'gp_8',
-    title: 'Treehouse Fishing',
-    description: 'Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia curae; Nullam posuere nulla at varius commodo.',
-    rewardAmount: 7000000,
-    externalLink: 'https://example.com/treehouse-fishing',
-    icon: '/coins/Mask group.png',
-    platforms: { android: true, ios: false, desktop: false },
-    requirements: [
-      'Register → receive 10 coins',
-    ],
-    requirementType: 'bullets',
-  },
-  {
-    _id: 'gp_9',
-    title: 'Treehouse Fishing',
-    description: 'Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia curae; Nullam posuere nulla at varius commodo.',
-    rewardAmount: 7000000,
-    externalLink: 'https://example.com/treehouse-fishing',
-    icon: '/coins/Mask group.png',
-    platforms: { android: true, ios: false, desktop: false },
-    requirements: [
-      'Register → receive 10 coins',
-    ],
-    requirementType: 'bullets',
-  },
-];
 
 const isIconUrl = (icon) => icon && (icon.startsWith('http') || icon.startsWith('data:') || icon.includes('/') || icon.startsWith('fa-'));
 
@@ -1096,11 +966,11 @@ export const GoodpicksOfferwallModal = ({ onClose, token }) => {
         if (data.success && data.offers && data.offers.length > 0) {
           setOffers(data.offers);
         } else {
-          setOffers(defaultGoodpicksOffers);
+          setOffers([]);
         }
       } catch (err) {
-        console.warn('Using default Goodpicks offers:', err);
-        setOffers(defaultGoodpicksOffers);
+        console.warn('Failed to load Goodpicks offers:', err);
+        setOffers([]);
       } finally {
         setLoading(false);
       }
@@ -1185,48 +1055,18 @@ export const GoodpicksOfferwallModal = ({ onClose, token }) => {
           className="w-full max-w-[1300px] h-[95vh] sm:h-[92vh] max-h-[880px] rounded-[18px] sm:rounded-[24px] bg-white shadow-[0px_25px_60px_0px_rgba(0,0,0,0.28)] border border-[rgba(223,225,209,0.7)] flex flex-col gap-1 sm:gap-2 p-1 sm:p-2.5 overflow-hidden box-border relative"
         >
           {/* Top Brand Header Bar */}
-          <div
-            className="w-full h-[52px] sm:h-[64px] bg-white px-2 sm:px-4 flex items-center justify-between box-border shrink-0 relative"
-          >
-            {/* Left: Goodpicks Logo */}
-            <div
-              className="flex items-center cursor-pointer select-none shrink-0"
-              onClick={() => setCurrentView('offers')}
-              title="Goodpicks"
-              style={{
-                width: '95px',
-                height: '22.8px',
-                opacity: 1,
-                transform: 'rotate(0deg)',
-              }}
-            >
-              <img
-                src="/coins/image copy 6.png"
-                alt="Goodpicks"
-                style={{
-                  width: '95px',
-                  height: '22.8px',
-                  objectFit: 'contain',
-                  opacity: 1,
-                  transform: 'rotate(0deg)',
-                }}
-                className="select-none"
-              />
-            </div>
-
-            {/* Center / Middle: Taskmint logo */}
-            <div className="flex-1 flex items-center justify-center pointer-events-none px-2 -translate-x-3 sm:-translate-x-2">
-              <img
-                src="/coins/logo final.svg"
-                alt="taskmint"
-                className="h-[22.8px] max-w-[120px] object-contain"
-                onError={(e) => {
-                  e.currentTarget.src = '/coins/logo copy.png';
-                }}
-              />
-            </div>
-
-            {/* Right: Black Circular Close Button */}
+          <OfferwallHeader
+            background="#FFFFFF"
+            providerLogo={
+              <div
+                className={`${PROVIDER_LOGO_BOX} cursor-pointer select-none`}
+                onClick={() => setCurrentView('offers')}
+                title="Goodpicks"
+              >
+                <ProviderLogoImage src="/coins/image copy 6.png" alt="Goodpicks" />
+              </div>
+            }
+            actions={
             <button
               type="button"
               onClick={onClose}
@@ -1262,7 +1102,8 @@ export const GoodpicksOfferwallModal = ({ onClose, token }) => {
                 <line x1="6" y1="6" x2="18" y2="18" />
               </svg>
             </button>
-          </div>
+            }
+          />
 
           {/* Main Sky Blue Body Container */}
           <div

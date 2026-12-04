@@ -26,7 +26,6 @@ import AdminLogs from './pages/admin/AdminLogs';
 import AdminSettings from './pages/admin/AdminSettings';
 import AdminOfferwalls from './pages/admin/AdminOfferwalls';
 import AdminPromoCodes from './pages/admin/AdminPromoCodes';
-import AdminCustomOffers from './pages/admin/AdminCustomOffers';
 import AdminGoodpicksOffers from './pages/admin/AdminGoodpicksOffers';
 import AdminDirectOffers from './pages/admin/AdminDirectOffers';
 import AdminPartnerIntegration from './pages/admin/AdminPartnerIntegration';
@@ -304,7 +303,6 @@ function App() {
           <Route path="offerwalls" element={<AdminOfferwalls />} />
           <Route path="promocodes" element={<AdminPromoCodes />} />
           <Route path="users" element={<AdminUsers />} />
-          <Route path="featured-offers" element={<AdminCustomOffers />} />
           <Route path="goodpicks-offers" element={<AdminGoodpicksOffers />} />
           <Route path="direct-offers" element={<AdminDirectOffers />} />
           <Route path="partner-integration" element={<AdminPartnerIntegration />} />
