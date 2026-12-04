@@ -484,6 +484,13 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
 4. Later, agreed or open: Plarium direct offer together with Harun via the admin panel (no programming expected; he asks for postback info help), Harun's new landing page, spin reward feature (scope and price not agreed yet), admin "Featured Offers" removal (waiting for "kar do"), VIP claim race, cover images stored as files instead of data URLs.
 5. Optional: sound check on live (coin sound plays only for offer rewards), Lootably "Internal error" stayed gone.
 
+## Session of 2026-12-05 (LATEST)
+- `origin/main` = `36138bd` (developer: new landing page, cookie banner, translations). `merge-main-test` was fast-forwarded to it.
+- Commit `5914c7a` on `merge-main-test` (worktree `GPT-merge-test`): old admin "Featured Offers" removed (users only get already approved custom offers; start/submit answer 410); Goodpicks placeholder offers removed; new `OfferwallHeader.jsx` for all offerwall popups (provider logo box like Lootably, TaskMint logo centred).
+- **Not pushed** (no GitHub login in the agent shell on this PC). Push `merge-main-test` first; push to `main` only with the user's explicit OK (deploys live).
+- Tests: frontend 111 / 104 pass / 7 fail, backend 654 / 649 / 5, build ok. Same failures before and after this change. New since the developer's commit `6cd00c9`: two Live Feed tests (hover popups for bonus, withdrawal and single-step offers are back, reverting Harun's earlier request) and the logo paths test (new landing page). Not changed; ask Harun.
+- Popups were checked in headless Edge with a temporary preview page (desktop and 360 px), not with a logged-in account.
+
 ## Working rules used in this project
 - Commit and push tested work to the working branch (`merge-main-test`) without waiting to be asked (user, 2026-11-26). Never push to `main` without an explicit go-ahead, and ask the user right before each push (2026-12-03). Server deploys are run by the user.
 - Do not touch reward calculation, holds, reversal/idempotency, click identity, or manual-offer logic unless that is the task.
