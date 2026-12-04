@@ -487,12 +487,12 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
 ## Session of 2026-12-05 (LATEST)
 - `origin/main` = `36138bd` (developer: new landing page, cookie banner, translations). `merge-main-test` was fast-forwarded to it.
 - Commit `5914c7a` on `merge-main-test` (worktree `GPT-merge-test`): old admin "Featured Offers" removed (users only get already approved custom offers; start/submit answer 410); Goodpicks placeholder offers removed; new `OfferwallHeader.jsx` for all offerwall popups (provider logo box like Lootably, TaskMint logo centred).
-- **Not pushed** (no GitHub login in the agent shell on this PC). Push `merge-main-test` first; push to `main` only with the user's explicit OK (deploys live).
+- Pushed later the same day; push to `main` only with the user's explicit OK (deploys live).
 - Tests: frontend 111 / 104 pass / 7 fail, backend 654 / 649 / 5, build ok. Same failures before and after this change. New since the developer's commit `6cd00c9`: two Live Feed tests (hover popups for bonus, withdrawal and single-step offers are back, reverting Harun's earlier request) and the logo paths test (new landing page). Not changed; ask Harun.
 - Popups were checked in headless Edge with a temporary preview page (desktop and 360 px), not with a logged-in account.
 
 ### Cash Spin (agreed with Harun: spin only; packs/album are a later, separate part)
-- Commits on `merge-main-test`: `6aa8dfb` (Live Feed bonus popups removed again), `5f0c056` (Cash Spin). **Not pushed.** Not on `main` (user: staging first, main only when they say OK).
+- Commits on `merge-main-test`: `6aa8dfb` (Live Feed bonus popups removed again), `5f0c056` (Cash Spin). **Pushed** (`origin/merge-main-test` = `5f0c056`, includes `5914c7a`); staging deploy by the user is next. Not on `main` (user: staging first, main only when they say OK).
 - Rules: 1 spin per 5000 coins of offer earnings (held ones count), unlimited, accumulating; spins expire after 30 days; reversal removes spins and can go negative; page shows dollars, wallet gets coins (1000 = $1); hold applies; Live Feed only from $1, as "Cash Spin"; 10 languages; no demo spin; **no probabilities and no reward list on the user side**.
 - Code: `backend/utils/cashSpin.js` (rewards, default odds, average about $0.15), `services/spin/`, `routes/spin.js`, `GET/PUT /api/admin/cash-spin` (primary admin), `models/SpinAccount.js` + `SpinPlay.js`, `frontend/src/pages/CashSpin.jsx`, `pages/admin/AdminCashSpin.jsx`. Spins are synced when the page asks (reward/reversal code untouched).
 - **Off by default.** Switch on in Admin > Cash Spin; only earnings made after the first switch-on count.
