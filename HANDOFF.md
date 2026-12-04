@@ -491,6 +491,16 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
 - Tests: frontend 111 / 104 pass / 7 fail, backend 654 / 649 / 5, build ok. Same failures before and after this change. New since the developer's commit `6cd00c9`: two Live Feed tests (hover popups for bonus, withdrawal and single-step offers are back, reverting Harun's earlier request) and the logo paths test (new landing page). Not changed; ask Harun.
 - Popups were checked in headless Edge with a temporary preview page (desktop and 360 px), not with a logged-in account.
 
+### Cash Spin (agreed with Harun: spin only; packs/album are a later, separate part)
+- Commits on `merge-main-test`: `6aa8dfb` (Live Feed bonus popups removed again), `5f0c056` (Cash Spin). **Not pushed.** Not on `main` (user: staging first, main only when they say OK).
+- Rules: 1 spin per 5000 coins of offer earnings (held ones count), unlimited, accumulating; spins expire after 30 days; reversal removes spins and can go negative; page shows dollars, wallet gets coins (1000 = $1); hold applies; Live Feed only from $1, as "Cash Spin"; 10 languages; no demo spin; **no probabilities and no reward list on the user side**.
+- Code: `backend/utils/cashSpin.js` (rewards, default odds, average about $0.15), `services/spin/`, `routes/spin.js`, `GET/PUT /api/admin/cash-spin` (primary admin), `models/SpinAccount.js` + `SpinPlay.js`, `frontend/src/pages/CashSpin.jsx`, `pages/admin/AdminCashSpin.jsx`. Spins are synced when the page asks (reward/reversal code untouched).
+- **Off by default.** Switch on in Admin > Cash Spin; only earnings made after the first switch-on count.
+- Header: link in the top bar from 1280 px (Russian 1440 px), below that in the profile menu; the menu gap is tighter while the spin is on.
+- Tests: backend 667 / 663 / 4 (run with `node --test --test-force-exit`; without it some files never exit on this PC), frontend 111 / 106 / 5, build ok. Database behaviour (parallel requests, chargeback, hold) checked on an in-memory replica set. Page checked in headless Edge with a faked API and login, not with a real account.
+- Open questions for Harun: only earnings after switch-on count; an expired unused spin costs nothing on a later chargeback; "near miss" stays as designed.
+- Seen, not changed: hold release notification type `earning_released` is missing in the Notification model enum; header menu overlaps the logo at 1024-1100 px (without the spin too); admin page headings are white on light.
+
 ## Working rules used in this project
 - Commit and push tested work to the working branch (`merge-main-test`) without waiting to be asked (user, 2026-11-26). Never push to `main` without an explicit go-ahead, and ask the user right before each push (2026-12-03). Server deploys are run by the user.
 - Do not touch reward calculation, holds, reversal/idempotency, click identity, or manual-offer logic unless that is the task.
