@@ -5,6 +5,7 @@ import PublicProfileModal from './PublicProfileModal';
 import UserAvatar from './UserAvatar';
 import { useTheme } from '../contexts/ThemeContext';
 import { io } from 'socket.io-client';
+import { getBonusFeedDisplay, getEarningDisplay, getLiveFeedDisplay, getWithdrawalFeedDisplay } from '../utils/earningDisplay';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const SOCKET_URL = import.meta.env.VITE_API_URL
@@ -139,6 +140,44 @@ const LiveEarningsBar = () => {
     }
   };
 
+  // Desktop: drag the feed with the mouse (touch screens already swipe natively).
+  // A drag of more than a few pixels does not open the user's profile on release.
+  const dragRef = useRef({ active: false, startX: 0, startScroll: 0, moved: false });
+
+  const handlePointerDown = (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    dragRef.current = { active: true, startX: e.clientX, startScroll: el.scrollLeft, moved: false };
+  };
+
+  const handlePointerMove = (e) => {
+    const drag = dragRef.current;
+    const el = scrollContainerRef.current;
+    if (!drag.active || !el) return;
+    const dx = e.clientX - drag.startX;
+    if (!drag.moved && Math.abs(dx) > 5) {
+      drag.moved = true;
+      el.style.scrollBehavior = 'auto';
+      if (hoveredData) setHoveredData(null);
+    }
+    if (drag.moved) el.scrollLeft = drag.startScroll - dx;
+  };
+
+  const endDrag = () => {
+    const el = scrollContainerRef.current;
+    if (el) el.style.scrollBehavior = 'smooth';
+    dragRef.current.active = false;
+  };
+
+  const handleClickCapture = (e) => {
+    if (dragRef.current.moved) {
+      e.stopPropagation();
+      e.preventDefault();
+      dragRef.current.moved = false;
+    }
+  };
+
   const handleWheel = (e) => {
     if (scrollContainerRef.current) {
       if (e.deltaY !== 0) {
@@ -153,16 +192,24 @@ const LiveEarningsBar = () => {
     const rawAmount = Math.abs(Number(tx.amount) || 0);
 
     if (tx.isWithdrawal || tx.transactionType === 'withdrawal') {
-      const method = tx.method ? tx.method.charAt(0).toUpperCase() + tx.method.slice(1) : 'Withdrawal';
       const usdValue = rawAmount >= 1000
         ? (rawAmount / 1000).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
         : rawAmount.toLocaleString('de-DE');
+      // Chip shows only the payout name (Litecoin, PayPal, Amazon, Book). No
+      // popup, except a book order, whose hover shows the book title.
+      const withdrawal = getWithdrawalFeedDisplay(tx);
 
       return {
         amountStr: `$${usdValue}`,
         isCoin: false,
         isWithdrawal: true,
-        method,
+        method: withdrawal.label,
+        sourceLine: withdrawal.label,
+        detailLine: '',
+        hasOfferDetails: true,
+        hasPopup: Boolean(withdrawal.bookTitle),
+        popupTitle: withdrawal.bookTitle,
+        popupSubtitle: '',
         color: 'rgba(2, 121, 64, 1)',
       };
     }
@@ -171,39 +218,36 @@ const LiveEarningsBar = () => {
     let offerwall = 'System';
     let task = 'Completed Task';
     let taskCategory = 'Task: System Bonus';
+    let hasOfferDetails = false;
+    let popup = null; // undefined popup copy => default (task/taskCategory)
+    let hasPopup = true;
 
-    if (tx.transactionType === 'daily_bonus') {
-      task = 'Daily Bonus';
+    // Bonuses (Leaderboard, Daily Bonus, VIP, Bonus Code, Affiliate, ...) show
+    // their source and detail inside the chip like offers do, with no popup.
+    const bonusDisplay = getBonusFeedDisplay(tx);
+    if (bonusDisplay) {
       offerwall = 'Rewards';
-      taskCategory = 'Task: Claimed Daily Bonus';
-    } else if (tx.transactionType === 'leaderboard_reward') {
-      task = 'Leaderboard Prize';
-      offerwall = 'Rewards';
-      taskCategory = 'Task: Leaderboard Prize';
-    } else if (tx.transactionType === 'vip_reward') {
-      task = 'VIP Reward';
-      offerwall = 'Rewards';
-      taskCategory = 'Task: VIP Reward';
-    } else if (tx.transactionType === 'mission_reward') {
-      task = 'Mission Reward';
-      offerwall = 'Rewards';
-      taskCategory = 'Task: Completed Mission';
-    } else if (tx.transactionType === 'admin_adjustment') {
-      task = 'Admin Bonus';
-      offerwall = 'System';
-      taskCategory = 'Task: Admin Adjustment';
-    } else if (tx.transactionType === 'promo_code') {
-      task = 'Promo Code';
-      offerwall = 'Rewards';
-      taskCategory = 'Task: Redeemed Promo Code';
+      task = bonusDisplay.sourceLine;
+      taskCategory = bonusDisplay.detailLine;
+      hasOfferDetails = true;
+      hasPopup = false;
     } else {
-      if (tx.metadata?.offerwall) {
-        offerwall = tx.metadata.offerwall;
-        taskCategory = `Task: Completed ${tx.metadata.offerwall} offer`;
+      // Offer-style earnings: a visible two-line provider/offer block inside the
+      // chip. getEarningDisplay() stays untouched for transaction history.
+      const liveDisplay = getLiveFeedDisplay(tx);
+      if (liveDisplay) {
+        task = liveDisplay.sourceLine;
+        taskCategory = liveDisplay.detailLine;
+        hasOfferDetails = true;
+        // Hover popup only for multi-step rewards, and it shows only the completed
+        // step (no "Earn" heading). Single-step offers already show everything in the chip.
+        hasPopup = Boolean(liveDisplay.isMultiStep && liveDisplay.stepLabel);
+        popup = hasPopup ? { title: liveDisplay.stepLabel, subtitle: '' } : null;
       } else {
-        taskCategory = 'Task: Completed offer';
+        const display = getEarningDisplay(tx);
+        task = display.primary || tx.description || '';
+        taskCategory = display.secondary || '';
       }
-      if (tx.description) task = tx.description;
     }
 
     const amountStr = rawAmount.toLocaleString('de-DE');
@@ -215,6 +259,12 @@ const LiveEarningsBar = () => {
       offerwall,
       task,
       taskCategory,
+      sourceLine: task,
+      detailLine: taskCategory,
+      hasOfferDetails,
+      hasPopup,
+      popupTitle: popup ? popup.title : task,
+      popupSubtitle: popup ? popup.subtitle : taskCategory,
       color: 'rgba(231, 171, 24, 1)',
     };
   };
@@ -304,6 +354,12 @@ const LiveEarningsBar = () => {
             ref={scrollContainerRef}
             onWheel={handleWheel}
             onScroll={handleScroll}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={endDrag}
+            onPointerLeave={endDrag}
+            onClickCapture={handleClickCapture}
+            onDragStart={(e) => e.preventDefault()}
             className="absolute inset-0 flex items-center gap-[6px] overflow-x-auto overflow-y-hidden whitespace-nowrap hide-scroll pl-1 pr-6 cursor-grab active:cursor-grabbing pointer-events-auto"
             style={{
               scrollbarWidth: 'none',
@@ -351,6 +407,7 @@ const LiveEarningsBar = () => {
                       transition={{ duration: 0.2 }}
                       onClick={() => tx.userId?._id && setSelectedUserId(tx.userId._id)}
                       onMouseEnter={(e) => {
+                        if (details.hasPopup === false) return;
                         if (typeof window !== 'undefined') {
                           if (window.innerWidth < 768 || (window.matchMedia && !window.matchMedia('(hover: hover) and (pointer: fine)').matches)) {
                             return;
@@ -470,6 +527,42 @@ const LiveEarningsBar = () => {
                           )}
                         </div>
                       </div>
+
+                      {/* Visible provider/source + offer or credited step */}
+                      {details.hasOfferDetails && (
+                        <div
+                          className="flex flex-col justify-center min-w-0"
+                          style={{
+                            maxWidth: 'clamp(130px, 26vw, 210px)',
+                            paddingLeft: '8px',
+                            borderLeft: `1px solid ${isDarkMode ? 'rgba(255, 255, 255, 0.12)' : 'rgba(14, 15, 12, 0.12)'}`,
+                            gap: '2px',
+                          }}
+                        >
+                          <span
+                            className="truncate text-[9px] sm:text-[10px] leading-[12px]"
+                            style={{
+                              fontFamily: 'Poppins, sans-serif',
+                              fontWeight: 600,
+                              color: isDarkMode ? 'rgba(255, 255, 255, 0.92)' : 'rgba(14, 15, 12, 0.9)',
+                            }}
+                          >
+                            {details.sourceLine}
+                          </span>
+                          {details.detailLine && (
+                          <span
+                            className="truncate text-[9px] sm:text-[10px] leading-[12px]"
+                            style={{
+                              fontFamily: 'Poppins, sans-serif',
+                              fontWeight: 500,
+                              color: isDarkMode ? 'rgba(255, 255, 255, 0.64)' : 'rgba(14, 15, 12, 0.62)',
+                            }}
+                          >
+                            {details.detailLine}
+                          </span>
+                          )}
+                        </div>
+                      )}
                     </motion.div>
                   );
                 })}
@@ -586,27 +679,25 @@ const LiveEarningsBar = () => {
                   display: 'block',
                 }}
               >
-                {hoveredData.details.isWithdrawal
-                  ? 'Withdrawal Completed'
-                  : hoveredData.details.task}
+                {hoveredData.details.popupTitle}
               </span>
-              <span
-                style={{
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 500,
-                  fontSize: '13px',
-                  lineHeight: '18px',
-                  letterSpacing: '0%',
-                  color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : '#000000',
-                  whiteSpace: 'normal',
-                  wordBreak: 'break-word',
-                  display: 'block',
-                }}
-              >
-                {hoveredData.details.isWithdrawal
-                  ? `Method: ${hoveredData.details.method}`
-                  : (hoveredData.details.taskCategory || 'Task completed')}
-              </span>
+              {hoveredData.details.popupSubtitle && (
+                <span
+                  style={{
+                    fontFamily: '"Poppins", sans-serif',
+                    fontWeight: 500,
+                    fontSize: '13px',
+                    lineHeight: '18px',
+                    letterSpacing: '0%',
+                    color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : '#000000',
+                    whiteSpace: 'normal',
+                    wordBreak: 'break-word',
+                    display: 'block',
+                  }}
+                >
+                  {hoveredData.details.popupSubtitle}
+                </span>
+              )}
             </div>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { getBonusFeedDisplay, getLiveFeedDisplay, getWithdrawalFeedDisplay } from '../utils/earningDisplay';
 import { useTranslation } from 'react-i18next';
 import { io } from 'socket.io-client';
 import { useAuth } from '../contexts/AuthContext';
@@ -97,14 +98,28 @@ function formatTransactionRow(tx) {
   const usd = (Math.abs(Number(tx?.amount) || 0) / 1000).toFixed(2);
 
   let method = 'Task reward';
-  if (tx?.transactionType === 'withdrawal') {
-    method = tx?.metadata?.provider || METHOD_LABELS[tx?.method] || 'Withdrawal';
-  } else if (tx?.metadata?.offerwall) {
-    method = tx.metadata.offerwall;
-  } else if (TYPE_LABELS[tx?.transactionType]) {
-    method = TYPE_LABELS[tx.transactionType];
-  } else if (tx?.method && tx.method !== 'none') {
-    method = METHOD_LABELS[tx.method] || tx.method;
+  const withdrawalInfo = getWithdrawalFeedDisplay(tx);
+  if (withdrawalInfo) {
+    method = withdrawalInfo.bookTitle ? `${withdrawalInfo.label} · ${withdrawalInfo.bookTitle}` : withdrawalInfo.label;
+  } else {
+    const liveInfo = getLiveFeedDisplay(tx);
+    if (liveInfo) {
+      method =
+        liveInfo.detailLine && liveInfo.detailLine !== 'Offer details unavailable'
+          ? `${liveInfo.sourceLine} · ${liveInfo.detailLine}`
+          : liveInfo.sourceLine;
+    } else {
+      const bonusInfo = getBonusFeedDisplay(tx);
+      if (bonusInfo) {
+        method = bonusInfo.detailLine ? `${bonusInfo.sourceLine} · ${bonusInfo.detailLine}` : bonusInfo.sourceLine;
+      } else if (tx?.metadata?.offerwall) {
+        method = tx.metadata.offerwall;
+      } else if (TYPE_LABELS[tx?.transactionType]) {
+        method = TYPE_LABELS[tx.transactionType];
+      } else if (tx?.method && tx.method !== 'none') {
+        method = METHOD_LABELS[tx.method] || tx.method;
+      }
+    }
   }
 
   return {

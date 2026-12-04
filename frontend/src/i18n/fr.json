@@ -156,7 +156,21 @@
     "rule4": "Certaines offres sont réservées aux nouveaux utilisateurs uniquement.",
     "rule5": "Respectez les critères spécifiques de l'offre et les délais impartis.",
     "rule6": "Les récompenses ne sont créditées qu'après vérification réussie.",
-    "scanQrCode": "Scannez le code QR pour commencer directement sur votre smartphone."
+    "scanQrCode": "Scannez le code QR pour commencer directement sur votre smartphone.",
+    "translationUnavailable": "Traduction indisponible",
+    "startOfferAgain": "Relancer l'offre",
+    "goalRewardInstruction": "{{label}} → recevez {{coins}} pièces",
+    "missingGoalLabel": "Détails de l'étape indisponibles",
+    "statusRejected": "Rejetée",
+    "clickLimitReached": "Limite de clics atteinte",
+    "proofInstructions": "Instructions de preuve",
+    "proofPending": "Preuve soumise – en attente de validation.",
+    "offerApproved": "Cette offre a déjà été approuvée.",
+    "support": "Assistance",
+    "actionTabBlocked": "Le clic a été enregistré, mais l'onglet de destination a été bloqué. Autorisez les pop-ups avant de recommencer.",
+    "actionCouldNotStart": "Impossible de démarrer cette offre.",
+    "actionSignInAgain": "Reconnectez-vous pour démarrer cette offre.",
+    "actionAlreadyCompleted": "This offer is already completed. There is nothing left to earn."
   },
   "goodpicks": {
     "support": "ASSISTANCE",
@@ -174,6 +188,7 @@
     "lowestReward": "Moins Récompensées",
     "newest": "Plus Récentes",
     "seeDetails": "Voir Détails",
+    "chargeback": "Rétrofacturation",
     "startOffer": "Commencer",
     "requirements": "Conditions",
     "defaultRequirement": "Complétez toutes les étapes dans l'application pour être récompensé.",
@@ -191,7 +206,11 @@
     "tryAnotherPlatform": "Essayez une autre plateforme ou revenez bientôt !",
     "supportPopupPart1": "Pour toute question ou assistance, veuillez contacter le ",
     "supportPopupHighlight": "Support en direct Taskmint",
-    "supportPopupPart2": ". Notre équipe d'assistance se fera un plaisir de vous aider."
+    "supportPopupPart2": ". Notre équipe d'assistance se fera un plaisir de vous aider.",
+    "startOfferAgain": "Relancer l'offre",
+    "completed": "Completed",
+    "historyLoading": "Loading history…",
+    "historyError": "History could not be loaded."
   },
   "affiliates": {
     "pageTitle": "Programme d'Affiliation",
@@ -548,7 +567,8 @@
     "emptyCompletedOffers": "Aucune offre complétée. Terminez une offre pour recevoir votre récompense !",
     "emptyHeldOffers": "Aucun gain en attente actuellement.",
     "emptyTransactionHistory": "Aucune transaction enregistrée.",
-    "emptyChargebacks": "Aucune opposition trouvée sur votre compte."
+    "emptyChargebacks": "Aucune opposition trouvée sur votre compte.",
+    "txDirectOffer": "Direct Offer"
   },
   "footer": {
     "tagline": "Complétez des tâches. Gagnez des récompenses.",

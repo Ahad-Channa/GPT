@@ -212,7 +212,21 @@
     "rule4": "Le offerte possono essere riservate ai nuovi utenti/clienti ove specificato. Gli utenti esistenti potrebbero non essere idonei.",
     "rule5": "Non disinstallare l'app subito dopo aver completato l'attività.",
     "rule6": "I premi vengono accreditati automaticamente o dopo revisione manuale.",
-    "scanQrCode": "Scansiona il codice QR per aprire l'offerta sul tuo dispositivo mobile."
+    "scanQrCode": "Scansiona il codice QR per aprire l'offerta sul tuo dispositivo mobile.",
+    "translationUnavailable": "Translation unavailable",
+    "startOfferAgain": "Start Offer Again",
+    "goalRewardInstruction": "{{label}} → receive {{coins}} coins",
+    "missingGoalLabel": "Step details unavailable",
+    "statusRejected": "Rejected",
+    "clickLimitReached": "Click limit reached",
+    "proofInstructions": "Proof Instructions",
+    "proofPending": "Proof submitted – awaiting admin review.",
+    "offerApproved": "This offer has already been approved.",
+    "support": "Support",
+    "actionAlreadyCompleted": "This offer is already completed. There is nothing left to earn.",
+    "actionTabBlocked": "The click was recorded, but the destination tab was blocked. Allow pop-ups before starting another click.",
+    "actionCouldNotStart": "Could not start this offer.",
+    "actionSignInAgain": "Sign in again to start this offer."
   },
   "goodpicks": {
     "title": "Goodpicks",
@@ -279,8 +293,12 @@
     "lowestReward": "Ricompensa più bassa",
     "newest": "Più recenti",
     "seeDetails": "Vedi Dettagli",
+    "chargeback": "Chargeback",
     "defaultRequirement": "Completa tutti i passaggi dell'attività per ricevere la ricompensa.",
-    "generalRules": "Regole Generali"
+    "generalRules": "Regole Generali",
+    "historyLoading": "Loading history…",
+    "historyError": "History could not be loaded.",
+    "startOfferAgain": "Start Offer Again"
   },
   "affiliates": {
     "pageTitle": "Ortaklık Programı",
@@ -905,7 +923,8 @@
     "emptyCompletedOffers": "Henüz tamamlanan bir teklifiniz yok.",
     "emptyHeldOffers": "Şu anda beklemede tutulan kazancınız yok.",
     "emptyTransactionHistory": "Hesabınızda kayıtlı işlem geçmişi bulunmuyor.",
-    "emptyChargebacks": "Hesabınızda herhangi bir ters işlem bulunmuyor. Hesabınız temiz!"
+    "emptyChargebacks": "Hesabınızda herhangi bir ters işlem bulunmuyor. Hesabınız temiz!",
+    "txDirectOffer": "Direct Offer"
   },
   "footer": {
     "tagline": "İnternetten para kazanmak için güvenilir platformunuz.",

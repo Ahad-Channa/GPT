@@ -9,6 +9,9 @@ import {
 } from 'react-icons/fi';
 import { ProviderCard, OfferwallCard, FeaturedOfferCard, FeaturedOfferModal } from '../components/offers/OfferCards';
 import { GoodpicksOfferwallModal } from '../components/offers/GoodpicksModal';
+import { DirectOfferCard, DirectOfferModal } from '../components/offers/DirectOfferCard';
+import { isOfferClosed, markOfferStarted } from '../utils/offerLifecycle.js';
+import { buildOfferwallSections } from '../utils/providerOrder';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -62,12 +65,15 @@ const Earn = () => {
   const [activeProvider, setActiveProvider] = useState(null);
   const [settings, setSettings] = useState(null);
   const [customOffers, setCustomOffers] = useState([]);
+  const [directOffers, setDirectOffers] = useState([]);
   const [loadingSettings, setLoadingSettings] = useState(true);
   const [loadingCustomOffers, setLoadingCustomOffers] = useState(true);
+  const [loadingDirectOffers, setLoadingDirectOffers] = useState(true);
   const [token, setToken] = useState(null);
   const [selectedOffer, setSelectedOffer] = useState(null);
+  const [selectedDirectOffer, setSelectedDirectOffer] = useState(null);
 
-  const loadingOffers = loadingCustomOffers;
+  const loadingOffers = loadingCustomOffers || loadingDirectOffers;
 
   // Clear active provider when changing tabs
   useEffect(() => {
@@ -127,50 +133,45 @@ const Earn = () => {
     fetchOffers();
   }, [token]);
 
+  // Fetch auto-tracked direct offers for the Featured Offers placement
+  useEffect(() => {
+    if (!token) return;
+    const fetchDirectOffers = async () => {
+      try {
+        const res = await fetch(`${API}/direct-offers?placement=featured`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json();
+        if (data.success && Array.isArray(data.offers)) {
+          const now = new Date();
+          setDirectOffers(data.offers
+            .filter(o => !o.expirationDate || new Date(o.expirationDate) >= now)
+            .filter(o => !isOfferClosed(o))); // completed or charged-back offers live only in Goodpicks History
+        }
+      } catch (err) {
+        console.error('Failed to load direct offers:', err);
+      } finally {
+        setLoadingDirectOffers(false);
+      }
+    };
+    fetchDirectOffers();
+  }, [token]);
+
   const enabledProviders = settings?.offerwalls || [];
 
-  const goodpicksItem = enabledProviders.find(p => p.id === 'goodpicks') || {
-    id: 'goodpicks',
-    label: 'Goodpicks',
-    category: 'gaming',
-    enabled: true
-  };
+  // Order is authoritative from the backend settings response; the shared
+  // helper only appends true fallback providers that are absent from config.
+  const { surveys: surveyProviders, gaming: gamingProviders } = buildOfferwallSections({ enabledProviders });
 
-  const defaultSurveyList = [
-    { id: 'cpx', label: 'CPX Research', category: 'surveys', enabled: true },
-    { id: 'primeearn', label: 'Prime Surveys', category: 'surveys', enabled: true },
-    { id: 'adscend', label: 'AdscendMedia', category: 'surveys', enabled: true },
-  ];
-
-  const surveyProviders = [...defaultSurveyList, goodpicksItem];
-
-  const defaultBase8 = [
-    { id: 'adgem', label: 'AdGem', category: 'gaming', enabled: true },
-    { id: 'torox', label: 'Torox', category: 'gaming', enabled: true },
-    { id: 'lootably', label: 'Lootably', category: 'mixed', enabled: true },
-    { id: 'cpx', label: 'CPX Research', category: 'surveys', enabled: true },
-    { id: 'primeearn', label: 'Prime Surveys', category: 'surveys', enabled: true },
-    { id: 'ayet', label: 'Ayet Studios', category: 'mixed', enabled: true },
-    { id: 'adtowall', label: 'AdToWall', category: 'mixed', enabled: true },
-    { id: 'revu', label: 'Revu', category: 'mixed', enabled: true },
-  ];
-
-  const baseProviders = enabledProviders.filter(p => p.id !== 'goodpicks');
-  const combinedBase = [...baseProviders];
-  for (const def of defaultBase8) {
-    if (!combinedBase.some(p => p.id === def.id)) {
-      combinedBase.push(def);
-    }
-  }
-
-  // 9 items total: 4 on line 1, 4 on line 2, and Goodpicks as the 9th at start of line 3
-  const gamingProviders = [...combinedBase.slice(0, 8), goodpicksItem];
+  // No active survey offerwall: hide the Surveys tab and open Gaming instead.
+  const hideSurveys = !loadingSettings && surveyProviders.length === 0;
+  const shownTab = hideSurveys && activeTab === 'surveys' ? 'gaming' : activeTab;
 
   const tabs = [
     { id: 'surveys', label: t('earn.tabSurveys'), icon: FiCheckCircle, count: surveyProviders.length },
     { id: 'gaming', label: t('earn.tabGaming'), icon: FiMonitor, count: gamingProviders.length },
-    { id: 'featured', label: t('earn.tabFeatured'), icon: FiStar, count: customOffers.length },
-  ];
+    { id: 'featured', label: t('earn.tabFeatured'), icon: FiStar, count: directOffers.length + customOffers.length },
+  ].filter((tab) => !(tab.id === 'surveys' && hideSurveys));
 
   const renderEmptyState = (labelKey) => (
     <div className="glass-card p-16 text-center flex flex-col items-center gap-4">
@@ -204,7 +205,7 @@ const Earn = () => {
             {tabs.map(tab => (
               <TabButton
                 key={tab.id}
-                active={activeTab === tab.id}
+                active={shownTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 icon={tab.icon}
                 label={tab.label}
@@ -217,7 +218,7 @@ const Earn = () => {
         {/* Tab Content */}
         <AnimatePresence mode="wait">
           <motion.div
-            key={activeTab}
+            key={shownTab}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
@@ -226,7 +227,7 @@ const Earn = () => {
           >
             {activeProvider ? (
               activeProvider.id === 'goodpicks' ? (
-                <GoodpicksOfferwallModal onClose={() => setActiveProvider(null)} />
+                <GoodpicksOfferwallModal onClose={() => setActiveProvider(null)} token={token} />
               ) : (
                 <div className="space-y-4">
                   <button
@@ -241,7 +242,7 @@ const Earn = () => {
             ) : (
               <>
                 {/* ─── SURVEYS TAB ─── */}
-                {activeTab === 'surveys' && (
+                {shownTab === 'surveys' && (
                   <>
                     {loadingSettings ? (
                       <div className="glass-card p-12 text-center flex flex-col items-center gap-3">
@@ -261,7 +262,7 @@ const Earn = () => {
                 )}
 
                 {/* ─── GAMING & APPS TAB ─── */}
-                {activeTab === 'gaming' && (
+                {shownTab === 'gaming' && (
                   <>
                     {loadingSettings ? (
                       <div className="glass-card p-12 text-center flex flex-col items-center gap-3">
@@ -281,14 +282,14 @@ const Earn = () => {
                 )}
 
                 {/* ─── FEATURED OFFERS TAB ─── */}
-                {activeTab === 'featured' && (
+                {shownTab === 'featured' && (
                   <>
                     {loadingOffers ? (
                       <div className="glass-card p-12 text-center flex flex-col items-center gap-3">
                         <div className="w-10 h-10 rounded-full border-2 border-amber-500 border-t-transparent animate-spin" />
                         <p className="text-slate-400 text-sm">{t('earn.loadingFeatured')}</p>
                       </div>
-                    ) : customOffers.length === 0 ? (
+                    ) : directOffers.length === 0 && customOffers.length === 0 ? (
                       <div className="glass-card p-16 text-center flex flex-col items-center gap-4">
                         <div className="w-16 h-16 rounded-2xl bg-amber-500/[0.06] border border-amber-500/[0.15] flex items-center justify-center">
                           <FiStar className="text-amber-500/50 text-2xl" />
@@ -302,6 +303,13 @@ const Earn = () => {
                       </div>
                     ) : (
                       <motion.div variants={container} initial="hidden" animate="show" className="grid grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(156px,1fr))] gap-3 lg:gap-4">
+                        {directOffers.map(offer => (
+                          <DirectOfferCard
+                            key={offer._id}
+                            offer={offer}
+                            onClick={() => setSelectedDirectOffer(offer)}
+                          />
+                        ))}
                         {customOffers.map(offer => (
                           <FeaturedOfferCard
                             key={offer._id}
@@ -324,6 +332,26 @@ const Earn = () => {
               offer={selectedOffer}
               token={token}
               onClose={() => setSelectedOffer(null)}
+            />
+          )}
+          {selectedDirectOffer && (
+            <DirectOfferModal
+              offer={selectedDirectOffer}
+              token={token}
+              placement="featured"
+              onClose={() => setSelectedDirectOffer(null)}
+              onClicked={(offerId, state = {}) => {
+                setDirectOffers(prev => markOfferStarted(prev, offerId).map(o => o._id === offerId ? {
+                  ...o,
+                  clickStatus: 'clicked',
+                  submissionStatus: state.submissionStatus || o.submissionStatus,
+                } : o));
+                setSelectedDirectOffer(prev => prev?._id === offerId ? {
+                  ...prev,
+                  clickStatus: 'clicked',
+                  submissionStatus: state.submissionStatus || prev.submissionStatus,
+                } : prev);
+              }}
             />
           )}
         </AnimatePresence>

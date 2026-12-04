@@ -88,8 +88,18 @@ async function processVipLevelUp(user, added, emitToUser) {
 
     const Notification = require('../models/Notification');
     const VipConfig    = require('../models/VipConfig');
+    const VipClaim     = require('../models/VipClaim');
+
+    // Progress drops after a chargeback, so a user can cross the same level
+    // again. A level that was already claimed cannot be claimed again, so it is
+    // not announced again. Reached-but-unclaimed levels are announced (the
+    // claim is still possible).
+    const crossedKeys = newLevels.map((lvl) => lvl.key);
+    const claims = await VipClaim.find({ userId: user._id, levelKey: { $in: crossedKeys } }).select('levelKey').lean();
+    const claimedKeys = new Set(claims.map((claim) => claim.levelKey));
 
     for (const lvl of newLevels) {
+      if (claimedKeys.has(lvl.key)) continue;
       const config = await VipConfig.findOne({ levelKey: lvl.key });
       const reward = config?.rewardAmount || 0;
       const label  = getLevelLabel(lvl);

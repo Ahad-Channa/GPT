@@ -1,9 +1,20 @@
 import { useState, useEffect } from 'react';
+import GoodpicksHistoryAction from './GoodpicksHistoryAction.jsx';
+import GoodpicksPlatformBadges from './GoodpicksPlatformBadges.jsx';
+import { buildGoodpicksHistory, filterActiveOffers, markOfferStarted } from '../../utils/offerLifecycle.js';
 import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n/i18n';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FiX, FiCheck, FiChevronDown, FiExternalLink, FiLoader } from 'react-icons/fi';
 import { FaAndroid, FaApple, FaDesktop } from 'react-icons/fa';
-import { BsQrCode } from 'react-icons/bs';
+import OfferQrSection from './OfferQrSection.jsx';
+import { formatGoalTimeLimit, formatGoalTimeLimitText } from '../../utils/goalTimeLimit';
+import { getOfferDisplayLocale, getOfferDisplayText } from '../../utils/offerTranslations';
+import { formatGoalRewardInstruction } from '../../utils/offerGoalDisplay.js';
+import { isOfferClickLimitReached } from '../../utils/offerClickLimit';
+import { formatGoalLabel } from '../../utils/offerGoalDisplay.js';
+import { ProofUploadView } from './ProofUploadView';
+import { closeReservedOfferTab, hasManualOfferStarted, getProofInstructionsView, navigateReservedOfferTab, rememberManualOfferStarted, reserveOfferTab } from '../../utils/manualOfferState.js';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -138,61 +149,70 @@ const defaultGoodpicksOffers = [
   },
 ];
 
-// Mock clicked and completed Goodpicks offers for History view
-const defaultGoodpicksHistory = [
-  {
-    _id: 'gp_hist_1',
-    title: 'Treehouse Fishing',
-    titleDe: 'Treehouse Fishing',
-    description: 'In mollis, enim eu sollicitudin sodales, libero dolor condimentum sem.',
-    descriptionDe: 'In mollis, enim eu sollicitudin sodales, libero dolor condimentum sem.',
-    rewardAmount: 7000000,
-    status: 'completed',
-    externalLink: 'https://example.com/treehouse-fishing',
-    icon: '/coins/Mask group.png',
-    platforms: { android: true, ios: false, desktop: false },
-    requirements: [
-      'Register → receive 10 coins',
-      'Deposit €50 → receive 50,000 coins',
-      'Deposit €50 → receive 50,000 coins',
-      'Generate €200 in revenue → receive 10,000 coins',
-    ],
-    requirementsDe: [
-      'Registrieren → 10 Coins erhalten',
-      '50 € einzahlen → 50.000 Coins erhalten',
-      '50 € einzahlen → 50.000 Coins erhalten',
-      '200 € Umsatz generieren → 10.000 Coins erhalten',
-    ],
-    requirementType: 'bullets',
-  },
-  {
-    _id: 'gp_hist_2',
-    title: 'Treehouse Fishing',
-    titleDe: 'Treehouse Fishing',
-    description: 'In mollis, enim eu sollicitudin sodales, libero dolor condimentum sem.',
-    descriptionDe: 'In mollis, enim eu sollicitudin sodales, libero dolor condimentum sem.',
-    rewardAmount: 7000000,
-    status: 'clicked',
-    externalLink: 'https://example.com/treehouse-fishing',
-    icon: '/coins/Mask group.png',
-    platforms: { android: true, ios: false, desktop: false },
-    requirements: [
-      'Register → receive 10 coins',
-      'Deposit €50 → receive 50,000 coins',
-      'Deposit €50 → receive 50,000 coins',
-      'Generate €200 in revenue → receive 10,000 coins',
-    ],
-    requirementsDe: [
-      'Registrieren → 10 Coins erhalten',
-      '50 € einzahlen → 50.000 Coins erhalten',
-      '50 € einzahlen → 50.000 Coins erhalten',
-      '200 € Umsatz generieren → 10.000 Coins erhalten',
-    ],
-    requirementType: 'bullets',
-  },
-];
-
 const isIconUrl = (icon) => icon && (icon.startsWith('http') || icon.startsWith('data:') || icon.includes('/') || icon.startsWith('fa-'));
+
+const formatCoins = (amount) => Number(amount || 0).toLocaleString('de-DE');
+const formatDirectGoalRequirement = (goal, isDe = false) => {
+  const language = isDe ? 'de' : 'en';
+  const label = formatGoalLabel(goal, language, i18n.t('offers.missingGoalLabel', { lng: language }));
+  return isDe
+    ? `${label} \u2192 ${formatCoins(goal.rewardAmount)} Coins erhalten`
+    : `${label} \u2192 receive ${formatCoins(goal.rewardAmount)} coins`;
+};
+
+const isRequirementCompleted = (requirement) => {
+  if (!requirement || typeof requirement !== 'object') return false;
+  return requirement.completed === true || requirement.credited === true || requirement.status === 'approved';
+};
+
+const directOfferGoalsToRequirements = (offer, isDe = false) => {
+  const goals = Array.isArray(offer?.goals) ? offer.goals.filter(goal => goal && goal.enabled !== false) : [];
+  if (goals.length === 0) {
+    return isDe && Array.isArray(offer?.requirementsDe) && offer.requirementsDe.length > 0
+      ? offer.requirementsDe
+      : (offer.requirements || []);
+  }
+
+  return goals.map((goal) => {
+    return formatDirectGoalRequirement(goal, isDe);
+  });
+};
+
+// A goal row is completed only when the backend reports that exact goalKey in
+// completedGoalKeys (credited milestones). No local/click-based inference.
+const directGoalIsCompleted = (offer, goal) => {
+  const key = goal?.goalKey;
+  if (!key) return false;
+  return Array.isArray(offer?.completedGoalKeys) && offer.completedGoalKeys.includes(key);
+};
+
+const directOfferGoalsToRequirementRows = (offer, isDe = false) => {
+  const goals = Array.isArray(offer?.goals) ? offer.goals.filter(goal => goal && goal.enabled !== false) : [];
+  if (goals.length === 0) {
+    return isDe && Array.isArray(offer?.requirementsDe) && offer.requirementsDe.length > 0
+      ? offer.requirementsDe
+      : (offer.requirements || []);
+  }
+  return goals.map((goal) => {
+    return {
+      label: formatDirectGoalRequirement(goal, isDe),
+      completed: directGoalIsCompleted(offer, goal),
+      timeLimitDays: goal.timeLimitDays,
+    };
+  });
+};
+
+const mapDirectOfferForGoodpicks = (offer) => {
+  const isManual = offer.trackingMode === 'manual';
+  return {
+    ...offer,
+    __direct: true,
+    externalLink: offer.advertiserUrl,
+    requirementType: !isManual && offer.goals?.some(goal => goal && goal.enabled !== false) ? 'bullets' : 'paragraph',
+    requirements: isManual ? (offer.requirements || []) : directOfferGoalsToRequirementRows(offer),
+    requirementsDe: isManual ? (offer.requirementsDe || []) : directOfferGoalsToRequirementRows(offer, true),
+  };
+};
 
 const renderOfferCover = (offer) => {
   const imgSrc = offer?.coverImage || (isIconUrl(offer?.icon) ? offer?.icon : null);
@@ -229,9 +249,12 @@ const renderOfferCover = (offer) => {
 };
 
 // ─── Goodpicks Offer Details Modal (Screenshot 2) ───────────────────────────
-export const GoodpicksDetailModal = ({ offer, onClose, token }) => {
+export const GoodpicksDetailModal = ({ offer, onClose, token, onOfferStateChange }) => {
   const { t, i18n } = useTranslation();
-  const isDe = i18n.language?.startsWith('de');
+  // The live i18n language is the single source of truth. (A stale window global
+  // used to override it and showed German proof instructions in English.)
+  const selectedLanguage = i18n.resolvedLanguage || i18n.language || 'en';
+  const isDe = selectedLanguage.startsWith('de');
   const isFr = i18n.language?.startsWith('fr');
   const isEs = i18n.language?.startsWith('es');
   const isUr = i18n.language?.startsWith('ur');
@@ -240,9 +263,24 @@ export const GoodpicksDetailModal = ({ offer, onClose, token }) => {
   const isIt = i18n.language?.startsWith('it');
   const isPl = i18n.language?.startsWith('pl');
   const isTr = i18n.language?.startsWith('tr');
-  const title = (isUr && offer.titleUr) ? offer.titleUr : ((isDe && offer.titleDe) ? offer.titleDe : ((isFr && offer.titleFr) ? offer.titleFr : ((isEs && offer.titleEs) ? offer.titleEs : ((isRu && offer.titleRu) ? offer.titleRu : ((isPt && offer.titlePt) ? offer.titlePt : ((isIt && offer.titleIt) ? offer.titleIt : ((isPl && offer.titlePl) ? offer.titlePl : ((isTr && offer.titleTr) ? offer.titleTr : offer.title))))))));
-  const description = (isUr && offer.descriptionUr) ? offer.descriptionUr : ((isDe && offer.descriptionDe) ? offer.descriptionDe : ((isFr && offer.descriptionFr) ? offer.descriptionFr : ((isEs && offer.descriptionEs) ? offer.descriptionEs : ((isRu && offer.descriptionRu) ? offer.descriptionRu : ((isPt && offer.descriptionPt) ? offer.descriptionPt : ((isIt && offer.descriptionIt) ? offer.descriptionIt : ((isPl && offer.descriptionPl) ? offer.descriptionPl : ((isTr && offer.descriptionTr) ? offer.descriptionTr : (offer.description || t('goodpicks.defaultDescription'))))))))));
-  const requirementsList = (isUr && offer.requirementsUr && offer.requirementsUr.length > 0)
+  // Direct offers keep their text in the generic translations map (any language, English fallback);
+  // legacy Goodpicks content keeps its per-language fields below.
+  const directText = offer.__direct ? getOfferDisplayText(offer, selectedLanguage) : null;
+  const displayLocale = offer.__direct ? getOfferDisplayLocale(offer, selectedLanguage) : (isDe ? 'de' : 'en');
+  const directGoalRows = (offer.__direct && offer.trackingMode !== 'manual' && Array.isArray(offer.goals))
+    ? offer.goals.filter((goal) => goal && goal.enabled !== false).map((goal) => ({
+      label: formatGoalRewardInstruction(goal, selectedLanguage, t),
+      completed: directGoalIsCompleted(offer, goal),
+      timeLimitDays: goal.timeLimitDays,
+    }))
+    : [];
+  const title = directText?.title || ((isUr && offer.titleUr) ? offer.titleUr : ((isDe && offer.titleDe) ? offer.titleDe : ((isFr && offer.titleFr) ? offer.titleFr : ((isEs && offer.titleEs) ? offer.titleEs : ((isRu && offer.titleRu) ? offer.titleRu : ((isPt && offer.titlePt) ? offer.titlePt : ((isIt && offer.titleIt) ? offer.titleIt : ((isPl && offer.titlePl) ? offer.titlePl : ((isTr && offer.titleTr) ? offer.titleTr : offer.title)))))))));
+  const description = directText?.description || ((isUr && offer.descriptionUr) ? offer.descriptionUr : ((isDe && offer.descriptionDe) ? offer.descriptionDe : ((isFr && offer.descriptionFr) ? offer.descriptionFr : ((isEs && offer.descriptionEs) ? offer.descriptionEs : ((isRu && offer.descriptionRu) ? offer.descriptionRu : ((isPt && offer.descriptionPt) ? offer.descriptionPt : ((isIt && offer.descriptionIt) ? offer.descriptionIt : ((isPl && offer.descriptionPl) ? offer.descriptionPl : ((isTr && offer.descriptionTr) ? offer.descriptionTr : (offer.description || t('goodpicks.defaultDescription')))))))))));
+  const requirementsList = directGoalRows.length > 0
+    ? directGoalRows
+    : (directText?.requirements && directText.requirements.length > 0)
+      ? directText.requirements
+      : (isUr && offer.requirementsUr && offer.requirementsUr.length > 0)
     ? offer.requirementsUr
     : ((isDe && offer.requirementsDe && offer.requirementsDe.length > 0)
       ? offer.requirementsDe
@@ -264,12 +302,83 @@ export const GoodpicksDetailModal = ({ offer, onClose, token }) => {
 
   const [loading, setLoading] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [proofStarted, setProofStarted] = useState(() => hasManualOfferStarted(offer));
+  const [proofMessage, setProofMessage] = useState(null);
+  const [submissionStatus, setSubmissionStatus] = useState(offer?.submissionStatus || null);
 
   if (!offer) return null;
 
+  const isManual = offer.trackingMode === 'manual';
+  const proofView = getProofInstructionsView(offer, selectedLanguage);
   const rewardFormatted = (offer.rewardAmount || 0).toLocaleString('de-DE');
+  const limitReached = isOfferClickLimitReached(offer);
 
-  const handleStartOffer = () => {
+  // Once a manual offer is started the proof area stays visible and "Start Offer
+  // Again" becomes a separate, secondary action.
+  const startAgainIsSecondary = isManual && proofStarted && !['pending', 'approved'].includes(submissionStatus);
+
+  const handleStartOffer = async () => {
+    // Tracked direct-offer click (Branded Offerwall placement) — no frontend reward logic.
+    if (offer.__direct && offer._id) {
+      if (!token) {
+        console.error('Cannot start tracked offer without auth token.');
+        return;
+      }
+      if (limitReached) {
+        setActionError('This offer has reached its click limit.');
+        return;
+      }
+      const pendingTab = isManual ? reserveOfferTab() : null;
+      try {
+        setLoading(true);
+        setActionError('');
+        const res = await fetch(`${API}/direct-offers/click/${offer._id}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ placement: 'brandedOfferwall' }),
+        });
+        const data = await res.json();
+        if (data.success && data.alreadyCompleted) {
+          // Fully credited: do not reopen the tracking link.
+          closeReservedOfferTab(pendingTab);
+          if (data.submissionStatus) setSubmissionStatus(data.submissionStatus);
+          setActionError(t('offers.actionAlreadyCompleted'));
+          return;
+        }
+        if (data.success && data.url) {
+          const opened = isManual
+            ? navigateReservedOfferTab(pendingTab, data.url)
+            : Boolean(window.open(data.url, '_blank', 'noopener,noreferrer'));
+          if (isManual) {
+            rememberManualOfferStarted(offer._id);
+            setProofStarted(true);
+            if (data.submissionStatus) setSubmissionStatus(data.submissionStatus);
+            if (!opened) setActionError('Allow pop-ups, then use Start Offer Again to open this offer.');
+          }
+          // Manual and postback offers both enter History on a successful start.
+          if (onOfferStateChange) onOfferStateChange(offer._id, {
+            ...(isManual ? { submissionStatus: data.submissionStatus || 'started' } : {}),
+            clickStatus: 'clicked',
+          });
+          return;
+        }
+        closeReservedOfferTab(pendingTab);
+        if (data.limitReached) {
+          setActionError('This offer has reached its click limit.');
+        } else {
+          setActionError(data.error || 'Could not start this offer.');
+        }
+      } catch (err) {
+        closeReservedOfferTab(pendingTab);
+        console.error('Failed to start tracked offer:', err);
+        setActionError('Could not start this offer.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     if (offer.externalLink) {
       window.open(offer.externalLink, '_blank', 'noopener,noreferrer');
     }
@@ -569,7 +678,7 @@ export const GoodpicksDetailModal = ({ offer, onClose, token }) => {
                 key={i}
                 className={`flex items-center gap-3.5 ${i > 0 ? 'pt-3' : ''}`}
               >
-                {i === 0 ? (
+                {isRequirementCompleted(req) ? (
                   <div
                     style={{
                       width: '26px',
@@ -605,8 +714,25 @@ export const GoodpicksDetailModal = ({ offer, onClose, token }) => {
                     color: '#0F172A',
                   }}
                 >
-                  {req}
+                  {typeof req === 'object' ? (req.label || req.title || req.text || '') : req}
                 </span>
+                {typeof req === 'object' && formatGoalTimeLimit(req.timeLimitDays) && (
+                  <span
+                    style={{
+                      marginLeft: 'auto',
+                      flexShrink: 0,
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      background: '#1E293B',
+                      color: '#FFFFFF',
+                      fontFamily: '"Poppins", sans-serif',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    {formatGoalTimeLimitText(req.timeLimitDays, displayLocale)}
+                  </span>
+                )}
               </div>
             ))
           ) : (
@@ -616,16 +742,11 @@ export const GoodpicksDetailModal = ({ offer, onClose, token }) => {
                   width: '26px',
                   height: '26px',
                   borderRadius: '50%',
-                  background: '#1E293B',
-                  color: '#FFFFFF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  border: '1.5px solid #CBD5E1',
+                  background: '#FFFFFF',
                   flexShrink: 0,
                 }}
-              >
-                <FiCheck size={14} strokeWidth={3} />
-              </div>
+              />
               <span
                 style={{
                   fontFamily: '"Poppins", sans-serif',
@@ -640,28 +761,89 @@ export const GoodpicksDetailModal = ({ offer, onClose, token }) => {
           )}
         </div>
 
+        {isManual && (proofView.text || proofView.unavailable) && (
+          <div
+            style={{
+              background: '#EFF6FF',
+              border: '1px solid rgba(59,130,246,0.25)',
+              borderRadius: '14px',
+              padding: '12px',
+            }}
+            className="shrink-0"
+          >
+            <p style={{ fontFamily: '"Poppins", sans-serif', fontWeight: 700, fontSize: '13px', color: '#0F172A', margin: '0 0 4px' }}>
+              {t('offers.proofInstructions', 'Proof Instructions')}
+            </p>
+            <p style={{ fontFamily: '"Poppins", sans-serif', fontSize: '12px', color: '#334155', margin: 0, whiteSpace: 'pre-wrap' }}>
+              {proofView.text || t('offers.translationUnavailable', 'Translation unavailable')}
+            </p>
+          </div>
+        )}
+
+        {isManual && submissionStatus === 'pending' && (
+          <div style={{ textAlign: 'center', color: '#0369A1', fontSize: '12px', fontWeight: 600 }}>
+            {isDe ? 'Nachweis eingereicht – wartet auf Prüfung.' : 'Proof submitted – awaiting admin review.'}
+          </div>
+        )}
+        {isManual && submissionStatus === 'approved' && (
+          <div style={{ textAlign: 'center', color: '#047857', fontSize: '12px', fontWeight: 600 }}>
+            {isDe ? 'Dieses Angebot wurde bereits genehmigt.' : 'This offer has already been approved.'}
+          </div>
+        )}
+        {isManual && submissionStatus === 'rejected' && offer.adminNote && (
+          <div style={{ textAlign: 'center', color: '#BE123C', fontSize: '12px', fontWeight: 600 }}>
+            {isDe ? 'Abgelehnt' : 'Rejected'}: {offer.adminNote}
+          </div>
+        )}
+        {isManual && proofStarted && submissionStatus !== 'pending' && submissionStatus !== 'approved' && (
+          <div className="rounded-[16px] border border-[#EAE4D7] bg-[#F9F7F1] p-3 sm:p-4 shrink-0">
+            <ProofUploadView
+              offer={offer}
+              token={token}
+              API={API}
+              submitUrl={`${API}/direct-offers/${offer._id}/submit`}
+              setResult={setProofMessage}
+              onSubmitted={() => setSubmissionStatus('pending')}
+            />
+          </div>
+        )}
+        {proofMessage?.message && !(proofMessage.type === 'success' && submissionStatus === 'pending') && (
+          <div style={{ textAlign: 'center', color: proofMessage.type === 'error' ? '#B91C1C' : '#047857', fontSize: '12px', fontWeight: 600 }}>
+            {proofMessage.message}
+          </div>
+        )}
+
+        {actionError && (
+          <div style={{ textAlign: 'center', color: '#B91C1C', fontSize: '12px', fontWeight: 600 }}>
+            {actionError}
+          </div>
+        )}
+
         {/* Start Offer Button */}
         <button
           onClick={handleStartOffer}
+          disabled={loading || limitReached}
           style={{
             width: '100%',
-            height: '48px',
+            height: startAgainIsSecondary ? '40px' : '48px',
             borderRadius: '12px',
-            background: '#1E2530',
-            color: '#FFFFFF',
+            background: startAgainIsSecondary ? 'transparent' : '#1E2530',
+            color: startAgainIsSecondary ? '#1E2530' : '#FFFFFF',
+            border: startAgainIsSecondary ? '1.5px solid #1E2530' : 'none',
             fontFamily: '"Poppins", sans-serif',
             fontWeight: 600,
-            fontSize: '15px',
-            border: 'none',
-            cursor: 'pointer',
+            fontSize: startAgainIsSecondary ? '13px' : '15px',
+            cursor: (loading || limitReached || (isManual && ['pending', 'approved'].includes(submissionStatus))) ? 'not-allowed' : 'pointer',
+            opacity: (loading || limitReached || (isManual && ['pending', 'approved'].includes(submissionStatus))) ? 0.7 : 1,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             gap: '8px',
           }}
-          className="hover:bg-[#151B24] transition-all shadow-md shrink-0"
+          className={`${startAgainIsSecondary ? 'hover:bg-[#F1EEE6]' : 'hover:bg-[#151B24] shadow-md'} transition-all shrink-0 disabled:opacity-60`}
+          disabled={loading || limitReached || (isManual && ['pending', 'approved'].includes(submissionStatus))}
         >
-          {t('goodpicks.startOffer')}
+          {loading ? <FiLoader className="animate-spin" /> : limitReached ? 'Click limit reached' : (isManual && proofStarted) ? t('goodpicks.startOfferAgain') : t('goodpicks.startOffer')}
         </button>
 
         {/* General Offer Rules Section */}
@@ -732,75 +914,7 @@ export const GoodpicksDetailModal = ({ offer, onClose, token }) => {
           </div>
         </div>
 
-        {/* Smartphone QR Code Section (Whole layout: width: 100%, minHeight: 116px, padding: 16px 20px, borderRadius: 20px, gap: 30px) */}
-        <div
-          style={{
-            width: '100%',
-            maxWidth: '100%',
-            minHeight: '116px',
-            background: '#FFFFFF',
-            borderRadius: '20px',
-            padding: '16px 20px',
-            transform: 'rotate(0deg)',
-            opacity: 1,
-            gap: '24px',
-            display: 'flex',
-            alignItems: 'center',
-            boxSizing: 'border-box',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-          }}
-          className="w-full shrink-0"
-        >
-          {/* QR Box: width: 76px, height: 76px, angle: 0deg, opacity: 1, borderRadius: 10px */}
-          <div
-            style={{
-              width: '76px',
-              height: '76px',
-              transform: 'rotate(0deg)',
-              opacity: 1,
-              borderRadius: '10px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              boxSizing: 'border-box',
-              overflow: 'hidden',
-            }}
-          >
-            <BsQrCode size={76} className="text-[#000000]" />
-          </div>
-
-          {/* Text Layout: width: 230px, height: 38px, angle: 0deg, opacity: 1 */}
-          <div
-            style={{
-              width: '230px',
-              maxWidth: '100%',
-              minHeight: '38px',
-              transform: 'rotate(0deg)',
-              opacity: 1,
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              boxSizing: 'border-box',
-            }}
-          >
-            <p
-              style={{
-                fontFamily: '"IBM Plex Sans", "Poppins", sans-serif',
-                fontWeight: 500,
-                fontSize: '13px',
-                lineHeight: '18px',
-                letterSpacing: '0%',
-                color: '#000000',
-                margin: 0,
-                padding: 0,
-                whiteSpace: 'pre-line',
-              }}
-            >
-              {t('goodpicks.scanQrCode')}
-            </p>
-          </div>
-        </div>
+        <OfferQrSection platforms={offer.platforms} />
 
         {/* Support Popup Modal */}
         {showSupportModal && (
@@ -939,6 +1053,7 @@ export const GoodpicksSupportModal = ({ onClose }) => {
 // ─── Main Goodpicks Offerwall Modal (Screenshot 1 & History View) ───────────
 export const GoodpicksOfferwallModal = ({ onClose, token }) => {
   const { t, i18n } = useTranslation();
+  const listLanguage = i18n.resolvedLanguage || i18n.language || 'en';
   const isDe = i18n.language?.startsWith('de');
   const isFr = i18n.language?.startsWith('fr');
   const isEs = i18n.language?.startsWith('es');
@@ -949,7 +1064,9 @@ export const GoodpicksOfferwallModal = ({ onClose, token }) => {
   const isPl = i18n.language?.startsWith('pl');
   const isTr = i18n.language?.startsWith('tr');
   const [offers, setOffers] = useState([]);
-  const [historyOffers, setHistoryOffers] = useState(defaultGoodpicksHistory);
+  const [historyOffers, setHistoryOffers] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
   const [currentView, setCurrentView] = useState('offers'); // 'offers' | 'history'
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -957,10 +1074,23 @@ export const GoodpicksOfferwallModal = ({ onClose, token }) => {
   const [sortBy, setSortBy] = useState('highest'); // 'highest' | 'lowest' | 'newest'
   const [selectedOffer, setSelectedOffer] = useState(null);
 
-  // Fetch Goodpicks offers from API (fall back to mock items)
+  // Branded Offerwall offers come from the same DirectOffer source as Featured
+  // Offers (displayPlacements.brandedOfferwall) and use the same click tracking
+  // endpoint. The legacy Goodpicks CMS is only a fallback for offline content.
   useEffect(() => {
     const fetchOffers = async () => {
       try {
+        if (token) {
+          const res = await fetch(`${API}/direct-offers?placement=brandedOfferwall`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const data = await res.json();
+          if (data.success && data.offers && data.offers.length > 0) {
+            // Fully credited offers leave the active list (they stay in History).
+            setOffers(filterActiveOffers(data.offers).map(mapDirectOfferForGoodpicks));
+            return;
+          }
+        }
         const res = await fetch(`${API}/goodpicks-offers`);
         const data = await res.json();
         if (data.success && data.offers && data.offers.length > 0) {
@@ -976,7 +1106,42 @@ export const GoodpicksOfferwallModal = ({ onClose, token }) => {
       }
     };
     fetchOffers();
-  }, []);
+  }, [token]);
+
+  // History = the user's started offers from the backend (survives closing the
+  // modal and page reloads). placement=all also returns started offers that were
+  // since deactivated/expired; unstarted offers are dropped by buildGoodpicksHistory.
+  const refreshHistory = async () => {
+    if (!token) return;
+    setHistoryLoading(true);
+    try {
+      const res = await fetch(`${API}/direct-offers?placement=all`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.offers)) {
+        setHistoryOffers(buildGoodpicksHistory(data.offers.map(mapDirectOfferForGoodpicks)));
+        setHistoryError(false);
+      } else {
+        setHistoryError(true);
+      }
+    } catch (err) {
+      console.warn('Failed to load Goodpicks history:', err);
+      setHistoryError(true);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  useEffect(() => {
+    if (currentView === 'history') refreshHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentView]);
 
   // Filter offers by platform
   const filteredOffers = offers.filter((offer) => {
@@ -1171,8 +1336,9 @@ export const GoodpicksOfferwallModal = ({ onClose, token }) => {
               <div className="flex-1 flex flex-col gap-2 pb-4 w-full">
                 {historyOffers && historyOffers.length > 0 ? (
                   historyOffers.map((item) => {
-                    const itemTitle = (isUr && item.titleUr) ? item.titleUr : ((isDe && item.titleDe) ? item.titleDe : ((isFr && item.titleFr) ? item.titleFr : ((isEs && item.titleEs) ? item.titleEs : ((isRu && item.titleRu) ? item.titleRu : ((isPt && item.titlePt) ? item.titlePt : ((isIt && item.titleIt) ? item.titleIt : ((isPl && item.titlePl) ? item.titlePl : ((isTr && item.titleTr) ? item.titleTr : item.title))))))));
-                    const itemDesc = (isUr && item.descriptionUr) ? item.descriptionUr : ((isDe && item.descriptionDe) ? item.descriptionDe : ((isFr && item.descriptionFr) ? item.descriptionFr : ((isEs && item.descriptionEs) ? item.descriptionEs : ((isRu && item.descriptionRu) ? item.descriptionRu : ((isPt && item.descriptionPt) ? item.descriptionPt : ((isIt && item.descriptionIt) ? item.descriptionIt : ((isPl && item.descriptionPl) ? item.descriptionPl : ((isTr && item.descriptionTr) ? item.descriptionTr : (item.description || t('goodpicks.defaultDescription'))))))))));
+                    const itemText = item.__direct ? getOfferDisplayText(item, listLanguage) : null;
+                    const itemTitle = itemText?.title || ((isUr && item.titleUr) ? item.titleUr : ((isDe && item.titleDe) ? item.titleDe : ((isFr && item.titleFr) ? item.titleFr : ((isEs && item.titleEs) ? item.titleEs : ((isRu && item.titleRu) ? item.titleRu : ((isPt && item.titlePt) ? item.titlePt : ((isIt && item.titleIt) ? item.titleIt : ((isPl && item.titlePl) ? item.titlePl : ((isTr && item.titleTr) ? item.titleTr : item.title)))))))));
+                    const itemDesc = itemText?.description || ((isUr && item.descriptionUr) ? item.descriptionUr : ((isDe && item.descriptionDe) ? item.descriptionDe : ((isFr && item.descriptionFr) ? item.descriptionFr : ((isEs && item.descriptionEs) ? item.descriptionEs : ((isRu && item.descriptionRu) ? item.descriptionRu : ((isPt && item.descriptionPt) ? item.descriptionPt : ((isIt && item.descriptionIt) ? item.descriptionIt : ((isPl && item.descriptionPl) ? item.descriptionPl : ((isTr && item.descriptionTr) ? item.descriptionTr : (item.description || t('goodpicks.defaultDescription')))))))))));
                     const rewardStr = (item.rewardAmount || 0).toLocaleString('de-DE');
 
                     return (
@@ -1267,64 +1433,12 @@ export const GoodpicksOfferwallModal = ({ onClose, token }) => {
                             </span>
                           </div>
 
-                          {/* 3. Platform Icon Badge */}
-                          <div className="shrink-0 flex items-center md:justify-center">
-                            <div
-                              style={{
-                                width: '32px',
-                                height: '32px',
-                                borderRadius: '8px',
-                                background: '#000000',
-                                color: '#FFFFFF',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}
-                              title={item.platforms?.desktop ? 'Desktop' : item.platforms?.ios ? 'iOS' : 'Android'}
-                            >
-                              {item.platforms?.desktop ? (
-                                <img
-                                  src="/coins/desko.png"
-                                  alt="Desktop"
-                                  style={{ width: '16px', height: '16px', objectFit: 'contain', filter: 'brightness(0) invert(1)' }}
-                                />
-                              ) : item.platforms?.ios ? (
-                                <svg style={{ width: '16px', height: '16px' }} className="text-white" viewBox="0 0 24 24" fill="currentColor">
-                                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 0.92-2.85-.9.04-1.99.6-2.63 1.35-.57.65-1.07 1.72-.94 2.74 1.01.08 2.03-.49 2.65-1.24z" />
-                                </svg>
-                              ) : (
-                                <svg style={{ width: '16px', height: '16px' }} className="text-white" viewBox="0 0 24 24" fill="currentColor">
-                                  <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.411 13.8533 8.081 12 8.081s-3.5902.33-5.1367.8697L4.841 5.4477a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396" />
-                                </svg>
-                              )}
-                            </div>
-                          </div>
+                          {/* 3. Platform badges: one per supported platform */}
+                          <GoodpicksPlatformBadges platforms={item.platforms} />
 
-                          {/* 4. Button */}
+                          {/* 4. Status: plain text when completed, details/resume button otherwise */}
                           <div className="flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedOffer(item)}
-                              style={{
-                                width: '105px',
-                                height: '36px',
-                                borderRadius: '10px',
-                                background: '#00A3FF',
-                                color: '#FFFFFF',
-                                fontFamily: '"Poppins", sans-serif',
-                                fontWeight: 600,
-                                fontSize: '13px',
-                                border: 'none',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flexShrink: 0,
-                              }}
-                              className="hover:bg-[#0094EA] active:scale-[0.98] transition-all shadow-sm"
-                            >
-                              {t('goodpicks.seeDetails')}
-                            </button>
+                            <GoodpicksHistoryAction offer={item} onOpen={setSelectedOffer} />
                           </div>
                         </div>
                       </div>
@@ -1332,7 +1446,8 @@ export const GoodpicksOfferwallModal = ({ onClose, token }) => {
                   })
                 ) : (
                   <div className="flex-1 flex flex-col items-center justify-center py-20 text-center">
-                    <p className="text-slate-700 font-bold text-base">{t('goodpicks.historyEmpty')}</p>
+                    {historyLoading && <p className="text-slate-500 text-xs mb-1">{t('goodpicks.historyLoading')}</p>}
+                    <p className="text-slate-700 font-bold text-base">{historyError ? t('goodpicks.historyError') : t('goodpicks.historyEmpty')}</p>
                     <p className="text-slate-500 text-xs mt-1">{t('goodpicks.historyEmptySub')}</p>
                   </div>
                 )}
@@ -1423,8 +1538,9 @@ export const GoodpicksOfferwallModal = ({ onClose, token }) => {
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 items-start gap-2 md:gap-2.5 pb-4 w-full">
                     {sortedOffers.map((offer) => {
                       const rewardStr = (offer.rewardAmount || 0).toLocaleString('de-DE');
-                      const cardTitle = (isUr && offer.titleUr) ? offer.titleUr : ((isDe && offer.titleDe) ? offer.titleDe : ((isFr && offer.titleFr) ? offer.titleFr : ((isEs && offer.titleEs) ? offer.titleEs : ((isRu && offer.titleRu) ? offer.titleRu : ((isPt && offer.titlePt) ? offer.titlePt : ((isIt && offer.titleIt) ? offer.titleIt : ((isPl && offer.titlePl) ? offer.titlePl : ((isTr && offer.titleTr) ? offer.titleTr : offer.title))))))));
-                      const cardDesc = (isUr && offer.descriptionUr) ? offer.descriptionUr : ((isDe && offer.descriptionDe) ? offer.descriptionDe : ((isFr && offer.descriptionFr) ? offer.descriptionFr : ((isEs && offer.descriptionEs) ? offer.descriptionEs : ((isRu && offer.descriptionRu) ? offer.descriptionRu : ((isPt && offer.descriptionPt) ? offer.descriptionPt : ((isIt && offer.descriptionIt) ? offer.descriptionIt : ((isPl && offer.descriptionPl) ? offer.descriptionPl : ((isTr && offer.descriptionTr) ? offer.descriptionTr : (offer.description || t('goodpicks.defaultDescription'))))))))));
+                      const cardText = offer.__direct ? getOfferDisplayText(offer, listLanguage) : null;
+                      const cardTitle = cardText?.title || ((isUr && offer.titleUr) ? offer.titleUr : ((isDe && offer.titleDe) ? offer.titleDe : ((isFr && offer.titleFr) ? offer.titleFr : ((isEs && offer.titleEs) ? offer.titleEs : ((isRu && offer.titleRu) ? offer.titleRu : ((isPt && offer.titlePt) ? offer.titlePt : ((isIt && offer.titleIt) ? offer.titleIt : ((isPl && offer.titlePl) ? offer.titlePl : ((isTr && offer.titleTr) ? offer.titleTr : offer.title)))))))));
+                      const cardDesc = cardText?.description || ((isUr && offer.descriptionUr) ? offer.descriptionUr : ((isDe && offer.descriptionDe) ? offer.descriptionDe : ((isFr && offer.descriptionFr) ? offer.descriptionFr : ((isEs && offer.descriptionEs) ? offer.descriptionEs : ((isRu && offer.descriptionRu) ? offer.descriptionRu : ((isPt && offer.descriptionPt) ? offer.descriptionPt : ((isIt && offer.descriptionIt) ? offer.descriptionIt : ((isPl && offer.descriptionPl) ? offer.descriptionPl : ((isTr && offer.descriptionTr) ? offer.descriptionTr : (offer.description || t('goodpicks.defaultDescription')))))))))));
 
                       return (
                         <div
@@ -1646,6 +1762,15 @@ export const GoodpicksOfferwallModal = ({ onClose, token }) => {
           offer={selectedOffer}
           onClose={() => setSelectedOffer(null)}
           token={token}
+          onOfferStateChange={(offerId, nextState) => {
+            setOffers(prev => markOfferStarted(prev, offerId, nextState));
+            setSelectedOffer(prev => (prev?._id === offerId ? markOfferStarted([prev], offerId, nextState)[0] : prev));
+            // Show the new History row immediately, then reconcile with the server.
+            setHistoryOffers(prev => (prev.some(item => item._id === offerId)
+              ? prev
+              : buildGoodpicksHistory([...markOfferStarted(offers.filter(item => item._id === offerId), offerId, nextState), ...prev])));
+            refreshHistory();
+          }}
         />
       )}
 

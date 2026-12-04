@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { ensureOfferwallOrder } = require('../utils/offerwallOrder');
 
 const settingsSchema = new mongoose.Schema(
   {
@@ -34,10 +35,18 @@ const settingsSchema = new mongoose.Schema(
       ],
     },
     // Coins-per-USD rate — how many platform coins = $1 USD
-    // e.g. 100 = 100 coins per dollar
+    // e.g. 1000 = 1,000 coins per dollar. This only drives withdrawals and
+    // display; it is NOT used by offerwall crediting. The default applies to
+    // new installs only: an existing stored value is never overwritten.
     coinsPerUSD: {
       type: Number,
-      default: 100,
+      default: 1000,
+    },
+    // Platform support email (shown in banned modal, etc.)
+    supportEmail: {
+      type: String,
+      default: 'support@taskmint.me',
+      trim: true,
     },
     // Platform support email (shown in banned modal, etc.)
     supportEmail: {
@@ -106,6 +115,17 @@ const settingsSchema = new mongoose.Schema(
           enabled: { type: Boolean, default: false },
           conversionRatio: { type: Number, default: 100 },
           secretConfigured: { type: Boolean, default: false },
+          iframeUrl: { type: String, default: '' },
+          offerwallUrl: { type: String, default: '' },
+          placementId: { type: String, default: '' },
+          // Optional provider-specific earning hold policy. Only active when
+          // holdEnabled is true; otherwise the global earningHoldConfig applies.
+          holdEnabled: { type: Boolean, default: false },
+          holdDays: { type: Number, default: 30, min: 0 },
+          holdThreshold: { type: Number, default: 0, min: 0 },
+          // Admin-controlled display order (lower shows first). null = unset and
+          // resolved to the current array index on read for old documents.
+          order: { type: Number, default: null },
           category: {
             type: String,
             enum: ['surveys', 'gaming', 'mixed'],
@@ -113,16 +133,13 @@ const settingsSchema = new mongoose.Schema(
           }
         }
       ],
+      // Only offerwalls that are really integrated. The 8 design-only walls
+      // (cpx, torox, primeearn, ayet, adtowall, revu, adgem, adscend) were removed
+      // on Harun's request (2026-11-28); add a real one back here and in
+      // getSingleton's stdProviders when it is integrated.
       default: [
-        { id: 'goodpicks', label: 'Goodpicks', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'gaming' },
-        { id: 'lootably', label: 'Lootably', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'mixed' },
-        { id: 'primeearn', label: 'Prime Surveys', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'surveys' },
-        { id: 'torox', label: 'Torox', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'gaming' },
-        { id: 'revu', label: 'Revu', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'mixed' },
-        { id: 'adtowall', label: 'AdToWall', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'mixed' },
-        { id: 'cpx', label: 'CPX Research', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'surveys' },
-        { id: 'adgem', label: 'AdGem', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'gaming' },
-        { id: 'ayet', label: 'Ayet Studios', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'mixed' },
+        { id: 'goodpicks', label: 'Goodpicks', enabled: true, conversionRatio: 100, secretConfigured: false, order: 0, category: 'gaming' },
+        { id: 'lootably', label: 'Lootably', enabled: true, conversionRatio: 100, secretConfigured: false, order: 1, category: 'mixed', placementId: process.env.LOOTABLY_PLACEMENT_ID || '', iframeUrl: process.env.LOOTABLY_IFRAME_URL || '', offerwallUrl: process.env.LOOTABLY_OFFERWALL_URL || '' },
       ]
     },
     // Block D — Leaderboard Configuration
@@ -191,21 +208,35 @@ settingsSchema.statics.getSingleton = async function () {
   if (!settings) {
     settings = await this.create({ _singleton: 'platform_settings' });
   } else if (settings.offerwallProviders) {
+    // Re-added on every load if missing, so keep this list to real offerwalls only.
     const stdProviders = [
-      { id: 'goodpicks', label: 'Goodpicks', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'gaming' },
-      { id: 'lootably', label: 'Lootably', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'mixed' },
-      { id: 'primeearn', label: 'Prime Surveys', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'surveys' },
-      { id: 'torox', label: 'Torox', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'gaming' },
-      { id: 'revu', label: 'Revu', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'mixed' },
-      { id: 'adtowall', label: 'AdToWall', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'mixed' },
-      { id: 'cpx', label: 'CPX Research', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'surveys' },
-      { id: 'adgem', label: 'AdGem', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'gaming' },
-      { id: 'ayet', label: 'Ayet Studios', enabled: true, conversionRatio: 100, secretConfigured: false, category: 'mixed' },
+      { id: 'goodpicks', label: 'Goodpicks', enabled: true, conversionRatio: 100, secretConfigured: false, order: 0, category: 'gaming' },
+      { id: 'lootably', label: 'Lootably', enabled: true, conversionRatio: 100, secretConfigured: false, order: 1, category: 'mixed', placementId: process.env.LOOTABLY_PLACEMENT_ID || '', iframeUrl: process.env.LOOTABLY_IFRAME_URL || '', offerwallUrl: process.env.LOOTABLY_OFFERWALL_URL || '' },
     ];
     let modified = false;
     for (const p of stdProviders) {
       if (!settings.offerwallProviders.some(existing => existing.id === p.id)) {
         settings.offerwallProviders.push(p);
+        modified = true;
+      }
+    }
+    // Backfill display order for pre-existing providers (non-destructive: uses
+    // the current array index so the visible order is unchanged for old installs).
+    if (ensureOfferwallOrder(settings.offerwallProviders)) {
+      modified = true;
+    }
+    const lootably = settings.offerwallProviders.find(existing => existing.id === 'lootably');
+    if (lootably) {
+      if (!lootably.placementId && process.env.LOOTABLY_PLACEMENT_ID) {
+        lootably.placementId = process.env.LOOTABLY_PLACEMENT_ID;
+        modified = true;
+      }
+      if (!lootably.iframeUrl && process.env.LOOTABLY_IFRAME_URL) {
+        lootably.iframeUrl = process.env.LOOTABLY_IFRAME_URL;
+        modified = true;
+      }
+      if (!lootably.offerwallUrl && process.env.LOOTABLY_OFFERWALL_URL) {
+        lootably.offerwallUrl = process.env.LOOTABLY_OFFERWALL_URL;
         modified = true;
       }
     }

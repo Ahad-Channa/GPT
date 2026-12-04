@@ -192,7 +192,21 @@
     "rule4": "Le offerte possono essere riservate ai nuovi utenti/clienti ove specificato. Gli utenti esistenti potrebbero non essere idonei.",
     "rule5": "Non disinstallare l'app subito dopo aver completato l'attività.",
     "rule6": "I premi vengono accreditati automaticamente o dopo revisione manuale.",
-    "scanQrCode": "Scansiona il codice QR per aprire l'offerta sul tuo dispositivo mobile."
+    "scanQrCode": "Scansiona il codice QR per aprire l'offerta sul tuo dispositivo mobile.",
+    "translationUnavailable": "Traduzione non disponibile",
+    "startOfferAgain": "Riavvia l'offerta",
+    "goalRewardInstruction": "{{label}} → ricevi {{coins}} monete",
+    "missingGoalLabel": "Dettagli del passaggio non disponibili",
+    "statusRejected": "Rifiutata",
+    "clickLimitReached": "Limite di clic raggiunto",
+    "proofInstructions": "Istruzioni per la prova",
+    "proofPending": "Prova inviata – in attesa di revisione da parte dell'admin.",
+    "offerApproved": "Questa offerta è già stata approvata.",
+    "support": "Supporto",
+    "actionAlreadyCompleted": "Questa offerta è già completata. Non c'è più nulla da guadagnare.",
+    "actionTabBlocked": "Il clic è stato registrato, ma la scheda di destinazione è stata bloccata. Consenti i pop-up prima di avviare un altro clic.",
+    "actionCouldNotStart": "Impossibile avviare questa offerta.",
+    "actionSignInAgain": "Accedi di nuovo per avviare questa offerta."
   },
   "goodpicks": {
     "support": "Supporto",
@@ -239,6 +253,7 @@
     "lowestReward": "Ricompensa più bassa",
     "newest": "Più recenti",
     "seeDetails": "Vedi Dettagli",
+    "chargeback": "Chargeback",
     "startOffer": "Inizia Offerta",
     "defaultRequirement": "Completa tutti i passaggi dell'attività per ricevere la ricompensa.",
     "generalRules": "Regole Generali",
@@ -254,7 +269,10 @@
     "tryAnotherPlatform": "Prova a selezionare un'altra categoria o piattaforma.",
     "supportPopupPart1": "Hai bisogno di aiuto con un'offerta? Apri un ticket nella sezione",
     "supportPopupHighlight": "Supporto",
-    "supportPopupPart2": "per ricevere assistenza dal nostro team."
+    "supportPopupPart2": "per ricevere assistenza dal nostro team.",
+    "historyLoading": "Loading history…",
+    "historyError": "History could not be loaded.",
+    "startOfferAgain": "Start Offer Again"
   },
   "affiliates": {
     "pageTitle": "Programma di Affiliazione",
@@ -879,7 +897,8 @@
     "emptyCompletedOffers": "Nessuna offerta completata finora.",
     "emptyHeldOffers": "Nessuna offerta trattenuta in questo momento.",
     "emptyTransactionHistory": "Nessuna transazione registrata sul tuo conto.",
-    "emptyChargebacks": "Nessuno storno registrato. Il tuo account è in regola!"
+    "emptyChargebacks": "Nessuno storno registrato. Il tuo account è in regola!",
+    "txDirectOffer": "Direct Offer"
   },
   "footer": {
     "tagline": "La tua piattaforma affidabile per guadagnare online.",

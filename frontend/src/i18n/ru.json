@@ -156,7 +156,21 @@
     "rule4": "Офферы могут быть ограничены только новыми пользователями. Существующие пользователи могут не иметь права на участие.",
     "rule5": "Соблюдайте индивидуальные условия оффера и установленные сроки выполнения.",
     "rule6": "Награды начисляются только после успешной проверки выполнения всех условий.",
-    "scanQrCode": "Отсканируйте QR-код, чтобы начать прямо на смартфоне."
+    "scanQrCode": "Отсканируйте QR-код, чтобы начать прямо на смартфоне.",
+    "translationUnavailable": "Translation unavailable",
+    "startOfferAgain": "Start Offer Again",
+    "goalRewardInstruction": "{{label}} → receive {{coins}} coins",
+    "missingGoalLabel": "Step details unavailable",
+    "statusRejected": "Rejected",
+    "clickLimitReached": "Click limit reached",
+    "proofInstructions": "Proof Instructions",
+    "proofPending": "Proof submitted – awaiting admin review.",
+    "offerApproved": "This offer has already been approved.",
+    "support": "Support",
+    "actionAlreadyCompleted": "This offer is already completed. There is nothing left to earn.",
+    "actionTabBlocked": "The click was recorded, but the destination tab was blocked. Allow pop-ups before starting another click.",
+    "actionCouldNotStart": "Could not start this offer.",
+    "actionSignInAgain": "Sign in again to start this offer."
   },
   "goodpicks": {
     "support": "ПОДДЕРЖКА",
@@ -174,6 +188,7 @@
     "lowestReward": "Самая низкая награда",
     "newest": "Сначала новые",
     "seeDetails": "Подробнее",
+    "chargeback": "Возврат",
     "startOffer": "Начать оффер",
     "requirements": "Требования",
     "defaultRequirement": "Выполните все этапы в приложении, чтобы получить награду.",
@@ -191,7 +206,11 @@
     "tryAnotherPlatform": "Попробуйте выбрать другую платформу или загляните позже!",
     "supportPopupPart1": "По любым вопросам или за помощью обращайтесь в ",
     "supportPopupHighlight": "Онлайн-поддержку Taskmint",
-    "supportPopupPart2": ". Наша служба поддержки с радостью поможет вам решить любые вопросы."
+    "supportPopupPart2": ". Наша служба поддержки с радостью поможет вам решить любые вопросы.",
+    "completed": "Completed",
+    "historyLoading": "Loading history…",
+    "historyError": "History could not be loaded.",
+    "startOfferAgain": "Start Offer Again"
   },
   "affiliates": {
     "pageTitle": "Партнерская программа",
@@ -548,7 +567,8 @@
     "emptyCompletedOffers": "Пока нет выполненных офферов. Завершите начатое задание, чтобы получить монеты!",
     "emptyHeldOffers": "На данный момент нет доходов на удержании.",
     "emptyTransactionHistory": "История транзакций пуста.",
-    "emptyChargebacks": "По вашему аккаунту нет чарджбэков."
+    "emptyChargebacks": "По вашему аккаунту нет чарджбэков.",
+    "txDirectOffer": "Direct Offer"
   },
   "footer": {
     "tagline": "Выполняйте задания. Получайте награды.",

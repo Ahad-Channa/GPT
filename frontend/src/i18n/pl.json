@@ -192,7 +192,21 @@
     "submitting": "Przesyłanie...",
     "proofRequired": "Wymagany jest plik dowodu",
     "submissionSuccess": "Dowód przesłany pomyślnie! Zostanie zweryfikowany przez administratora.",
-    "submissionFailed": "Nie udało się przesłać dowodu"
+    "submissionFailed": "Nie udało się przesłać dowodu",
+    "translationUnavailable": "Translation unavailable",
+    "startOfferAgain": "Start Offer Again",
+    "goalRewardInstruction": "{{label}} → receive {{coins}} coins",
+    "missingGoalLabel": "Step details unavailable",
+    "statusRejected": "Rejected",
+    "clickLimitReached": "Click limit reached",
+    "proofInstructions": "Proof Instructions",
+    "proofPending": "Proof submitted – awaiting admin review.",
+    "offerApproved": "This offer has already been approved.",
+    "support": "Support",
+    "actionAlreadyCompleted": "This offer is already completed. There is nothing left to earn.",
+    "actionTabBlocked": "The click was recorded, but the destination tab was blocked. Allow pop-ups before starting another click.",
+    "actionCouldNotStart": "Could not start this offer.",
+    "actionSignInAgain": "Sign in again to start this offer."
   },
   "goodpicks": {
     "support": "POMOC",
@@ -210,6 +224,7 @@
     "lowestReward": "Najniższa nagroda",
     "newest": "Najnowsze",
     "seeDetails": "Zobacz szczegóły",
+    "chargeback": "Chargeback",
     "startOffer": "Rozpocznij ofertę",
     "requirements": "Wymagania",
     "defaultRequirement": "Osiągnij wszystkie etapy w aplikacji, aby zdobyć nagrody.",
@@ -254,7 +269,10 @@
     "categoryPurchases": "Zakupy",
     "searchPlaceholder": "Szukaj ofert...",
     "popular": "Popularne",
-    "featured": "Wyróżnione"
+    "featured": "Wyróżnione",
+    "historyLoading": "Loading history…",
+    "historyError": "History could not be loaded.",
+    "startOfferAgain": "Start Offer Again"
   },
   "affiliates": {
     "pageTitle": "Program partnerski",
@@ -879,7 +897,8 @@
     "manageCookieConsent": "Zarządzaj zgodami cookies",
     "supportTickets": "Zgłoszenia pomocy",
     "createNewTicket": "Utwórz nowe zgłoszenie",
-    "noTickets": "Brak zgłoszeń"
+    "noTickets": "Brak zgłoszeń",
+    "txDirectOffer": "Direct Offer"
   },
   "footer": {
     "tagline": "Wykonuj zadania. Odbieraj nagrody.",

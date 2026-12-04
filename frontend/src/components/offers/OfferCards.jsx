@@ -4,27 +4,19 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from '../../contexts/ThemeContext';
 import { FiMonitor, FiInbox, FiStar, FiZap, FiExternalLink, FiCheckCircle, FiSend, FiLoader, FiX } from 'react-icons/fi';
 import { FaApple, FaAndroid, FaDesktop } from 'react-icons/fa';
-import { BsQrCode } from 'react-icons/bs';
+import OfferQrSection from './OfferQrSection.jsx';
 
 import CoinDisplay from '../CoinDisplay';
 import CoinIcon from '../CoinIcon';
 import { ProofUploadView } from './ProofUploadView';
 import { GoodpicksSupportModal } from './GoodpicksModal';
+import { buildProviderUrl } from '../../utils/providerUrl';
+
+// Re-exported for existing consumers that import it from this module.
+export { buildProviderUrl };
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const item = { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0, transition: { duration: 0.4 } } };
-
-export const buildProviderUrl = (provider, userId) => {
-  const CPX_APP_ID = '32283';
-  switch (provider.id) {
-    case 'cpx':
-      return userId
-        ? `https://offers.cpx-research.com/index.php?app_id=${CPX_APP_ID}&ext_user_id=${userId}`
-        : null;
-    default:
-      return provider.iframeUrl || null;
-  }
-};
 
 export const getProviderLogo = (id, isDarkMode = false) => {
   const lowerId = id?.toLowerCase()?.trim();
@@ -321,6 +313,7 @@ export const FeaturedOfferCard = ({ offer, onClick }) => {
           className="flex items-center transition-colors duration-300"
           style={{
             width: 'fit-content',
+            alignSelf: 'flex-start',
             height: '19.67px',
             borderRadius: '10px',
             paddingTop: '4px',
@@ -363,7 +356,13 @@ export const FeaturedOfferCard = ({ offer, onClick }) => {
   );
 };
 
-export const FeaturedOfferModal = ({ offer, token, onClose, onSubmitted }) => {
+// Optional props (used by DirectOfferModal so tracked offers share this exact design):
+//   onStart       replaces the custom-offer start request
+//   startLoading  overrides the button spinner
+//   startLabel / startDisabled  override the button text / disabled state
+//   notice        node shown right above the Start button (messages, proof upload)
+// Requirement rows may be strings (unchanged) or { label, completed, timeLimitText }.
+export const FeaturedOfferModal = ({ offer, token, onClose, onSubmitted, onStart, startLoading, startLabel, startDisabled, notice }) => {
   const { isDarkMode } = useTheme();
   const { t, i18n } = useTranslation();
   const isDe = i18n.language?.startsWith('de');
@@ -404,7 +403,10 @@ export const FeaturedOfferModal = ({ offer, token, onClose, onSubmitted }) => {
   const coverImgSrc = offer.coverImage || (isIconUrl(offer.icon) ? offer.icon : null);
   const emojiIcon = !coverImgSrc && offer.icon ? offer.icon : '🎮';
 
+  const isLoading = startLoading ?? loading;
+
   const handleStartOffer = async () => {
+    if (onStart) { onStart(); return; }
     if (isExpired) return;
     setLoading(true);
     try {
@@ -765,7 +767,8 @@ export const FeaturedOfferModal = ({ offer, token, onClose, onSubmitted }) => {
               </div>
             ) : requirementsList && requirementsList.length > 0 ? (
               requirementsList.map((req, i) => {
-                const isCompleted = i === 0;
+                const isRow = req !== null && typeof req === 'object';
+                const isCompleted = isRow ? req.completed === true : i === 0;
                 return (
                   <div
                     key={i}
@@ -840,8 +843,25 @@ export const FeaturedOfferModal = ({ offer, token, onClose, onSubmitted }) => {
                         color: isDarkMode ? '#FFFFFF' : '#000000',
                       }}
                     >
-                      {req}
+                      {isRow ? (req.label || '') : req}
                     </span>
+                    {isRow && req.timeLimitText && (
+                      <span
+                        style={{
+                          marginLeft: 'auto',
+                          flexShrink: 0,
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                          background: 'rgba(36, 50, 77, 1)',
+                          color: '#FFFFFF',
+                          fontFamily: '"Poppins", sans-serif',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {req.timeLimitText}
+                      </span>
+                    )}
                   </div>
                 );
               })
@@ -909,10 +929,12 @@ export const FeaturedOfferModal = ({ offer, token, onClose, onSubmitted }) => {
           </div>
         </div>
 
+        {notice}
+
         {/* Start Offer Button */}
         <button
           onClick={handleStartOffer}
-          disabled={loading || isExpired}
+          disabled={isLoading || isExpired || startDisabled}
           style={{
             width: '100%',
             maxWidth: '610px',
@@ -935,7 +957,7 @@ export const FeaturedOfferModal = ({ offer, token, onClose, onSubmitted }) => {
           }}
           className="shadow-md hover:opacity-95 transition-all disabled:opacity-50 shrink-0"
         >
-          {loading ? (
+          {isLoading ? (
             <FiLoader className="animate-spin text-lg text-white" />
           ) : (
             <span
@@ -951,7 +973,7 @@ export const FeaturedOfferModal = ({ offer, token, onClose, onSubmitted }) => {
                 transform: 'rotate(0deg)',
               }}
             >
-              {isExpired ? t('offers.offerExpired') : t('offers.startOffer')}
+              {startLabel || (isExpired ? t('offers.offerExpired') : t('offers.startOffer'))}
             </span>
           )}
         </button>
@@ -1029,74 +1051,7 @@ export const FeaturedOfferModal = ({ offer, token, onClose, onSubmitted }) => {
           </div>
         </div>
 
-        {/* Smartphone QR Code Section (Whole layout: 336px x 76px, gap: 30px) */}
-        <div
-          style={{
-            width: '336px',
-            maxWidth: '100%',
-            height: '76px',
-            transform: 'rotate(0deg)',
-            opacity: 1,
-            gap: '30px',
-            display: 'flex',
-            alignItems: 'center',
-            margin: '0 auto',
-            paddingTop: '6px',
-            paddingBottom: '4px',
-            boxSizing: 'border-box',
-          }}
-          className="shrink-0"
-        >
-          {/* QR Box: 76px x 76px, angle: 0deg, opacity: 1, borderRadius: 10px */}
-          <div
-            style={{
-              width: '76px',
-              height: '76px',
-              transform: 'rotate(0deg)',
-              opacity: 1,
-              borderRadius: '10px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              boxSizing: 'border-box',
-              background: isDarkMode ? '#FFFFFF' : 'transparent',
-              padding: isDarkMode ? '4px' : '0',
-            }}
-          >
-            <BsQrCode size={isDarkMode ? 68 : 76} className="text-[#000000]" />
-          </div>
-
-          {/* Text Layout: 230px x 38px, angle: 0deg, opacity: 1 */}
-          <div
-            style={{
-              width: '230px',
-              minHeight: '38px',
-              transform: 'rotate(0deg)',
-              opacity: 1,
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              boxSizing: 'border-box',
-            }}
-          >
-            <p
-              style={{
-                fontFamily: '"IBM Plex Sans", "Poppins", sans-serif',
-                fontWeight: 500,
-                fontSize: '16px',
-                lineHeight: '20px',
-                letterSpacing: '0%',
-                color: isDarkMode ? '#FFFFFF' : '#000000',
-                margin: 0,
-                padding: 0,
-                whiteSpace: 'pre-line',
-              }}
-            >
-              {t('offers.scanQrCode')}
-            </p>
-          </div>
-        </div>
+        <OfferQrSection platforms={offer.platforms} isDarkMode={isDarkMode} textKey="offers.scanQrCode" />
 
         {/* Support Popup Modal */}
         {showSupportModal && (

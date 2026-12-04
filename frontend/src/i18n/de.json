@@ -156,7 +156,21 @@
     "rule4": "Gilt teils nur für Neukunden. Bestandskunden nicht berechtigt.",
     "rule5": "Beachte die einzelnen Aufgaben und eventuelle Fristen.",
     "rule6": "Gutschrift erfolgt erst nach erfolgreicher Prüfung der Aufgabe.",
-    "scanQrCode": "QR-Code scannen, um direkt am Smartphone zu starten."
+    "scanQrCode": "QR-Code scannen, um direkt am Smartphone zu starten.",
+    "translationUnavailable": "Übersetzung nicht verfügbar",
+    "startOfferAgain": "Angebot erneut starten",
+    "goalRewardInstruction": "{{label}} → {{coins}} Coins erhalten",
+    "missingGoalLabel": "Schrittdetails nicht verfügbar",
+    "statusRejected": "Abgelehnt",
+    "clickLimitReached": "Klicklimit erreicht",
+    "proofInstructions": "Nachweis-Anweisungen",
+    "proofPending": "Nachweis eingereicht – wartet auf Prüfung.",
+    "offerApproved": "Dieses Angebot wurde bereits genehmigt.",
+    "support": "Support",
+    "actionAlreadyCompleted": "Dieses Angebot ist bereits abgeschlossen. Es gibt nichts mehr zu verdienen.",
+    "actionTabBlocked": "Der Klick wurde erfasst, aber der Ziel-Tab wurde blockiert. Erlaube Pop-ups, bevor du einen weiteren Klick startest.",
+    "actionCouldNotStart": "Dieses Angebot konnte nicht gestartet werden.",
+    "actionSignInAgain": "Melde dich erneut an, um dieses Angebot zu starten."
   },
   "goodpicks": {
     "support": "HILFE",
@@ -174,6 +188,7 @@
     "lowestReward": "Niedrigste Prämie",
     "newest": "Neueste",
     "seeDetails": "Details ansehen",
+    "chargeback": "Chargeback",
     "startOffer": "Angebot starten",
     "requirements": "Voraussetzungen",
     "defaultRequirement": "Erfülle alle Schritte in der App für deine Prämie.",
@@ -191,7 +206,11 @@
     "tryAnotherPlatform": "Wähle eine andere Plattform oder schau bald wieder rein!",
     "supportPopupPart1": "Bei Fragen oder für Hilfe wende dich bitte an den ",
     "supportPopupHighlight": "Taskmint Live-Support",
-    "supportPopupPart2": ". Unser Support-Team hilft dir gerne bei deinen Anliegen weiter."
+    "supportPopupPart2": ". Unser Support-Team hilft dir gerne bei deinen Anliegen weiter.",
+    "completed": "Abgeschlossen",
+    "historyLoading": "Verlauf wird geladen…",
+    "historyError": "Verlauf konnte nicht geladen werden.",
+    "startOfferAgain": "Angebot erneut starten"
   },
   "affiliates": {
     "pageTitle": "Affiliate-Programm",
@@ -548,7 +567,8 @@
     "emptyCompletedOffers": "Noch keine abgeschlossenen Angebote. Schließe ein begonnenes Angebot ab, um deine Belohnung zu erhalten!",
     "emptyHeldOffers": "Derzeit keine einbehaltenen Einnahmen.",
     "emptyTransactionHistory": "Kein Transaktionsverlauf gefunden.",
-    "emptyChargebacks": "Keine Rückbuchungen auf deinem Konto vorhanden."
+    "emptyChargebacks": "Keine Rückbuchungen auf deinem Konto vorhanden.",
+    "txDirectOffer": "Direktes Angebot"
   },
   "footer": {
     "tagline": "Aufgaben erledigen. Prämien verdienen.",

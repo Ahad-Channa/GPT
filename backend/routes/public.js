@@ -3,42 +3,19 @@ const router = express.Router();
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
 const Settings = require('../models/Settings');
+const {
+  ACTIVE_EARNING_STATUSES,
+  REAL_OFFER_EARNING_TYPES,
+} = require('../utils/earningTypes');
 const Faq = require('../models/Faq');
 
-// ── Obfuscator Helper ────────────────────────────────────────────────────────
-// Sanitizes transaction descriptions for private profiles.
-function scrubTransaction(tx) {
-  let doc = tx._doc || tx; // Handle both mongoose docs and lean docs
-
-  // Create a copy to avoid modifying the original if it's cached
-  let scrubbed = { ...doc };
-
-  // Obfuscate the description (hide precise offer title)
-  if (scrubbed.transactionType === 'withdrawal') {
-    scrubbed.description = 'Requested a Withdrawal';
-  } else if (scrubbed.transactionType === 'leaderboard_reward') {
-    scrubbed.description = 'Earned a Leaderboard Prize';
-  } else if (scrubbed.transactionType === 'vip_reward') {
-    scrubbed.description = 'Earned a VIP Reward';
-  } else if (scrubbed.transactionType === 'daily_bonus') {
-    scrubbed.description = 'Claimed Daily Bonus';
-  } else if (scrubbed.transactionType === 'promo_code') {
-    scrubbed.description = 'Redeemed a Promo Code';
-  } else if (scrubbed.method && scrubbed.method !== 'none' && scrubbed.transactionType !== 'withdrawal') {
-    scrubbed.description = `Earned from ${scrubbed.method}`;
-  } else if (scrubbed.metadata?.offerwall) {
-    scrubbed.description = `Earned from ${scrubbed.metadata.offerwall}`;
-  } else {
-    scrubbed.description = `Completed an Offer`;
-  }
-
-  // Remove sensitive metadata that might contain tracking IDs or names
-  if (scrubbed.metadata) {
-    scrubbed.metadata = { offerwall: scrubbed.metadata.offerwall };
-  }
-
-  return scrubbed;
-}
+const {
+  FEED_EARNING_TYPES,
+  FEED_STATUSES,
+  FEED_WITHDRAWAL_STATUSES,
+  scrubTransaction,
+  sanitizePublicWithdrawal,
+} = require('../utils/earningFeed');
 
 // ── GET /api/public/user/:id ──────────────────────────────────────────────────
 // Returns a user's public profile data and their recent completed offers.
@@ -72,6 +49,7 @@ router.get('/user/:id', async (req, res) => {
           {
             $match: {
               userId: user._id,
+              transactionType: { $in: REAL_OFFER_EARNING_TYPES },
               amount: { $gt: 0 },
               status: 'completed',
               createdAt: { $gte: startOfCurrentMonth },
@@ -87,7 +65,7 @@ router.get('/user/:id', async (req, res) => {
         ]),
         Transaction.countDocuments({
           userId: user._id,
-          transactionType: { $in: ['offer_reward', 'custom_offer_reward'] },
+          transactionType: { $in: REAL_OFFER_EARNING_TYPES },
           status: 'completed'
         }),
         User.countDocuments({ referredBy: user._id })
@@ -124,10 +102,7 @@ router.get('/user/:id', async (req, res) => {
 
     const settings = await Settings.findOne({}) || {};
 
-    const validTransactionTypes = [
-      'offer_reward',
-      'custom_offer_reward',
-    ];
+    const validTransactionTypes = REAL_OFFER_EARNING_TYPES;
 
     // Fetch the user's latest 100 credited activities (public profiles only)
     const recentActiveOffers = await Transaction.find({
@@ -135,7 +110,7 @@ router.get('/user/:id', async (req, res) => {
       transactionType: {
         $in: validTransactionTypes
       },
-      status: { $in: ['completed', 'hold'] },
+      status: { $in: ACTIVE_EARNING_STATUSES },
       amount: { $gt: 0 }
     })
       .sort({ createdAt: -1 })
@@ -161,18 +136,20 @@ router.get('/recent-earnings', async (req, res) => {
     const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 50);
     const skip = Math.max(parseInt(req.query.skip) || 0, 0);
 
-    const validTransactionTypes = ['offer_reward', 'custom_offer_reward', 'daily_bonus', 'admin_adjustment', 'promo_code', 'leaderboard_reward', 'vip_reward'];
-
+    // Same rule as the live socket broadcast (utils/earningFeed.js).
+    // FEED_EARNING_TYPES includes referral_reward (affiliate earnings).
     let recentEarnings = await Transaction.find({
       $or: [
         {
-          transactionType: { $in: validTransactionTypes },
-          status: { $in: ['completed', 'hold'] },
-          amount: { $gt: 0 }
+          transactionType: { $in: FEED_EARNING_TYPES },
+          status: { $in: FEED_STATUSES },
+          amount: { $gt: 0 },
+          // Rewards from test-mode offers are not shown publicly.
+          'metadata.testOffer': { $ne: true }
         },
         {
           transactionType: 'withdrawal',
-          status: { $in: ['pending', 'completed'] }
+          status: { $in: FEED_WITHDRAWAL_STATUSES }
         }
       ]
     })
@@ -192,6 +169,10 @@ router.get('/recent-earnings', async (req, res) => {
       let processedTx = tx;
       if (tx.userId.isPrivate) {
         processedTx = scrubTransaction(tx);
+      }
+      // Withdrawals never expose the payout destination (email / wallet address).
+      if (tx.transactionType === 'withdrawal') {
+        processedTx = sanitizePublicWithdrawal(processedTx);
       }
       return processedTx;
     });

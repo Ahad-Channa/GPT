@@ -157,7 +157,21 @@
     "rule4": "As ofertas podem ser limitadas a novos utilizadores onde especificado. Utilizadores existentes podem não ser elegíveis.",
     "rule5": "Siga os requisitos individuais da oferta e qualquer prazo estipulado.",
     "rule6": "As recompensas são atribuídas apenas quando os requisitos da oferta são verificados com sucesso.",
-    "scanQrCode": "Digitalize o código QR para iniciar diretamente no seu smartphone."
+    "scanQrCode": "Digitalize o código QR para iniciar diretamente no seu smartphone.",
+    "translationUnavailable": "Translation unavailable",
+    "startOfferAgain": "Start Offer Again",
+    "goalRewardInstruction": "{{label}} → receive {{coins}} coins",
+    "missingGoalLabel": "Step details unavailable",
+    "statusRejected": "Rejected",
+    "clickLimitReached": "Click limit reached",
+    "proofInstructions": "Proof Instructions",
+    "proofPending": "Proof submitted – awaiting admin review.",
+    "offerApproved": "This offer has already been approved.",
+    "support": "Support",
+    "actionAlreadyCompleted": "This offer is already completed. There is nothing left to earn.",
+    "actionTabBlocked": "The click was recorded, but the destination tab was blocked. Allow pop-ups before starting another click.",
+    "actionCouldNotStart": "Could not start this offer.",
+    "actionSignInAgain": "Sign in again to start this offer."
   },
   "goodpicks": {
     "support": "SUPORTE",
@@ -175,6 +189,7 @@
     "lowestReward": "Menor Recompensa",
     "newest": "Mais Recentes",
     "seeDetails": "Ver Detalhes",
+    "chargeback": "Estorno",
     "startOffer": "Iniciar Oferta",
     "requirements": "Requisitos",
     "defaultRequirement": "Conclua todas as metas na aplicação para ganhar recompensas.",
@@ -192,7 +207,11 @@
     "tryAnotherPlatform": "Tente selecionar outra plataforma ou volte mais tarde!",
     "supportPopupPart1": "Para quaisquer dúvidas ou assistência, por favor contacte o ",
     "supportPopupHighlight": "Suporte em Direto TaskMint",
-    "supportPopupPart2": ". A nossa equipa de apoio terá todo o gosto em ajudá-lo."
+    "supportPopupPart2": ". A nossa equipa de apoio terá todo o gosto em ajudá-lo.",
+    "completed": "Completed",
+    "historyLoading": "Loading history…",
+    "historyError": "History could not be loaded.",
+    "startOfferAgain": "Start Offer Again"
   },
   "affiliates": {
     "pageTitle": "Programa de Afiliados",
@@ -549,7 +568,8 @@
     "emptyCompletedOffers": "Ainda não tem ofertas concluídas. Termine uma oferta iniciada para receber a sua recompensa!",
     "emptyHeldOffers": "Nenhum ganho retido de momento.",
     "emptyTransactionHistory": "Nenhum histórico de transações encontrado.",
-    "emptyChargebacks": "Nenhum estorno registado na sua conta."
+    "emptyChargebacks": "Nenhum estorno registado na sua conta.",
+    "txDirectOffer": "Direct Offer"
   },
   "footer": {
     "tagline": "Conclua tarefas. Ganhe recompensas.",

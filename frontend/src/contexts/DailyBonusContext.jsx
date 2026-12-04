@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useAuth } from './AuthContext';
+import { EARNINGS_CHANGED_EVENT } from '../utils/earningsEvents';
 
 const DailyBonusContext = createContext(null);
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -27,6 +28,22 @@ export function DailyBonusProvider({ children }) {
 
   useEffect(() => {
     if (currentUser) fetchStatus();
+  }, [currentUser, fetchStatus]);
+
+  // A reward / chargeback arrived: refresh the progress bar without a reload.
+  // Debounced so several notifications in one poll cause a single request.
+  useEffect(() => {
+    if (!currentUser) return undefined;
+    let timer = null;
+    const onEarningsChanged = () => {
+      clearTimeout(timer);
+      timer = setTimeout(fetchStatus, 600);
+    };
+    window.addEventListener(EARNINGS_CHANGED_EVENT, onEarningsChanged);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(EARNINGS_CHANGED_EVENT, onEarningsChanged);
+    };
   }, [currentUser, fetchStatus]);
 
   return (

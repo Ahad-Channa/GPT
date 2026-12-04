@@ -9,6 +9,7 @@ import VipBadge from './VipBadge';
 import UserAvatar from './UserAvatar';
 import { getLevelFromEarned, getLevelLabel } from '../utils/vipLevels';
 import { useTheme } from '../contexts/ThemeContext';
+import { getTransactionLines } from '../utils/earningDisplay';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -1143,7 +1144,10 @@ const PublicProfileModal = ({ userId, onClose }) => {
                     return (
                       <div className="flex flex-col gap-2">
                         {pageOffers.map((offer) => {
-                          const { heading, subText } = parseOfferDescription(offer, t);
+                          const offerLines = getTransactionLines(offer);
+                          const parsedLines = offerLines ? null : parseOfferDescription(offer, t);
+                          const heading = offerLines ? offerLines.primary : parsedLines.heading;
+                          const subText = offerLines ? offerLines.secondary : parsedLines.subText;
 
                           return (
                             <div
@@ -1191,31 +1195,33 @@ const PublicProfileModal = ({ userId, onClose }) => {
                                     {heading}
                                   </span>
                                 </div>
-                                <div
-                                  style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    overflow: 'visible',
-                                  }}
-                                >
-                                  <span
+                                {subText && (
+                                  <div
                                     style={{
-                                      fontFamily: '"Poppins", sans-serif',
-                                      fontWeight: 500,
-                                      fontSize: '12px',
-                                      lineHeight: '1.35',
-                                      letterSpacing: '0%',
-                                      color: isDarkMode ? 'rgba(255, 255, 255, 0.6)' : '#000000',
-                                      whiteSpace: 'nowrap',
-                                      overflow: 'hidden',
-                                      textOverflow: 'ellipsis',
-                                      display: 'block',
-                                      paddingBottom: '3px',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      overflow: 'visible',
                                     }}
                                   >
-                                    {subText}
-                                  </span>
-                                </div>
+                                    <span
+                                      style={{
+                                        fontFamily: '"Poppins", sans-serif',
+                                        fontWeight: 500,
+                                        fontSize: '12px',
+                                        lineHeight: '1.35',
+                                        letterSpacing: '0%',
+                                        color: isDarkMode ? 'rgba(255, 255, 255, 0.6)' : '#000000',
+                                        whiteSpace: 'nowrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                        display: 'block',
+                                        paddingBottom: '3px',
+                                      }}
+                                    >
+                                      {subText}
+                                    </span>
+                                  </div>
+                                )}
                               </div>
 
                               {/* Right: Combined layout anchored to right */}
@@ -1223,7 +1229,7 @@ const PublicProfileModal = ({ userId, onClose }) => {
                                 style={{
                                   display: 'flex',
                                   flexDirection: 'column',
-                                  alignItems: 'flex-start',
+                                  alignItems: 'flex-end',
                                   justifyContent: 'center',
                                   gap: '4px',
                                   boxSizing: 'border-box',

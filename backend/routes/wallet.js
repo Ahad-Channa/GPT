@@ -10,7 +10,16 @@ const { verifyToken } = require('../middlewares/authMiddleware');
 const { fraudCheck } = require('../middlewares/fraudCheck');
 const notify = require('../utils/notify');
 const { emitWalletUpdate } = require('../utils/walletEvents');
+const { broadcastNewEarning } = require('../utils/earningFeed');
 const { notifyAdmins } = require('../utils/adminNotify');
+const {
+  ACTIVE_EARNING_STATUSES,
+  REAL_OFFER_EARNING_TYPES,
+  getActiveRealOfferEarningMatch,
+  getCompletedRealOfferEarningMatch,
+  getEarningHoldDecision,
+} = require('../utils/earningTypes');
+const { sortOfferwallProviders } = require('../utils/offerwallOrder');
 
 /* ─────────────────────────────────────────────────────────────────
    UTILITY: Fetch live USD rates via CoinGecko (free, no key needed)
@@ -78,10 +87,26 @@ router.get('/settings', verifyToken, async (req, res) => {
   try {
     const settings = await Settings.getSingleton();
     const ltcRateUSD = await getLitecoinRate();
+    const offerwalls = settings.offerwallProviders
+      .filter((p) => p.enabled)
+      .map((provider) => {
+        const pObj = provider.toObject ? provider.toObject() : { ...provider };
+        if (pObj.id === 'lootably') {
+          pObj.placementId = pObj.placementId || process.env.LOOTABLY_PLACEMENT_ID || '';
+          pObj.iframeUrl = pObj.iframeUrl || process.env.LOOTABLY_IFRAME_URL || '';
+          pObj.offerwallUrl = pObj.offerwallUrl || process.env.LOOTABLY_OFFERWALL_URL || '';
+        }
+        // Internal hold policy is admin-only; never expose it publicly.
+        delete pObj.holdEnabled;
+        delete pObj.holdDays;
+        delete pObj.holdThreshold;
+        return pObj;
+      });
+    const orderedOfferwalls = sortOfferwallProviders(offerwalls);
     const settingsPayload = {
       withdrawalFeePercent: settings.withdrawalFeePercent,
       withdrawalMethods: settings.withdrawalMethods.filter((m) => m.enabled),
-      offerwalls: settings.offerwallProviders.filter((p) => p.enabled),
+      offerwalls: orderedOfferwalls,
       coinsPerUSD: settings.coinsPerUSD,
       exchangeRates: { ltcUSD: ltcRateUSD },
     };
@@ -412,6 +437,8 @@ router.post('/withdraw', verifyToken, fraudCheck('withdrawal', 'full'), async (r
         ...(brand && { brand }),
       },
     });
+    // Live Feed for everyone (payout destination is stripped by the feed).
+    broadcastNewEarning({ transaction, user: updatedUser });
 
     res.status(200).json({
       success: true,
@@ -551,27 +578,29 @@ router.get('/daily-bonus-status', verifyToken, async (req, res) => {
     if (!alreadyClaimed) {
       const earnedResult = await Transaction.aggregate([
         {
-          $match: {
+          // Held rewards count too: bigger offers are usually on hold.
+          $match: getActiveRealOfferEarningMatch({
             userId: user._id,
-            amount: { $gt: 0 },
-            transactionType: { $in: ['offer_reward', 'custom_offer_reward'] },
-            status: 'completed',
             createdAt: { $gte: windowStart }
-          }
+          })
         },
         { $group: { _id: null, total: { $sum: '$amount' } } }
       ]);
       earnedToday = earnedResult.length > 0 ? earnedResult[0].total : 0;
     }
 
-    // When not yet claimed: the reward/gate shown is for the upcoming claim (nextStreakToClaim)
-    // When already claimed: reward/gate shown is for tomorrow's claim (nextStreakToClaim)
-    const required     = getGateForDay(nextStreakToClaim);
-    const gateUnlocked = earnedToday >= required;
-    const rewardToday  = getRewardForDay(nextStreakToClaim);
+    // Not yet claimed: reward/gate/progress of the upcoming claim (nextStreakToClaim).
+    // Already claimed: today stays complete at 100% with the reward that was just
+    // claimed (day `streak`), even if today's earnings were charged back later.
+    // The streak is not affected by chargebacks; tomorrow is day streak+1.
+    const todayStreakDay = alreadyClaimed ? (streak || 1) : nextStreakToClaim;
+    const required     = getGateForDay(todayStreakDay);
+    if (alreadyClaimed) earnedToday = required;
+    const gateUnlocked = alreadyClaimed || earnedToday >= required;
+    const rewardToday  = getRewardForDay(todayStreakDay);
 
-    // Tomorrow's streak day (the one after the next claim)
-    let nextDayStreak = nextStreakToClaim + 1;
+    // The claim after today's: tomorrow when already claimed, otherwise the day after the next claim
+    let nextDayStreak = todayStreakDay + 1;
     if (nextDayStreak > 30) nextDayStreak = 1;
     const rewardTomorrow = getRewardForDay(nextDayStreak);
 
@@ -646,16 +675,13 @@ router.post('/daily-bonus', verifyToken, async (req, res) => {
       return 1000;
     };
 
-    // 3. EARN GATE — only count real offer earnings within today's UTC day window
+    // 3. EARN GATE — real offer earnings (credited or on hold) within today's UTC day
     const earnedResult = await Transaction.aggregate([
       {
-        $match: {
+        $match: getActiveRealOfferEarningMatch({
           userId: user._id,
-          amount: { $gt: 0 },
-          transactionType: { $in: ['offer_reward', 'custom_offer_reward'] },
-          status: 'completed',
           createdAt: { $gte: windowStart }
-        }
+        })
       },
       { $group: { _id: null, total: { $sum: '$amount' } } }
     ]);
@@ -673,6 +699,7 @@ router.post('/daily-bonus', verifyToken, async (req, res) => {
 
     const rewardAmount = getRewardForDay(streak);
     const newLongestStreak = Math.max(user.dailyBonusLongestStreak || 0, streak);
+    const holdDecision = getEarningHoldDecision(settings, rewardAmount, now);
 
     // 4. ATOMIC update — optimistic lock on lastDailyBonusClaim prevents double-claims
     const updatedUser = await User.findOneAndUpdate(
@@ -680,7 +707,7 @@ router.post('/daily-bonus', verifyToken, async (req, res) => {
       {
         // NOTE: totalEarned is intentionally NOT incremented here.
         // Daily bonuses are not real earnings and must not count toward VIP progress.
-        $inc: { walletBalance: rewardAmount },
+        $inc: { walletBalance: holdDecision.walletCredit },
         $set: {
           lastDailyBonusClaim: now,
           dailyBonusStreak: streak,
@@ -695,26 +722,35 @@ router.post('/daily-bonus', verifyToken, async (req, res) => {
       return res.status(409).json({ success: false, error: 'Claim concurrent conflict. Try again.' });
     }
 
-    emitWalletUpdate(updatedUser.firebaseUid, updatedUser.walletBalance);
+    if (holdDecision.walletCredit > 0) {
+      emitWalletUpdate(updatedUser.firebaseUid, updatedUser.walletBalance);
+    }
 
     // 5. Archive Transaction
-    await Transaction.create({
+    const dailyBonusTx = await Transaction.create({
       userId: user._id,
       transactionType: 'daily_bonus',
       amount: rewardAmount,
       balanceAfter: updatedUser.walletBalance,
       description: `Daily Bonus Claim (Streak: ${streak} Days)`,
-      status: 'completed',
+      status: holdDecision.status,
+      holdUntil: holdDecision.holdUntil,
+      ...(holdDecision.status === 'hold' && { metadata: { walletApplied: false } }),
     });
+    broadcastNewEarning({ transaction: dailyBonusTx, user: updatedUser });
 
     const nextClaimAt = nextUtcMidnight(now).toISOString();
 
     res.status(200).json({
       success: true,
-      message: `Claimed +${rewardAmount} Coins!`,
+      message: holdDecision.status === 'hold'
+        ? `Claimed +${rewardAmount} Coins (on hold for ${holdDecision.holdDays} day(s))!`
+        : `Claimed +${rewardAmount} Coins!`,
       rewardAmount,
       streak,
       balance: updatedUser.walletBalance,
+      status: holdDecision.status,
+      holdUntil: holdDecision.holdUntil,
       nextClaimAt
     });
   } catch (error) {
@@ -765,7 +801,7 @@ router.post('/redeem-promo', verifyToken, async (req, res) => {
           $match: {
             userId: user._id,
             amount: { $gt: 0 },
-            status: 'completed',
+            status: { $in: [...ACTIVE_EARNING_STATUSES] },
             createdAt: { $gte: sevenDaysAgo },
             description: { $not: /^Withdrawal Refund/ }
           }
@@ -821,7 +857,7 @@ router.post('/redeem-promo', verifyToken, async (req, res) => {
     // Push live balance to browser
     emitWalletUpdate(updatedUser.firebaseUid, updatedUser.walletBalance);
 
-    await Transaction.create({
+    const promoTx = await Transaction.create({
       userId: user._id,
       transactionType: 'promo_code',
       amount: promo.rewardCoins,
@@ -829,6 +865,7 @@ router.post('/redeem-promo', verifyToken, async (req, res) => {
       description: `Promo Code: ${normalizedCode}`,
       status: 'completed',
     });
+    broadcastNewEarning({ transaction: promoTx, user: updatedUser });
 
     res.status(200).json({
       success: true,
@@ -850,14 +887,12 @@ router.get('/dashboard-stats', verifyToken, async (req, res) => {
     const user = await User.findOne({ firebaseUid: req.user.uid });
     if (!user) return res.status(404).json({ success: false, error: 'User not found' });
 
-    // Aggregate to count and sum offer_reward transactions
+    // Aggregate to count and sum real offer earning transactions
     const result = await Transaction.aggregate([
       {
-        $match: {
+        $match: getCompletedRealOfferEarningMatch({
           userId: user._id,
-          transactionType: { $in: ['offer_reward', 'custom_offer_reward'] },
-          status: 'completed'
-        }
+        })
       },
       {
         $group: {
@@ -875,6 +910,7 @@ router.get('/dashboard-stats', verifyToken, async (req, res) => {
       {
         $match: {
           userId: user._id,
+          transactionType: { $in: REAL_OFFER_EARNING_TYPES },
           amount: { $gt: 0 },
           status: 'completed',
           createdAt: { $gte: thirtyDaysAgo },
@@ -893,6 +929,7 @@ router.get('/dashboard-stats', verifyToken, async (req, res) => {
       {
         $match: {
           userId: user._id,
+          transactionType: { $in: REAL_OFFER_EARNING_TYPES },
           amount: { $gt: 0 },
           status: 'completed',
           description: { $not: /^Withdrawal Refund/ }
