@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 const PAYOUT_PATHS = {
   Roblox: 'M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z',
   Adidas: 'm24 19.535-8.697-15.07-4.659 2.687 7.145 12.383Zm-8.287 0L9.969 9.59 5.31 12.277l4.192 7.258ZM4.658 14.723l2.776 4.812H1.223L0 17.41Z',
@@ -56,15 +58,15 @@ const CHIPS = [
   'MediaMarkt',
 ];
 
-function OrbitRing({ className, items }) {
+function OrbitRing({ className, items, moreTitle, moreShort }) {
   return (
     <div className={`tm-ring ${className}`}>
       {items.map((item) => (
         <div className="tm-slot" key={`${className}-${item.name}`} style={{ '--a': item.angle }}>
           {item.isMore ? (
-            <div className="tm-logo tm-more" title={item.name}>
+            <div className="tm-logo tm-more" title={moreTitle}>
               <span>+</span>
-              <small>more</small>
+              <small>{moreShort}</small>
             </div>
           ) : (
             <div className="tm-logo" title={item.name}>
@@ -83,15 +85,19 @@ function OrbitRing({ className, items }) {
  * Dual-ring payout methods orbit and badge chips list.
  */
 export default function PayoutOrbit() {
+  const { t } = useTranslation();
+  const moreTitle = t('landingPage.payouts.moreOptions');
+  const moreShort = t('landingPage.payouts.moreShort');
+
   return (
     <div>
       <div
         data-reveal=""
         className="tm-orbit"
         role="img"
-        aria-label="Payout options include PayPal, Amazon.de, Litecoin, Roblox, Adidas, Nike, Zalando, Apple, Steam, Google Play, Netflix, MediaMarkt and more"
+        aria-label={t('landingPage.payouts.orbitAria')}
       >
-        <OrbitRing className="tm-r2" items={OUTER_RING} />
+        <OrbitRing className="tm-r2" items={OUTER_RING} moreTitle={moreTitle} moreShort={moreShort} />
         <OrbitRing className="tm-r1" items={INNER_RING} />
         <OrbitRing className="tm-rm" items={MOBILE_RING} />
         <div className="tm-core">
@@ -100,11 +106,11 @@ export default function PayoutOrbit() {
           </div>
         </div>
       </div>
-      <ul className="tm-chips" aria-label="Payout methods">
+      <ul className="tm-chips" aria-label={t('landingPage.payouts.eyebrow')}>
         {CHIPS.map((label) => (
           <li key={label}>{label}</li>
         ))}
-        <li className="tm-chip-more">and many more</li>
+        <li className="tm-chip-more">{t('landingPage.payouts.andManyMore')}</li>
       </ul>
     </div>
   );

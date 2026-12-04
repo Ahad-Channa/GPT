@@ -4,50 +4,8 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { normalizeChatLang } from '../utils/chatLanguage';
 import '../styles/landing.css';
-
-const TEXT = {
-  close: 'Close',
-  loginTitle: 'Welcome back',
-  loginSub: 'Log in to your account to continue earning.',
-  registerTitle: 'Create your account',
-  registerSub: 'Join for free and start earning in minutes.',
-  forgotTitle: 'Forgot your password?',
-  forgotSub: 'Enter the email you registered with and we will send you a reset link.',
-  doneTitle: 'Check your email',
-  doneSub: 'We sent a password reset link to',
-  doneHint: 'Didn’t get it? Check your spam folder or',
-  resend: 'send it again',
-  resent: 'sent again ✓',
-  backLogin: 'Back to log in',
-  username: 'Username',
-  usernamePh: 'Choose a username',
-  email: 'Email',
-  emailPh: 'you@example.com',
-  password: 'Password',
-  passwordPh: 'Enter your password',
-  newPasswordPh: 'At least 8 characters',
-  show: 'Show password',
-  hide: 'Hide password',
-  remember: 'Remember me',
-  forgot: 'Forgot password?',
-  login: 'Log in',
-  register: 'Create account',
-  sendLink: 'Send reset link',
-  or: 'or',
-  googleLogin: 'Continue with Google',
-  googleRegister: 'Sign up with Google',
-  noAccount: 'Don’t have an account?',
-  registerNow: 'Register now',
-  haveAccount: 'Already have an account?',
-  loginNow: 'Log in',
-  rememberPw: 'Remembered it?',
-  errEmail: 'Please enter a valid email address.',
-  errPassword: 'Please enter your password.',
-  errNewPassword: 'Use at least 8 characters.',
-  errUsername: 'Please choose a username (3–20 characters).',
-  errTerms: 'Please accept the terms to continue.',
-};
 
 const Icons = {
   mark: (
@@ -128,9 +86,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
   const { isDarkMode } = useTheme();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { loginWithGoogle, loginWithEmail, registerWithEmail, resetPassword } = useAuth();
   const navigate = useNavigate();
+  const isUr = normalizeChatLang(i18n.language) === 'ur';
 
   const [tab, setTab] = useState(initialTab); // 'login' | 'register' | 'forgot' | 'sent'
   const [email, setEmail] = useState('');
@@ -331,30 +290,30 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
   if (!isOpen) return null;
 
   return (
-    <div className="tma" data-open="on" data-theme={isDarkMode ? 'dark' : 'light'}>
+    <div className="tma" data-open="on" data-theme={isDarkMode ? 'dark' : 'light'} dir={isUr ? 'rtl' : 'ltr'}>
       <div className="tma-shade" onClick={handleClose} />
       <div ref={cardRef} className="tma-card" role="dialog" aria-modal="true" aria-labelledby={`tma-t-${tab}`}>
         <div className="tma-grab" aria-hidden="true" />
-        <button className="tma-x" type="button" onClick={handleClose} aria-label={TEXT.close}>
+        <button className="tma-x" type="button" onClick={handleClose} aria-label={t('authPopup.close')}>
           {Icons.x}
         </button>
 
         {/* LOGIN VIEW */}
         <section className="tma-view" data-view="login" data-on={tab === 'login' ? 'on' : 'off'}>
           <div className="tma-mark" aria-hidden="true">{Icons.mark}</div>
-          <h2 className="tma-h" id="tma-t-login">{TEXT.loginTitle}</h2>
-          <p className="tma-sub">{TEXT.loginSub}</p>
+          <h2 className="tma-h" id="tma-t-login">{t('authPopup.loginTitle')}</h2>
+          <p className="tma-sub">{t('authPopup.loginSub')}</p>
 
           <form className="tma-form" onSubmit={(e) => handleSubmit(e, 'login')} noValidate>
             <div className="tma-f" data-f="email" data-err={errors.email ? 'on' : 'off'}>
-              <label className="tma-l" htmlFor="tma-l-email">{TEXT.email}</label>
+              <label className="tma-l" htmlFor="tma-l-email">{t('authPopup.email')}</label>
               <div className="tma-in">
                 <input
                   id="tma-l-email"
                   name="email"
                   type="email"
                   autoComplete="email"
-                  placeholder={TEXT.emailPh}
+                  placeholder={t('authPopup.emailPh')}
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); clearFieldError('email'); }}
                   disabled={loading}
@@ -362,11 +321,11 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
                 />
                 {Icons.mail}
               </div>
-              <div className="tma-e" role="alert">{TEXT.errEmail}</div>
+              <div className="tma-e" role="alert">{t('authPopup.errEmail')}</div>
             </div>
 
             <div className="tma-f" data-f="password" data-err={errors.password ? 'on' : 'off'}>
-              <label className="tma-l" htmlFor="tma-l-pass">{TEXT.password}</label>
+              <label className="tma-l" htmlFor="tma-l-pass">{t('authPopup.password')}</label>
               <div className="tma-in">
                 <input
                   id="tma-l-pass"
@@ -374,7 +333,7 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   className="has-eye"
-                  placeholder={TEXT.passwordPh}
+                  placeholder={t('authPopup.passwordPh')}
                   value={password}
                   onChange={(e) => { setPassword(e.target.value); clearFieldError('password'); }}
                   disabled={loading}
@@ -385,13 +344,13 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
                   type="button"
                   className="tma-eye"
                   aria-pressed={showPassword}
-                  aria-label={showPassword ? TEXT.hide : TEXT.show}
+                  aria-label={showPassword ? t('authPopup.hide') : t('authPopup.show')}
                   onClick={() => setShowPassword((v) => !v)}
                 >
                   {Icons.eye}
                 </button>
               </div>
-              <div className="tma-e" role="alert">{TEXT.errPassword}</div>
+              <div className="tma-e" role="alert">{t('authPopup.errPassword')}</div>
             </div>
 
             <div className="tma-row">
@@ -403,30 +362,30 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
                   onChange={(e) => setRememberMe(e.target.checked)}
                 />
                 <i>{Icons.tick}</i>
-                {TEXT.remember}
+                {t('authPopup.remember')}
               </label>
               <button type="button" className="tma-link" onClick={() => switchView('forgot')}>
-                {TEXT.forgot}
+                {t('authPopup.forgot')}
               </button>
             </div>
 
             <button className="tma-btn" type="submit" data-busy={loading ? 'on' : 'off'} disabled={loading}>
-              <span>{TEXT.login}</span>
+              <span>{t('authPopup.login')}</span>
               <i className="tma-spin" aria-hidden="true" />
             </button>
 
-            <div className="tma-or">{TEXT.or}</div>
+            <div className="tma-or">{t('authPopup.or')}</div>
 
             <button type="button" className="tma-alt" onClick={handleGoogleLogin} disabled={loading}>
               {Icons.google}
-              {TEXT.googleLogin}
+              {t('authPopup.googleLogin')}
             </button>
           </form>
 
           <p className="tma-foot">
-            {TEXT.noAccount}{' '}
+            {t('authPopup.noAccount')}{' '}
             <button type="button" className="tma-link" onClick={() => switchView('register')}>
-              {TEXT.registerNow}
+              {t('authPopup.registerNow')}
             </button>
           </p>
         </section>
@@ -434,19 +393,19 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
         {/* REGISTER VIEW */}
         <section className="tma-view" data-view="register" data-on={tab === 'register' ? 'on' : 'off'}>
           <div className="tma-mark" aria-hidden="true">{Icons.user2}</div>
-          <h2 className="tma-h" id="tma-t-register">{TEXT.registerTitle}</h2>
-          <p className="tma-sub">{TEXT.registerSub}</p>
+          <h2 className="tma-h" id="tma-t-register">{t('authPopup.registerTitle')}</h2>
+          <p className="tma-sub">{t('authPopup.registerSub')}</p>
 
           <form className="tma-form" onSubmit={(e) => handleSubmit(e, 'register')} noValidate>
             <div className="tma-f" data-f="username" data-err={errors.username ? 'on' : 'off'}>
-              <label className="tma-l" htmlFor="tma-r-user">{TEXT.username}</label>
+              <label className="tma-l" htmlFor="tma-r-user">{t('authPopup.username')}</label>
               <div className="tma-in">
                 <input
                   id="tma-r-user"
                   name="username"
                   type="text"
                   autoComplete="username"
-                  placeholder={TEXT.usernamePh}
+                  placeholder={t('authPopup.usernamePh')}
                   value={username}
                   onChange={(e) => { setUsername(e.target.value); clearFieldError('username'); }}
                   disabled={loading}
@@ -454,18 +413,18 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
                 />
                 {Icons.user}
               </div>
-              <div className="tma-e" role="alert">{TEXT.errUsername}</div>
+              <div className="tma-e" role="alert">{t('authPopup.errUsername')}</div>
             </div>
 
             <div className="tma-f" data-f="email" data-err={errors.email ? 'on' : 'off'}>
-              <label className="tma-l" htmlFor="tma-r-email">{TEXT.email}</label>
+              <label className="tma-l" htmlFor="tma-r-email">{t('authPopup.email')}</label>
               <div className="tma-in">
                 <input
                   id="tma-r-email"
                   name="email"
                   type="email"
                   autoComplete="email"
-                  placeholder={TEXT.emailPh}
+                  placeholder={t('authPopup.emailPh')}
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); clearFieldError('email'); }}
                   disabled={loading}
@@ -473,11 +432,11 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
                 />
                 {Icons.mail}
               </div>
-              <div className="tma-e" role="alert">{TEXT.errEmail}</div>
+              <div className="tma-e" role="alert">{t('authPopup.errEmail')}</div>
             </div>
 
             <div className="tma-f" data-f="password" data-err={errors.password ? 'on' : 'off'}>
-              <label className="tma-l" htmlFor="tma-r-pass">{TEXT.password}</label>
+              <label className="tma-l" htmlFor="tma-r-pass">{t('authPopup.password')}</label>
               <div className="tma-in">
                 <input
                   id="tma-r-pass"
@@ -485,7 +444,7 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
                   className="has-eye"
-                  placeholder={TEXT.newPasswordPh}
+                  placeholder={t('authPopup.newPasswordPh')}
                   value={password}
                   onChange={(e) => { setPassword(e.target.value); clearFieldError('password'); }}
                   disabled={loading}
@@ -496,13 +455,13 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
                   type="button"
                   className="tma-eye"
                   aria-pressed={showPassword}
-                  aria-label={showPassword ? TEXT.hide : TEXT.show}
+                  aria-label={showPassword ? t('authPopup.hide') : t('authPopup.show')}
                   onClick={() => setShowPassword((v) => !v)}
                 >
                   {Icons.eye}
                 </button>
               </div>
-              <div className="tma-e" role="alert">{TEXT.errNewPassword}</div>
+              <div className="tma-e" role="alert">{t('authPopup.errNewPassword')}</div>
             </div>
 
             <div className="tma-f" data-f="terms" data-err={errors.terms ? 'on' : 'off'}>
@@ -515,37 +474,37 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
                 />
                 <i>{Icons.tick}</i>
                 <span>
-                  I agree to the{' '}
+                  {t('authPopup.termsPrefix')}
                   <a href="/terms-of-use" target="_blank" rel="noopener noreferrer">
-                    Terms and Conditions
-                  </a>{' '}
-                  and{' '}
-                  <a href="/privacy-policy" target="_blank" rel="noopener noreferrer">
-                    Privacy Policy
+                    {t('authPopup.termsLink')}
                   </a>
-                  .
+                  {t('authPopup.termsAnd')}
+                  <a href="/privacy-policy" target="_blank" rel="noopener noreferrer">
+                    {t('authPopup.privacyLink')}
+                  </a>
+                  {t('authPopup.termsSuffix')}
                 </span>
               </label>
-              <div className="tma-e" role="alert">{TEXT.errTerms}</div>
+              <div className="tma-e" role="alert">{t('authPopup.errTerms')}</div>
             </div>
 
             <button className="tma-btn" type="submit" data-busy={loading ? 'on' : 'off'} disabled={loading}>
-              <span>{TEXT.register}</span>
+              <span>{t('authPopup.register')}</span>
               <i className="tma-spin" aria-hidden="true" />
             </button>
 
-            <div className="tma-or">{TEXT.or}</div>
+            <div className="tma-or">{t('authPopup.or')}</div>
 
             <button type="button" className="tma-alt" onClick={handleGoogleLogin} disabled={loading}>
               {Icons.google}
-              {TEXT.googleRegister}
+              {t('authPopup.googleRegister')}
             </button>
           </form>
 
           <p className="tma-foot">
-            {TEXT.haveAccount}{' '}
+            {t('authPopup.haveAccount')}{' '}
             <button type="button" className="tma-link" onClick={() => switchView('login')}>
-              {TEXT.loginNow}
+              {t('authPopup.loginNow')}
             </button>
           </p>
         </section>
@@ -553,19 +512,19 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
         {/* FORGOT PASSWORD VIEW */}
         <section className="tma-view" data-view="forgot" data-on={tab === 'forgot' ? 'on' : 'off'}>
           <div className="tma-mark" aria-hidden="true">{Icons.key}</div>
-          <h2 className="tma-h" id="tma-t-forgot">{TEXT.forgotTitle}</h2>
-          <p className="tma-sub">{TEXT.forgotSub}</p>
+          <h2 className="tma-h" id="tma-t-forgot">{t('authPopup.forgotTitle')}</h2>
+          <p className="tma-sub">{t('authPopup.forgotSub')}</p>
 
           <form className="tma-form" onSubmit={(e) => handleSubmit(e, 'forgot')} noValidate>
             <div className="tma-f" data-f="email" data-err={errors.email ? 'on' : 'off'}>
-              <label className="tma-l" htmlFor="tma-f-email">{TEXT.email}</label>
+              <label className="tma-l" htmlFor="tma-f-email">{t('authPopup.email')}</label>
               <div className="tma-in">
                 <input
                   id="tma-f-email"
                   name="email"
                   type="email"
                   autoComplete="email"
-                  placeholder={TEXT.emailPh}
+                  placeholder={t('authPopup.emailPh')}
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); clearFieldError('email'); }}
                   disabled={loading}
@@ -573,19 +532,19 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
                 />
                 {Icons.mail}
               </div>
-              <div className="tma-e" role="alert">{TEXT.errEmail}</div>
+              <div className="tma-e" role="alert">{t('authPopup.errEmail')}</div>
             </div>
 
             <button className="tma-btn" type="submit" data-busy={loading ? 'on' : 'off'} disabled={loading}>
-              <span>{TEXT.sendLink}</span>
+              <span>{t('authPopup.sendLink')}</span>
               <i className="tma-spin" aria-hidden="true" />
             </button>
           </form>
 
           <p className="tma-foot">
-            {TEXT.rememberPw}{' '}
+            {t('authPopup.rememberPw')}{' '}
             <button type="button" className="tma-link" onClick={() => switchView('login')}>
-              {TEXT.backLogin}
+              {t('authPopup.backLogin')}
             </button>
           </p>
         </section>
@@ -593,28 +552,28 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
         {/* CHECK YOUR EMAIL VIEW */}
         <section className="tma-view tma-done" data-view="sent" data-on={tab === 'sent' ? 'on' : 'off'}>
           <div className="tma-mark" aria-hidden="true">{Icons.send}</div>
-          <h2 className="tma-h" id="tma-t-sent">{TEXT.doneTitle}</h2>
+          <h2 className="tma-h" id="tma-t-sent">{t('authPopup.doneTitle')}</h2>
           <p className="tma-sub">
-            {TEXT.doneSub}
+            {t('authPopup.doneSub')}
             <br />
             <span className="tma-mail">{sentEmail}</span>
           </p>
           <div className="tma-form">
             <button className="tma-btn" type="button" onClick={() => switchView('login')}>
-              <span>{TEXT.backLogin}</span>
+              <span>{t('authPopup.backLogin')}</span>
             </button>
           </div>
           <p className="tma-foot">
-            {TEXT.doneHint}{' '}
+            {t('authPopup.doneHint')}{' '}
             <button
               type="button"
               className="tma-link"
               disabled={loading || resentActive}
               onClick={() => handleResetSubmit(sentEmail, true)}
             >
-              {resentActive ? TEXT.resent : TEXT.resend}
+              {resentActive ? t('authPopup.resent') : t('authPopup.resend')}
             </button>
-            .
+            {isUr ? '۔' : '.'}
           </p>
         </section>
       </div>

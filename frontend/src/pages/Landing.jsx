@@ -17,58 +17,11 @@ const SOCKET_URL = import.meta.env.VITE_API_URL
   ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
   : 'http://localhost:5000';
 
-const DEFAULT_FAQS = [
-  { q: 'How do I earn money?', a: 'By completing offers, surveys, and tasks on the platform.' },
-  { q: 'When do I get paid?', a: 'You can withdraw your earnings instantly at any time.' },
-  { q: 'How can I contact you?', a: 'Through our 24/7 support ticket system.' },
-  { q: 'Is it free to use?', a: 'Yes, it is 100% free to join and start earning.' },
-  { q: 'Why was my reward not credited?', a: 'Sometimes tracking takes a bit longer. Contact support if you need help.' },
-  { q: 'What is the minimum payout?', a: '$5 for most withdrawal methods.' },
-];
-
 const CONTACT_EMAIL = 'contact@taskmint.me';
-
-const STEPS_DATA = [
-  { n: '01', title: 'Sign Up', body: 'Create a free account with your email in under a minute.', hot: false },
-  { n: '02', title: 'Complete Tasks', body: 'Choose surveys, apps, games or offers. Each one shows its reward before you start.', hot: true },
-  { n: '03', title: 'Earn Rewards', body: 'Cash out from $5 to PayPal, crypto or gift cards.', hot: false },
-];
-
-const FLOW_DATA = [
-  {
-    n: '01',
-    title: 'A partner pays for a result',
-    body: 'An app, game or research firm pays when a member tries their product or finishes a survey.',
-    bd: 'var(--line)',
-    fg: 'var(--muted)',
-  },
-  {
-    n: '02',
-    title: 'TaskMint verifies it',
-    body: 'We confirm the task was completed and keep a small share to run the platform.',
-    bd: 'var(--line)',
-    fg: 'var(--muted)',
-  },
-  {
-    n: '03',
-    title: 'You get most of it',
-    body: 'The rest is added to your balance, ready to withdraw from $5.',
-    bd: 'var(--accent)',
-    fg: 'var(--accent-ink)',
-  },
-];
 
 const LEVEL_BARS = [30, 45, 38, 60, 52, 70, 48, 82, 64, 90, 58, 76, 95, 68, 84, 72, 100, 62, 88, 78];
 const VIP_BARS = [18, 22, 20, 26, 30, 28, 34, 32, 38, 36, 42, 40, 46, 50, 48, 54, 58, 56, 62, 66, 64, 70, 74, 72, 78, 82, 80, 86, 90, 88, 94, 98];
-const STREAK_DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const AVATARS = ['J', 'S', 'M'];
-
-const METHOD_LABELS = {
-  paypal: 'PayPal',
-  litecoin: 'Litecoin',
-  giftcard: 'Gift card',
-  book: 'Book reward',
-};
 
 const TYPE_LABELS = {
   daily_bonus: 'Daily bonus',
@@ -79,25 +32,32 @@ const TYPE_LABELS = {
   admin_adjustment: 'Bonus',
 };
 
-function formatRelativeTime(isoDate) {
-  if (!isoDate) return 'just now';
+function formatRelativeTime(isoDate, t) {
+  if (!isoDate) return t('landingPage.feed.justNow');
   const diffSec = Math.max(0, Math.floor((Date.now() - new Date(isoDate).getTime()) / 1000));
-  if (diffSec < 60) return 'just now';
+  if (diffSec < 60) return t('landingPage.feed.justNow');
   const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins} min ago`;
+  if (mins < 60) return t('landingPage.feed.minAgo', { count: mins });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs} h ago`;
+  if (hrs < 24) return t('landingPage.feed.hoursAgo', { count: hrs });
   const days = Math.floor(hrs / 24);
-  return `${days} d ago`;
+  return t('landingPage.feed.daysAgo', { count: days });
 }
 
-function formatTransactionRow(tx) {
+function formatTransactionRow(tx, t) {
   const isPrivate = tx?.userId?.isPrivate;
-  const rawName = isPrivate ? 'Anonymous' : (tx?.userId?.displayName || 'Member');
+  const rawName = isPrivate ? t('landingPage.feed.anonymous') : (tx?.userId?.displayName || t('landingPage.feed.member'));
   const initial = (rawName.trim()[0] || 'M').toUpperCase();
   const usd = (Math.abs(Number(tx?.amount) || 0) / 1000).toFixed(2);
 
-  let method = 'Task reward';
+  const methodLabels = {
+    paypal: 'PayPal',
+    litecoin: 'Litecoin',
+    giftcard: t('landingPage.feed.giftCard'),
+    book: t('landingPage.feed.bookReward'),
+  };
+
+  let method = t('landingPage.feed.taskReward');
   const withdrawalInfo = getWithdrawalFeedDisplay(tx);
   if (withdrawalInfo) {
     method = withdrawalInfo.bookTitle ? `${withdrawalInfo.label} · ${withdrawalInfo.bookTitle}` : withdrawalInfo.label;
@@ -117,7 +77,7 @@ function formatTransactionRow(tx) {
       } else if (TYPE_LABELS[tx?.transactionType]) {
         method = TYPE_LABELS[tx.transactionType];
       } else if (tx?.method && tx.method !== 'none') {
-        method = METHOD_LABELS[tx.method] || tx.method;
+        method = methodLabels[tx.method] || tx.method;
       }
     }
   }
@@ -127,14 +87,14 @@ function formatTransactionRow(tx) {
     i: initial,
     name: rawName,
     method,
-    ago: formatRelativeTime(tx?.createdAt),
+    ago: formatRelativeTime(tx?.createdAt, t),
     amt: `$${usd}`,
     isWithdrawal: tx?.transactionType === 'withdrawal',
   };
 }
 
 function LanguageDropdown({ up = false }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { hasConsent } = useCookieConsent();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
@@ -174,7 +134,7 @@ function LanguageDropdown({ up = false }) {
     <div className="tm-lang-wrap" ref={wrapRef}>
       <button
         type="button"
-        aria-label="Language"
+        aria-label={t('landingPage.nav.languageAria')}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="tm-btn-outline"
@@ -210,7 +170,18 @@ function LanguageDropdown({ up = false }) {
               onClick={() => handleSelect(lang.code)}
               className="tm-lang-opt"
             >
-              <span>{lang.label}</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                {lang.flag && (
+                  <img
+                    src={lang.flag}
+                    alt={lang.alt || lang.label}
+                    width="16"
+                    height="12"
+                    style={{ width: 16, height: 12, objectFit: 'cover', borderRadius: 2, flexShrink: 0 }}
+                  />
+                )}
+                <span>{lang.label}</span>
+              </span>
               <span style={{ fontSize: 11, fontFamily: "'JetBrains Mono', monospace", opacity: 0.7 }}>
                 {lang.code.toUpperCase()}
               </span>
@@ -240,7 +211,7 @@ const Landing = () => {
   const { currentUser } = useAuth();
   const { isDarkMode, toggleDarkMode } = useTheme();
   const { openCookieSettings } = useCookieConsent();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const lang = normalizeChatLang(i18n.language);
   const isUr = lang === 'ur';
@@ -420,47 +391,100 @@ const Landing = () => {
     el.style.setProperty('--my', `${e.clientY - r.top}px`);
   };
 
+  const stepsData = useMemo(
+    () => [
+      { n: '01', title: t('landingPage.howItWorks.step1Title'), body: t('landingPage.howItWorks.step1Body'), hot: false },
+      { n: '02', title: t('landingPage.howItWorks.step2Title'), body: t('landingPage.howItWorks.step2Body'), hot: true },
+      { n: '03', title: t('landingPage.howItWorks.step3Title'), body: t('landingPage.howItWorks.step3Body'), hot: false },
+    ],
+    [t, i18n.language]
+  );
+
+  const flowData = useMemo(
+    () => [
+      {
+        n: '01',
+        title: t('landingPage.moneySource.flow1Title'),
+        body: t('landingPage.moneySource.flow1Body'),
+        bd: 'var(--line)',
+        fg: 'var(--muted)',
+      },
+      {
+        n: '02',
+        title: t('landingPage.moneySource.flow2Title'),
+        body: t('landingPage.moneySource.flow2Body'),
+        bd: 'var(--line)',
+        fg: 'var(--muted)',
+      },
+      {
+        n: '03',
+        title: t('landingPage.moneySource.flow3Title'),
+        body: t('landingPage.moneySource.flow3Body'),
+        bd: 'var(--accent)',
+        fg: 'var(--accent-ink)',
+      },
+    ],
+    [t, i18n.language]
+  );
+
+  const streakDays = useMemo(() => {
+    const raw = t('landingPage.benefits.streakDays', { returnObjects: true });
+    return Array.isArray(raw) && raw.length === 7 ? raw : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  }, [t, i18n.language]);
+
+  const defaultFaqs = useMemo(
+    () => [
+      { q: t('landingPage.faq.q1'), a: t('landingPage.faq.a1') },
+      { q: t('landingPage.faq.q2'), a: t('landingPage.faq.a2') },
+      { q: t('landingPage.faq.q3'), a: t('landingPage.faq.a3') },
+      { q: t('landingPage.faq.q4'), a: t('landingPage.faq.a4') },
+      { q: t('landingPage.faq.q5'), a: t('landingPage.faq.a5') },
+      { q: t('landingPage.faq.q6'), a: t('landingPage.faq.a6') },
+    ],
+    [t, i18n.language]
+  );
+
   const trustStats = useMemo(
     () => [
       {
         id: 'registered-users',
-        k: 'Registered members',
+        k: t('landingPage.trust.usersLabel'),
         big: stats.totalUsers === null ? '—' : stats.totalUsers.toLocaleString('en-US'),
-        small: 'members on TaskMint',
+        small: t('landingPage.trust.usersSub'),
       },
       {
         id: 'total-paid-out',
-        k: 'Paid out to members',
+        k: t('landingPage.trust.paidLabel'),
         big:
           stats.totalPaidOut === null
             ? '—'
             : `$${stats.totalPaidOut.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-        small: 'total paid out so far',
+        small: t('landingPage.trust.paidSub'),
       },
       {
         id: 'minimum-payout',
-        k: 'Minimum payout',
+        k: t('landingPage.trust.minLabel'),
         big: '$5',
-        small: 'for most withdrawal methods',
+        small: t('landingPage.trust.minSub'),
       },
       {
         id: 'withdrawals',
-        k: 'Withdrawals',
-        big: 'Instant',
-        small: 'withdraw any time',
+        k: t('landingPage.trust.withdrawLabel'),
+        big: t('landingPage.trust.withdrawVal'),
+        small: t('landingPage.trust.withdrawSub'),
       },
     ],
-    [stats]
+    [stats, t, i18n.language]
   );
 
   const { liveRows, hasWithdrawalsOnly } = useMemo(() => {
     const withdrawals = rawFeed.filter((tx) => tx.transactionType === 'withdrawal');
     const source = withdrawals.length > 0 ? withdrawals : rawFeed;
     return {
-      liveRows: source.slice(0, 5).map(formatTransactionRow),
+      liveRows: source.slice(0, 5).map((tx) => formatTransactionRow(tx, t)),
       hasWithdrawalsOnly: withdrawals.length > 0,
     };
-  }, [rawFeed]);
+  }, [rawFeed, t, i18n.language]);
 
   return (
     <div
@@ -474,7 +498,7 @@ const Landing = () => {
       dir={isUr ? 'rtl' : 'ltr'}
     >
       <a className="tm-skip" href="#main">
-        Skip to content
+        {t('landingPage.skipToContent')}
       </a>
 
       {/* Header */}
@@ -500,7 +524,7 @@ const Landing = () => {
             flexWrap: 'wrap',
           }}
         >
-          <a href="#signup" aria-label="TaskMint home" style={{ display: 'flex', alignItems: 'center' }}>
+          <a href="#signup" aria-label={t('landingPage.nav.homeAria')} style={{ display: 'flex', alignItems: 'center' }}>
             <img src={logoSrc} alt="TaskMint" width="140" height="26" style={{ display: 'block', width: 140, height: 'auto' }} />
           </a>
 
@@ -515,10 +539,10 @@ const Landing = () => {
               flexWrap: 'wrap',
             }}
           >
-            <a href="#how-it-works">How it works</a>
-            <a href="#ways-to-earn">Ways to earn</a>
-            <a href="#payouts">Payouts</a>
-            <a href="#faq">FAQ</a>
+            <a href="#how-it-works">{t('landingPage.nav.howItWorks')}</a>
+            <a href="#ways-to-earn">{t('landingPage.nav.waysToEarn')}</a>
+            <a href="#payouts">{t('landingPage.nav.payouts')}</a>
+            <a href="#faq">{t('landingPage.nav.faq')}</a>
           </nav>
 
           <div className="tm-actions" style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -527,7 +551,7 @@ const Landing = () => {
             <button
               type="button"
               onClick={toggleDarkMode}
-              aria-label="Toggle light or dark mode"
+              aria-label={t('landingPage.nav.themeAria')}
               className="tm-btn-outline"
               style={{
                 width: 38,
@@ -567,7 +591,7 @@ const Landing = () => {
                   cursor: 'pointer',
                 }}
               >
-                Dashboard
+                {t('landingPage.nav.dashboard')}
               </button>
             ) : (
               <>
@@ -587,7 +611,7 @@ const Landing = () => {
                     fontFamily: 'inherit',
                   }}
                 >
-                  Log in
+                  {t('landingPage.nav.login')}
                 </button>
                 <button
                   type="button"
@@ -609,7 +633,7 @@ const Landing = () => {
                     fontFamily: 'inherit',
                   }}
                 >
-                  Start earning
+                  {t('landingPage.nav.startEarning')}
                 </button>
               </>
             )}
@@ -619,7 +643,7 @@ const Landing = () => {
             className="tm-burger"
             type="button"
             onClick={() => setMenuOpen(true)}
-            aria-label="Open menu"
+            aria-label={t('landingPage.nav.openMenu')}
             aria-expanded={menuOpen}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -630,13 +654,13 @@ const Landing = () => {
       </header>
 
       {/* Mobile slide-down drawer */}
-      <div className="tm-sheet" data-open={menuOpen ? 'on' : 'off'} role="dialog" aria-label="Menu" aria-hidden={!menuOpen}>
+      <div className="tm-sheet" data-open={menuOpen ? 'on' : 'off'} role="dialog" aria-label={t('landingPage.nav.menuLabel')} aria-hidden={!menuOpen}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <img src={logoSrc} alt="TaskMint" width="140" height="26" style={{ display: 'block', width: 140, height: 'auto' }} />
           <button
             type="button"
             onClick={() => setMenuOpen(false)}
-            aria-label="Close menu"
+            aria-label={t('landingPage.nav.closeMenu')}
             style={{
               width: 42,
               height: 42,
@@ -656,13 +680,13 @@ const Landing = () => {
         </div>
 
         <nav className="tm-sheet-links">
-          <a href="#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
-          <a href="#ways-to-earn" onClick={() => setMenuOpen(false)}>Ways to earn</a>
-          <a href="#payouts" onClick={() => setMenuOpen(false)}>Payouts</a>
-          <a href="#faq" onClick={() => setMenuOpen(false)}>FAQ</a>
+          <a href="#how-it-works" onClick={() => setMenuOpen(false)}>{t('landingPage.nav.howItWorks')}</a>
+          <a href="#ways-to-earn" onClick={() => setMenuOpen(false)}>{t('landingPage.nav.waysToEarn')}</a>
+          <a href="#payouts" onClick={() => setMenuOpen(false)}>{t('landingPage.nav.payouts')}</a>
+          <a href="#faq" onClick={() => setMenuOpen(false)}>{t('landingPage.nav.faq')}</a>
           {!currentUser && (
             <button type="button" onClick={() => openAuthOrDashboard('login')}>
-              Log in
+              {t('landingPage.nav.login')}
             </button>
           )}
         </nav>
@@ -686,14 +710,14 @@ const Landing = () => {
               fontFamily: 'inherit',
             }}
           >
-            {currentUser ? 'Dashboard' : 'Start earning'}
+            {currentUser ? t('landingPage.nav.dashboard') : t('landingPage.nav.startEarning')}
           </button>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
             <LanguageDropdown up />
             <button
               type="button"
               onClick={toggleDarkMode}
-              aria-label="Toggle light or dark mode"
+              aria-label={t('landingPage.nav.themeAria')}
               style={{
                 height: 40,
                 padding: '0 14px',
@@ -705,7 +729,7 @@ const Landing = () => {
                 cursor: 'pointer',
               }}
             >
-              Light / Dark
+              {t('landingPage.nav.lightDark')}
             </button>
           </div>
         </div>
@@ -772,11 +796,12 @@ const Landing = () => {
           >
             <div style={{ animation: 'tmIn .6s cubic-bezier(.2,.8,.2,1) both' }}>
               <h1 style={{ margin: 0, fontSize: 'clamp(44px, 6.4vw, 88px)', lineHeight: 1, letterSpacing: '-.045em', fontWeight: 300, textWrap: 'balance' }}>
-                Your time has <span className="tm-hl">value.</span>{' '}
-                <span style={{ color: 'var(--muted)' }}>Get rewarded for it.</span>
+                {t('landingPage.hero.titleLead')}
+                <span className="tm-hl">{t('landingPage.hero.titleHighlight')}</span>
+                <span style={{ color: 'var(--muted)' }}>{t('landingPage.hero.titleRest')}</span>
               </h1>
               <p style={{ margin: '28px 0 0', fontSize: 'clamp(16px, 1.4vw, 18px)', lineHeight: 1.6, color: 'var(--muted)', maxWidth: '31em', textWrap: 'pretty' }}>
-                Complete offers, surveys and tasks to earn real money. Cash out from $5 to PayPal, crypto or gift cards.
+                {t('landingPage.hero.subtitle')}
               </p>
 
               <div className="tm-ctas" style={{ marginTop: 36, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -798,7 +823,7 @@ const Landing = () => {
                     cursor: 'pointer',
                   }}
                 >
-                  {currentUser ? 'Go to dashboard' : 'Start earning'}
+                  {currentUser ? t('landingPage.hero.goToDashboard') : t('landingPage.hero.startEarning')}
                   <span style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--accent)', color: '#0A1224', display: 'grid', placeItems: 'center' }}>
                     <ArrowRightIcon size={15} />
                   </span>
@@ -822,13 +847,13 @@ const Landing = () => {
                       cursor: 'pointer',
                     }}
                   >
-                    Log in
+                    {t('landingPage.hero.login')}
                   </button>
                 )}
               </div>
 
               <p style={{ margin: '16px 0 0', fontSize: 13.5, color: 'var(--muted)' }}>
-                Free to join. No credit card.
+                {t('landingPage.hero.freeNote')}
               </p>
             </div>
 
@@ -836,7 +861,7 @@ const Landing = () => {
           </div>
 
           {/* TRUST STATS RULER */}
-          <div aria-label="Why members trust TaskMint" style={{ position: 'relative', maxWidth: 1280, margin: '0 auto', padding: 'clamp(40px, 5vw, 64px) clamp(20px, 4vw, 48px) clamp(72px, 9vw, 112px)' }}>
+          <div aria-label={t('landingPage.trust.ariaLabel')} style={{ position: 'relative', maxWidth: 1280, margin: '0 auto', padding: 'clamp(40px, 5vw, 64px) clamp(20px, 4vw, 48px) clamp(72px, 9vw, 112px)' }}>
             <div style={{ borderTop: '1px solid var(--line)', borderBottom: '1px solid var(--line)', overflow: 'hidden' }}>
               <div
                 style={{
@@ -848,9 +873,9 @@ const Landing = () => {
                 }}
               />
               <div className="tm-trust" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', marginLeft: -1 }}>
-                {trustStats.map((t) => (
+                {trustStats.map((stat) => (
                   <div
-                    key={t.id}
+                    key={stat.id}
                     data-reveal=""
                     className="tm-trust-i"
                     style={{ padding: '18px 24px 30px', borderLeft: '1px solid var(--line-2)', display: 'flex', flexDirection: 'column', gap: 16 }}
@@ -869,10 +894,10 @@ const Landing = () => {
                       <span style={{ color: 'var(--accent-ink)', display: 'flex' }}>
                         <CheckBadgeIcon />
                       </span>
-                      {t.k}
+                      {stat.k}
                     </div>
                     <div
-                      data-stat={t.id}
+                      data-stat={stat.id}
                       style={{
                         fontSize: 'clamp(28px, 2.6vw, 36px)',
                         fontWeight: 300,
@@ -881,9 +906,9 @@ const Landing = () => {
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
-                      {t.big}
+                      {stat.big}
                     </div>
-                    <div style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--muted)' }}>{t.small}</div>
+                    <div style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--muted)' }}>{stat.small}</div>
                   </div>
                 ))}
               </div>
@@ -908,18 +933,19 @@ const Landing = () => {
           >
             <div style={{ position: 'sticky', top: 110 }}>
               <div style={{ font: "400 12px 'JetBrains Mono', monospace", color: 'var(--muted)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
-                How it works
+                {t('landingPage.howItWorks.eyebrow')}
               </div>
               <h2 data-reveal="" style={{ margin: '20px 0 0', fontSize: 'clamp(36px, 4.6vw, 60px)', lineHeight: 1.02, letterSpacing: '-.04em', fontWeight: 300, textWrap: 'balance' }}>
-                Three steps to your <span className="tm-hl">first payout.</span>
+                {t('landingPage.howItWorks.titleLead')}
+                <span className="tm-hl">{t('landingPage.howItWorks.titleHighlight')}</span>
               </h2>
               <p style={{ margin: '22px 0 0', fontSize: 15.5, lineHeight: 1.6, color: 'var(--muted)', maxWidth: '24em' }}>
-                No credit card, no deposit, no hidden steps.
+                {t('landingPage.howItWorks.subtitle')}
               </p>
             </div>
 
             <ol style={{ listStyle: 'none', margin: 0, padding: '24px 0 0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '12px 0', alignItems: 'center' }}>
-              {STEPS_DATA.map((s) => (
+              {stepsData.map((s) => (
                 <li
                   key={s.n}
                   data-reveal=""
@@ -967,7 +993,7 @@ const Landing = () => {
                           fontFamily: 'inherit',
                         }}
                       >
-                        Start now <ArrowRightIcon size={15} />
+                        {t('landingPage.howItWorks.step2Cta')} <ArrowRightIcon size={15} />
                       </button>
                     )}
                   </div>
@@ -999,14 +1025,15 @@ const Landing = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 24, flexWrap: 'wrap' }}>
               <div>
                 <div style={{ font: "400 12px 'JetBrains Mono', monospace", color: 'var(--muted)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
-                  Ways to earn
+                  {t('landingPage.waysToEarn.eyebrow')}
                 </div>
                 <h2 data-reveal="" style={{ margin: '20px 0 0', fontSize: 'clamp(36px, 4.6vw, 60px)', lineHeight: 1.02, letterSpacing: '-.04em', fontWeight: 300, maxWidth: '12em', textWrap: 'balance' }}>
-                  Pick what <span className="tm-hl">fits your day.</span>
+                  {t('landingPage.waysToEarn.titleLead')}
+                  <span className="tm-hl">{t('landingPage.waysToEarn.titleHighlight')}</span>
                 </h2>
               </div>
               <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: 'var(--muted)', maxWidth: '22em' }}>
-                Every task shows its reward before you start. No guessing.
+                {t('landingPage.waysToEarn.subtitle')}
               </p>
             </div>
 
@@ -1031,20 +1058,20 @@ const Landing = () => {
                   </svg>
                 </div>
                 <div style={{ height: 150, borderRadius: 14, border: '1px solid var(--line-2)', padding: 16, display: 'flex', flexDirection: 'column', gap: 9 }}>
-                  <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>Question 3 of 12</div>
-                  <div style={{ fontSize: 14 }}>How often do you shop online?</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{t('landingPage.waysToEarn.surveyQLabel')}</div>
+                  <div style={{ fontSize: 14 }}>{t('landingPage.waysToEarn.surveyQ')}</div>
                   <div style={{ height: 28, borderRadius: 100, border: '1px solid var(--line-2)', padding: '0 12px', display: 'flex', alignItems: 'center', fontSize: 12, color: 'var(--muted)' }}>
-                    Every week
+                    {t('landingPage.waysToEarn.surveyOpt1')}
                   </div>
                   <div style={{ height: 28, borderRadius: 100, border: '1px solid var(--accent)', padding: '0 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 }}>
-                    A few times a month
+                    {t('landingPage.waysToEarn.surveyOpt2')}
                     <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)' }} />
                   </div>
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 22, fontWeight: 400, letterSpacing: '-.02em' }}>Surveys</h3>
+                  <h3 style={{ margin: 0, fontSize: 22, fontWeight: 400, letterSpacing: '-.02em' }}>{t('landingPage.waysToEarn.surveysTitle')}</h3>
                   <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)', textWrap: 'pretty' }}>
-                    Share your opinion with research companies. Short questionnaires you can finish on your phone.
+                    {t('landingPage.waysToEarn.surveysBody')}
                   </p>
                 </div>
               </article>
@@ -1074,8 +1101,8 @@ const Landing = () => {
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                     <div style={{ width: 42, height: 42, borderRadius: 12, border: '1px dashed rgba(244,241,234,.14)' }} />
                     <div>
-                      <div style={{ fontSize: 14 }}>Reach level 20</div>
-                      <div style={{ fontSize: 11.5, color: '#8A93A8', marginTop: 2 }}>Puzzle game · 3 goals</div>
+                      <div style={{ fontSize: 14 }}>{t('landingPage.waysToEarn.gameTitle')}</div>
+                      <div style={{ fontSize: 11.5, color: '#8A93A8', marginTop: 2 }}>{t('landingPage.waysToEarn.gameMeta')}</div>
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 40 }}>
@@ -1084,14 +1111,14 @@ const Landing = () => {
                     ))}
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: '#8A93A8' }}>
-                    <span>Level 14 / 20</span>
+                    <span>{t('landingPage.waysToEarn.gameProgress')}</span>
                     <span style={{ fontFamily: "'JetBrains Mono', monospace", color: '#C9A86A' }}>+$4.20</span>
                   </div>
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 22, fontWeight: 500, letterSpacing: '-.02em' }}>Apps &amp; games</h3>
+                  <h3 style={{ margin: 0, fontSize: 22, fontWeight: 500, letterSpacing: '-.02em' }}>{t('landingPage.waysToEarn.appsTitle')}</h3>
                   <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--on-fill-mu)', textWrap: 'pretty' }}>
-                    Install a new app or game, reach the listed goals and get paid for each milestone you complete.
+                    {t('landingPage.waysToEarn.appsBody')}
                   </p>
                 </div>
               </article>
@@ -1123,13 +1150,13 @@ const Landing = () => {
                         <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
                           <path d="M12 2 15 8.5l7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8Z" />
                         </svg>
-                        Top reward
+                        {t('landingPage.waysToEarn.topReward')}
                       </span>
-                      <div style={{ fontSize: 14, marginTop: 10 }}>Open a free account</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>Partner offer · about 10 min</div>
+                      <div style={{ fontSize: 14, marginTop: 10 }}>{t('landingPage.waysToEarn.offerTitle')}</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>{t('landingPage.waysToEarn.offerMeta')}</div>
                     </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>You earn</div>
+                    <div style={{ textAlign: 'end' }}>
+                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>{t('landingPage.waysToEarn.youEarn')}</div>
                       <div style={{ fontSize: 34, fontWeight: 300, letterSpacing: '-.04em', lineHeight: 1.05, color: 'var(--accent-ink)' }}>$75.00</div>
                     </div>
                   </div>
@@ -1138,21 +1165,21 @@ const Landing = () => {
                       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                         <path d="m5 12 5 5 9-10" />
                       </svg>
-                      Sign up
+                      {t('landingPage.waysToEarn.chipSignUp')}
                     </span>
                     <span className="tmh-chip ok">
                       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                         <path d="m5 12 5 5 9-10" />
                       </svg>
-                      Verify
+                      {t('landingPage.waysToEarn.chipVerify')}
                     </span>
-                    <span className="tmh-chip">Reward credited</span>
+                    <span className="tmh-chip">{t('landingPage.waysToEarn.chipCredited')}</span>
                   </div>
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 22, fontWeight: 400, letterSpacing: '-.02em' }}>Featured offers</h3>
+                  <h3 style={{ margin: 0, fontSize: 22, fontWeight: 400, letterSpacing: '-.02em' }}>{t('landingPage.waysToEarn.featuredTitle')}</h3>
                   <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)', textWrap: 'pretty' }}>
-                    The highest rewards on TaskMint. Partner offers such as free trials and sign-ups can pay $50 or more, hand-picked and clearly explained.
+                    {t('landingPage.waysToEarn.featuredBody')}
                   </p>
                 </div>
               </article>
@@ -1175,17 +1202,18 @@ const Landing = () => {
           >
             <div>
               <div style={{ font: "400 12px 'JetBrains Mono', monospace", color: 'var(--muted)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
-                Where the money comes from
+                {t('landingPage.moneySource.eyebrow')}
               </div>
               <h2 data-reveal="" style={{ margin: '20px 0 0', fontSize: 'clamp(36px, 4.6vw, 60px)', lineHeight: 1.02, letterSpacing: '-.04em', fontWeight: 300, textWrap: 'balance' }}>
-                Companies pay to reach <span className="tm-hl">new users.</span>{' '}
-                <span style={{ color: 'var(--muted)' }}>We pass most of it to you.</span>
+                {t('landingPage.moneySource.titleLead')}
+                <span className="tm-hl">{t('landingPage.moneySource.titleHighlight')}</span>
+                <span style={{ color: 'var(--muted)' }}>{t('landingPage.moneySource.titleRest')}</span>
               </h2>
               <p style={{ margin: '28px 0 0', fontSize: 16, lineHeight: 1.7, color: 'var(--muted)', maxWidth: '32em', textWrap: 'pretty' }}>
-                Apps, games and research firms spend money on advertising to find new users and opinions. Instead of paying for ads, they pay TaskMint when a member tries their product or completes a survey. We keep a small share to run the platform, and the rest goes to your balance.
+                {t('landingPage.moneySource.p1')}
               </p>
               <p style={{ margin: '14px 0 0', fontSize: 16, lineHeight: 1.7, color: 'var(--ink)', maxWidth: '32em' }}>
-                TaskMint is free to join and will never ask you to pay.
+                {t('landingPage.moneySource.p2')}
               </p>
             </div>
 
@@ -1204,12 +1232,12 @@ const Landing = () => {
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', font: "400 11.5px 'JetBrains Mono', monospace", letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--muted)' }}>
-                <span>Reward breakdown</span>
-                <span>Example</span>
+                <span>{t('landingPage.moneySource.cardTitle')}</span>
+                <span>{t('landingPage.moneySource.cardBadge')}</span>
               </div>
               <div style={{ margin: '18px 0', borderTop: '1px dashed var(--line)' }} />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                {FLOW_DATA.map((f) => (
+                {flowData.map((f) => (
                   <div key={f.n} style={{ display: 'grid', gridTemplateColumns: '32px minmax(0, 1fr)', gap: 14, alignItems: 'start' }}>
                     <span style={{ width: 32, height: 32, borderRadius: 9, border: `1px solid ${f.bd}`, color: f.fg, display: 'grid', placeItems: 'center', font: "500 11px 'JetBrains Mono', monospace" }}>
                       {f.n}
@@ -1227,7 +1255,7 @@ const Landing = () => {
                   TaskMint
                 </div>
                 <div style={{ flex: 1, borderRadius: 10, background: 'var(--accent)', color: '#0A1224', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 14px', fontSize: 13, fontWeight: 500 }}>
-                  Your balance
+                  {t('landingPage.moneySource.yourBalance')}
                   <span style={{ display: 'flex' }}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                       <rect x="3" y="3" width="18" height="18" rx="5" />
@@ -1237,7 +1265,7 @@ const Landing = () => {
                 </div>
               </div>
               <div style={{ marginTop: 12, fontSize: 12, color: 'var(--faint)' }}>
-                Illustration only. The exact share depends on the task.
+                {t('landingPage.moneySource.disclaimer')}
               </div>
             </div>
           </div>
@@ -1258,17 +1286,18 @@ const Landing = () => {
           >
             <div>
               <div style={{ font: "400 12px 'JetBrains Mono', monospace", color: 'var(--muted)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
-                Payout options
+                {t('landingPage.payouts.eyebrow')}
               </div>
               <h2 data-reveal="" style={{ margin: '20px 0 0', fontSize: 'clamp(32px, 3.8vw, 48px)', lineHeight: 1.05, letterSpacing: '-.04em', fontWeight: 300 }}>
-                Paid out fast, <span className="tm-hl">in the way you choose.</span>
+                {t('landingPage.payouts.titleLead')}
+                <span className="tm-hl">{t('landingPage.payouts.titleHighlight')}</span>
               </h2>
               <div style={{ marginTop: 26, display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 'clamp(44px, 5vw, 64px)', fontWeight: 300, letterSpacing: '-.04em', lineHeight: 1, color: 'var(--accent-ink)' }}>$5</span>
-                <span style={{ fontSize: 17, color: 'var(--ink)' }}>minimum cash out</span>
+                <span style={{ fontSize: 17, color: 'var(--ink)' }}>{t('landingPage.payouts.minCashout')}</span>
               </div>
               <p style={{ margin: '16px 0 0', fontSize: 15.5, lineHeight: 1.65, color: 'var(--muted)', maxWidth: '28em' }}>
-                Choose PayPal, crypto or a gift card. Some payout methods may have a small fee, which is always shown before you confirm.
+                {t('landingPage.payouts.body')}
               </p>
             </div>
 
@@ -1294,10 +1323,11 @@ const Landing = () => {
           />
           <div style={{ position: 'relative', maxWidth: 1280, margin: '0 auto', padding: 'clamp(80px, 10vw, 136px) clamp(20px, 4vw, 48px)' }}>
             <div style={{ font: "400 12px 'JetBrains Mono', monospace", color: 'var(--muted)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
-              Member benefits
+              {t('landingPage.benefits.eyebrow')}
             </div>
             <h2 data-reveal="" style={{ margin: '20px 0 0', fontSize: 'clamp(36px, 4.6vw, 60px)', lineHeight: 1.02, letterSpacing: '-.04em', fontWeight: 300, maxWidth: '13em', textWrap: 'balance' }}>
-              The more you use TaskMint, the more it <span className="tm-hl">gives back.</span>
+              {t('landingPage.benefits.titleLead')}
+              <span className="tm-hl">{t('landingPage.benefits.titleHighlight')}</span>
             </h2>
 
             <div style={{ marginTop: 56, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
@@ -1320,9 +1350,9 @@ const Landing = () => {
                 }}
               >
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.02em' }}>VIP levels</h3>
+                  <h3 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.02em' }}>{t('landingPage.benefits.vipTitle')}</h3>
                   <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)', maxWidth: '26em' }}>
-                    Earn XP with every completed task. Higher levels unlock bonus rewards on your earnings.
+                    {t('landingPage.benefits.vipBody')}
                   </p>
                 </div>
                 <div>
@@ -1341,10 +1371,10 @@ const Landing = () => {
                     ))}
                   </div>
                   <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', font: "400 11.5px 'JetBrains Mono', monospace", color: 'var(--muted)' }}>
-                    <span>Bronze</span>
-                    <span>Silver</span>
-                    <span style={{ color: 'var(--accent-ink)' }}>Gold</span>
-                    <span>Platinum</span>
+                    <span>{t('landingPage.benefits.bronze')}</span>
+                    <span>{t('landingPage.benefits.silver')}</span>
+                    <span style={{ color: 'var(--accent-ink)' }}>{t('landingPage.benefits.gold')}</span>
+                    <span>{t('landingPage.benefits.platinum')}</span>
                   </div>
                 </div>
               </article>
@@ -1377,7 +1407,7 @@ const Landing = () => {
                         borderRadius: '50%',
                         border: '1px solid var(--line)',
                         background: 'var(--bg)',
-                        marginRight: -10,
+                        marginInlineEnd: -10,
                         display: 'grid',
                         placeItems: 'center',
                         fontSize: 13,
@@ -1393,7 +1423,7 @@ const Landing = () => {
                       height: 44,
                       borderRadius: '50%',
                       border: '1px dashed var(--accent)',
-                      marginLeft: 22,
+                      marginInlineStart: 22,
                       display: 'grid',
                       placeItems: 'center',
                       color: 'var(--accent-ink)',
@@ -1405,9 +1435,9 @@ const Landing = () => {
                   </div>
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.02em' }}>Referral</h3>
+                  <h3 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.02em' }}>{t('landingPage.benefits.referralTitle')}</h3>
                   <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)' }}>
-                    Invite friends with your link and earn a share of what they make.
+                    {t('landingPage.benefits.referralBody')}
                   </p>
                 </div>
               </article>
@@ -1430,8 +1460,8 @@ const Landing = () => {
                   gap: 32,
                 }}
               >
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6, paddingRight: 32 }}>
-                  {STREAK_DAYS.map((l, i) => (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6, paddingInlineEnd: 32 }}>
+                  {streakDays.map((l, i) => (
                     <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7 }}>
                       <div
                         style={{
@@ -1447,9 +1477,9 @@ const Landing = () => {
                   ))}
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.02em' }}>Daily bonus</h3>
+                  <h3 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.02em' }}>{t('landingPage.benefits.dailyTitle')}</h3>
                   <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)' }}>
-                    Log in each day and complete a task to claim a daily reward.
+                    {t('landingPage.benefits.dailyBody')}
                   </p>
                 </div>
               </article>
@@ -1474,9 +1504,9 @@ const Landing = () => {
                 }}
               >
                 <div style={{ flex: '1 1 240px' }}>
-                  <h3 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.02em' }}>Leaderboard &amp; prizes</h3>
+                  <h3 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.02em' }}>{t('landingPage.benefits.lbTitle')}</h3>
                   <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)', maxWidth: '22em' }}>
-                    Every task you complete moves you up the ranks. Top earners win extra prizes.
+                    {t('landingPage.benefits.lbBody')}
                   </p>
                   <button
                     type="button"
@@ -1497,12 +1527,12 @@ const Landing = () => {
                       fontFamily: 'inherit',
                     }}
                   >
-                    {currentUser ? 'View leaderboard' : 'Join and climb the ranks'} <ArrowRightIcon size={15} />
+                    {currentUser ? t('landingPage.benefits.lbCtaAuth') : t('landingPage.benefits.lbCtaGuest')} <ArrowRightIcon size={15} />
                   </button>
                 </div>
 
                 {/* Example rows for the design (real leaderboard requires auth) */}
-                <div className="tmh-lb" aria-label="Leaderboard example">
+                <div className="tmh-lb" aria-label={t('landingPage.benefits.lbTitle')}>
                   <div className="tmh-lb-row">
                     <span style={{ font: "500 12px 'JetBrains Mono', monospace", color: 'var(--accent-ink)' }}>01</span>
                     <span style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--accent)', color: '#0A1224', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 600 }}>K</span>
@@ -1521,7 +1551,7 @@ const Landing = () => {
                     <span>Nora P.</span>
                     <b style={{ font: "500 13px 'JetBrains Mono', monospace" }}>$298.75</b>
                   </div>
-                  <div style={{ padding: '8px 0 4px', fontSize: 11.5, color: 'var(--faint)' }}>Example</div>
+                  <div style={{ padding: '8px 0 4px', fontSize: 11.5, color: 'var(--faint)' }}>{t('landingPage.benefits.lbExample')}</div>
                 </div>
               </article>
             </div>
@@ -1545,15 +1575,16 @@ const Landing = () => {
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, font: "400 12px 'JetBrains Mono', monospace", color: 'var(--muted)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
                   <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)', animation: 'tmPulse 2s ease-in-out infinite' }} />
-                  Payout feed
+                  {t('landingPage.feed.eyebrow')}
                 </div>
                 <h2 data-reveal="" style={{ margin: '20px 0 0', fontSize: 'clamp(36px, 4.6vw, 60px)', lineHeight: 1.02, letterSpacing: '-.04em', fontWeight: 300, textWrap: 'balance' }}>
-                  Recent <span className="tm-hl">{hasWithdrawalsOnly ? 'payouts.' : 'activity.'}</span>
+                  {t('landingPage.feed.titleLead')}
+                  <span className="tm-hl">{hasWithdrawalsOnly ? t('landingPage.feed.titlePayouts') : t('landingPage.feed.titleActivity')}</span>
                 </h2>
                 <p style={{ margin: '22px 0 0', fontSize: 15.5, lineHeight: 1.65, color: 'var(--muted)', maxWidth: '26em' }}>
                   {hasWithdrawalsOnly
-                    ? 'Live member payouts processed across TaskMint in real time.'
-                    : 'Live member rewards and payouts across TaskMint in real time.'}
+                    ? t('landingPage.feed.subPayouts')
+                    : t('landingPage.feed.subActivity')}
                 </p>
               </div>
 
@@ -1604,21 +1635,21 @@ const Landing = () => {
           >
             <div>
               <div style={{ font: "400 12px 'JetBrains Mono', monospace", color: 'var(--muted)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
-                FAQ
+                {t('landingPage.faq.eyebrow')}
               </div>
               <h2 data-reveal="" style={{ margin: '20px 0 0', fontSize: 'clamp(36px, 4.6vw, 60px)', lineHeight: 1.02, letterSpacing: '-.04em', fontWeight: 300 }}>
-                Questions, answered.
+                {t('landingPage.faq.title')}
               </h2>
               <p style={{ margin: '22px 0 0', fontSize: 15.5, lineHeight: 1.6, color: 'var(--muted)' }}>
-                Can’t find what you need?{' '}
+                {t('landingPage.faq.subPrefix')}
                 <Link to="/faq" style={{ color: 'var(--ink)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
-                  See all questions on our FAQ page
+                  {t('landingPage.faq.subLink')}
                 </Link>
               </p>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {DEFAULT_FAQS.map((f, i) => {
+              {defaultFaqs.map((f, i) => {
                 const isOpen = openFaq === i;
                 return (
                   <div
@@ -1711,8 +1742,9 @@ const Landing = () => {
             }}
           >
             <h2 data-reveal="" style={{ margin: 0, fontSize: 'clamp(44px, 6.6vw, 96px)', lineHeight: 1.1, letterSpacing: '-.03em', fontWeight: 300, maxWidth: '10em', textWrap: 'balance' }}>
-              Start earning <span className="tm-hl">in minutes.</span>{' '}
-              <span style={{ color: 'var(--muted)' }}>It’s free.</span>
+              {t('landingPage.cta.titleLead')}
+              <span className="tm-hl">{t('landingPage.cta.titleHighlight')}</span>
+              <span style={{ color: 'var(--muted)' }}>{t('landingPage.cta.titleRest')}</span>
             </h2>
             <button
               type="button"
@@ -1734,7 +1766,7 @@ const Landing = () => {
                 fontFamily: 'inherit',
               }}
             >
-              {currentUser ? 'Go to dashboard' : 'Start earning for free'}
+              {currentUser ? t('landingPage.cta.btnAuth') : t('landingPage.cta.btnGuest')}
               <span style={{ width: 40, height: 40, borderRadius: '50%', background: '#0A1224', color: 'var(--fill)', display: 'grid', placeItems: 'center' }}>
                 <ArrowRightIcon size={16} />
               </span>
@@ -1757,40 +1789,40 @@ const Landing = () => {
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <img src={logoSrc} alt="TaskMint" width="140" height="26" style={{ display: 'block', width: 140, height: 'auto' }} />
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>Complete tasks. Earn rewards.</p>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>{t('landingPage.footer.tagline')}</p>
           </div>
 
-          <nav aria-label="Quick links" style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, alignItems: 'flex-start' }}>
+          <nav aria-label={t('landingPage.footer.quickLinks')} style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, alignItems: 'flex-start' }}>
             <div style={{ font: "400 11.5px 'JetBrains Mono', monospace", textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--ink)' }}>
-              Quick Links
+              {t('landingPage.footer.quickLinks')}
             </div>
             <a href="#signup" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
-              Home
+              {t('landingPage.footer.home')}
             </a>
             <button type="button" onClick={() => openAuthOrDashboard('register', '/dashboard/earn')} style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}>
-              Earn
+              {t('landingPage.footer.earn')}
             </button>
             <button type="button" onClick={() => openAuthOrDashboard('register', '/dashboard/leaderboard')} style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}>
-              Leaderboard
+              {t('landingPage.footer.leaderboard')}
             </button>
             <button type="button" onClick={() => openAuthOrDashboard('register', '/dashboard/affiliates')} style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}>
-              Affiliates
+              {t('landingPage.footer.affiliates')}
             </button>
             <button type="button" onClick={() => openAuthOrDashboard('register', '/dashboard/wallet')} style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}>
-              Withdraw
+              {t('landingPage.footer.withdraw')}
             </button>
             <button type="button" onClick={() => openAuthOrDashboard('register', '/dashboard/daily-bonus')} style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}>
-              Daily Bonus
+              {t('landingPage.footer.dailyBonus')}
             </button>
           </nav>
 
-          <nav aria-label="Resources" style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14 }}>
+          <nav aria-label={t('landingPage.footer.resources')} style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14 }}>
             <div style={{ font: "400 11.5px 'JetBrains Mono', monospace", textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--ink)' }}>
-              Resources
+              {t('landingPage.footer.resources')}
             </div>
-            <a href="#ways-to-earn">Features</a>
-            <Link to="/faq">FAQ</Link>
-            <a href={`mailto:${CONTACT_EMAIL}`}>Support</a>
+            <a href="#ways-to-earn">{t('landingPage.footer.features')}</a>
+            <Link to="/faq">{t('landingPage.footer.faq')}</Link>
+            <a href={`mailto:${CONTACT_EMAIL}`}>{t('landingPage.footer.support')}</a>
             <a href={`mailto:${CONTACT_EMAIL}`} style={{ color: 'var(--ink)' }}>
               {CONTACT_EMAIL}
             </a>
@@ -1798,12 +1830,13 @@ const Landing = () => {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14 }}>
             <div style={{ font: "400 11.5px 'JetBrains Mono', monospace", textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--ink)' }}>
-              Leaderboard
+              {t('landingPage.footer.lbHeading')}
             </div>
             <div style={{ fontSize: 20, lineHeight: 1.25, letterSpacing: '-.02em', color: 'var(--ink)' }}>
-              Will You Be The Next <span className="tm-hl">Top Earner?</span>
+              {t('landingPage.footer.lbTitleLead')}
+              <span className="tm-hl">{t('landingPage.footer.lbTitleHighlight')}</span>
             </div>
-            <p style={{ margin: 0, lineHeight: 1.6 }}>Complete tasks, climb the ranks, and win prizes.</p>
+            <p style={{ margin: 0, lineHeight: 1.6 }}>{t('landingPage.footer.lbDesc')}</p>
             <button
               type="button"
               onClick={() => openAuthOrDashboard('register', '/dashboard/leaderboard')}
@@ -1820,7 +1853,7 @@ const Landing = () => {
                 cursor: 'pointer',
               }}
             >
-              View leaderboard
+              {t('landingPage.footer.lbBtn')}
             </button>
           </div>
         </div>
@@ -1839,19 +1872,19 @@ const Landing = () => {
             fontSize: 12.5,
           }}
         >
-          <span>© {new Date().getFullYear()} TaskMint</span>
-          <Link to="/terms-of-use">Terms of Service</Link>
-          <Link to="/privacy-policy">Privacy Policy</Link>
-          <Link to="/cookie-policy">Cookie Policy</Link>
+          <span>{t('landingPage.footer.copyright', { year: new Date().getFullYear() })}</span>
+          <Link to="/terms-of-use">{t('landingPage.footer.terms')}</Link>
+          <Link to="/privacy-policy">{t('landingPage.footer.privacy')}</Link>
+          <Link to="/cookie-policy">{t('landingPage.footer.cookies')}</Link>
           <button
             type="button"
             onClick={openCookieSettings}
             style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}
           >
-            Cookie Settings
+            {t('landingPage.footer.cookieSettings')}
           </button>
-          <Link to="/affiliate-policy">Affiliate Policy</Link>
-          <Link to="/impressum">Legal Notice</Link>
+          <Link to="/affiliate-policy">{t('landingPage.footer.affiliatePolicy')}</Link>
+          <Link to="/impressum">{t('landingPage.footer.legalNotice')}</Link>
         </div>
       </footer>
 
