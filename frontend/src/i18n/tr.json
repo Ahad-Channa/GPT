@@ -727,6 +727,7 @@
     "bookCardShippingLine2": "Adrese Teslimat"
   },
   "profile": {
+    "txCashSpin": "Cash Spin",
     "avatarShop": "Avatar Mağazası",
     "avatarShopSubtitle": "Profilinizi benzersiz ve özel avatarlarla özelleştirin.",
     "myAvatars": "Avatarlarım",
@@ -1511,5 +1512,32 @@
     "hideDetails": "Ayrıntıları gizle",
     "save": "Tercihleri Kaydet",
     "acceptAll": "Tümünü Kabul Et"
+  },
+  "spin": {
+    "eyebrow": "Kazan ve çevir",
+    "sub": "Tekliflerden kazandığın her {{amount}} için 1 çevirme hakkı alırsın. Kazandığın tutar bakiyene eklenir.",
+    "upTo": "Kazanabileceğin en yüksek ödül",
+    "unavailable": "Cash Spin şu anda kullanılamıyor.",
+    "sound": "Ses",
+    "open": "Kasayı aç",
+    "opening": "Açılıyor…",
+    "debt": "Bir teklif iptal edildiği için çevirme hakların silindi. Tekrar çevirmek için onları geri kazan.",
+    "progress": "Sonraki çevirme hakkın için {{amount}} daha kazan.",
+    "expiryRule": "Çevirme hakları 30 gün sonra sona erer.",
+    "youWon": "Kazandın",
+    "added": "Tutar bakiyene eklendi.",
+    "onHold": "Tutar beklemede ve {{days}} gün içinde bakiyene eklenecek.",
+    "collect": "{{amount}} al",
+    "error": "Çevirme başarısız oldu. Lütfen tekrar dene.",
+    "common": "Yaygın",
+    "rare": "Nadir",
+    "gold": "Efsanevi",
+    "jackpot": "Jackpot",
+    "yourSpins": "Çevirme hakların: {{count}}",
+    "yourSpins_one": "Çevirme hakların: {{count}}",
+    "yourSpins_other": "Çevirme hakların: {{count}}",
+    "expiring": "{{count}} çevirme hakkı {{date}} tarihinde sona erer.",
+    "expiring_one": "{{count}} çevirme hakkı {{date}} tarihinde sona erer.",
+    "expiring_other": "{{count}} çevirme hakkı {{date}} tarihinde sona erer."
   }
 }

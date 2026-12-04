@@ -20,6 +20,7 @@ const UserActivityLog = require('../models/UserActivityLog');
 const adminFirebase = require('../config/firebase');
 const { verifyToken } = require('../middlewares/authMiddleware');
 const { requireAdmin, requirePrimaryAdmin, requirePermission } = require('../middlewares/adminMiddleware');
+const { SPIN_REWARDS, averageSpinCoins, resolveSpinConfig, validateSpinWeights } = require('../utils/cashSpin');
 const notify = require('../utils/notify');
 const { buildChargebackNotification } = require('../services/notifications/offerRewardMessage');
 const { notifyAdmins } = require('../utils/adminNotify');
@@ -614,6 +615,53 @@ const createLog = async (adminId, action, targetUserId, details) => {
     console.error('Failed to create AdminLog:', error);
   }
 };
+
+// ----------------------------------------------------
+// CASH SPIN SETTINGS
+// ----------------------------------------------------
+const cashSpinView = (settings) => {
+  const config = resolveSpinConfig(settings);
+  return {
+    enabled: config.enabled,
+    startAt: config.startAt,
+    weights: config.weights,
+    rewards: SPIN_REWARDS,
+    averageCoins: averageSpinCoins(config.weights),
+  };
+};
+
+router.get('/cash-spin', requirePrimaryAdmin, async (req, res) => {
+  try {
+    res.json({ success: true, cashSpin: cashSpinView(await Settings.getSingleton()) });
+  } catch (error) {
+    console.error('[GET /api/admin/cash-spin] Error:', error);
+    res.status(500).json({ success: false, error: 'Failed to load Cash Spin settings' });
+  }
+});
+
+router.put('/cash-spin', requirePrimaryAdmin, async (req, res) => {
+  try {
+    const { enabled, weights } = req.body || {};
+    if (typeof enabled !== 'boolean') {
+      return res.status(400).json({ success: false, error: 'enabled must be true or false' });
+    }
+    const weightError = validateSpinWeights(weights);
+    if (weightError) return res.status(400).json({ success: false, error: weightError });
+
+    const settings = await Settings.getSingleton();
+    const startAt = settings.cashSpin?.startAt || (enabled ? new Date() : null);
+    settings.cashSpin = { enabled, weights, startAt };
+    await settings.save();
+
+    const admin = await User.findOne({ firebaseUid: req.user.uid }).select('_id');
+    await createLog(admin?._id, 'UPDATE_CASH_SPIN', null, { enabled, weights });
+
+    res.json({ success: true, cashSpin: cashSpinView(settings) });
+  } catch (error) {
+    console.error('[PUT /api/admin/cash-spin] Error:', error);
+    res.status(500).json({ success: false, error: 'Failed to save Cash Spin settings' });
+  }
+});
 
 // ----------------------------------------------------
 // USERS SECTION

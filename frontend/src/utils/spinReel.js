@@ -1,0 +1,112 @@
+// The Cash Spin reel from the designer's page. It only SHOWS a result: the
+// amount always comes from the server (POST /api/spin).
+
+export const SPIN_MS = 6400;
+const CARDS = 64;
+export const WIN_AT = 55;
+
+export const coinsToUsd = (coins) => coins / 1000;
+
+export const spinTier = (coins) => (coins >= 50000 ? 'jackpot' : coins >= 10000 ? 'gold' : coins >= 1000 ? 'rare' : 'common');
+
+export const isShiny = (tier) => tier === 'gold' || tier === 'jackpot';
+
+export const CASH_ICON = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><rect x="5" y="13" width="38" height="22" rx="4"/><circle cx="24" cy="24" r="5"/><path d="M11 19v10M37 19v10" stroke-linecap="round"/></svg>';
+
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const cardHtml = (coins, money, tierName) => {
+  const tier = spinTier(coins);
+  const icon = tier === 'common' ? `<span class="ico">${CASH_ICON}</span>` : '<span class="ico coin"></span>';
+  const sparks = '<i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i>';
+  const extra = tier === 'jackpot'
+    ? `<span class="jfoil"></span><span class="jface"></span>${sparks}`
+    : tier === 'gold' ? `<span class="glow"></span>${sparks}` : '';
+  return `<div class="card ${tier}">${extra}<span class="tier">${escapeHtml(tierName(tier))}</span>${icon}<span class="amt">${escapeHtml(money(coins))}</span></div>`;
+};
+
+// Filler cards show rare and legendary rewards more often than they are won
+// (the designer's look). These weights have nothing to do with the real odds.
+const showWeight = (coins) => ({ common: 7, rare: 5, gold: 3, jackpot: 1.6 })[spinTier(coins)];
+
+const pickShown = (rewards) => {
+  let x = Math.random() * rewards.reduce((sum, coins) => sum + showWeight(coins), 0);
+  for (const coins of rewards) {
+    x -= showWeight(coins);
+    if (x <= 0) return coins;
+  }
+  return rewards[0];
+};
+
+// A new random row of cards around the won amount.
+export const buildStrip = ({ rewards, win, money, tierName }) => {
+  const big = rewards.filter((coins) => coins >= 10000);
+  let html = '';
+  for (let i = 0; i < CARDS; i += 1) {
+    let coins;
+    if (i === WIN_AT) coins = win;
+    // "Near miss": a big reward often stops right next to a smaller win.
+    else if (i === WIN_AT + 1 && big.length && !isShiny(spinTier(win)) && Math.random() < 0.55) coins = big[Math.floor(Math.random() * big.length)];
+    else coins = pickShown(rewards);
+    html += cardHtml(coins, money, tierName);
+  }
+  return html;
+};
+
+export const burstHtml = (tier, reduced) => {
+  if (tier === 'common') return '';
+  const count = tier === 'jackpot' ? (reduced ? 24 : 64) : tier === 'gold' ? (reduced ? 18 : 40) : (reduced ? 8 : 18);
+  const coins = tier === 'jackpot' ? 12 : tier === 'gold' ? 8 : 3;
+  const colors = isShiny(tier) ? ['#F5B82E', '#FFE08A', '#FFFFFF', '#E09B12'] : ['#5B5BF6', '#8B5CF6', '#C4B5FD', '#FFFFFF'];
+  let html = '';
+  for (let i = 0; i < count; i += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const radius = 90 + Math.random() * 170;
+    const style = `--x:${(Math.cos(angle) * radius).toFixed(0)}px;--y:${(Math.sin(angle) * radius * 0.8 + 60).toFixed(0)}px;--r:${(Math.random() * 720 - 360).toFixed(0)}deg;--d:${(Math.random() * 0.25).toFixed(2)}s`;
+    html += i < coins ? `<i class="c" style="${style}"></i>` : `<i style="${style};background:${colors[i % colors.length]}"></i>`;
+  }
+  return html;
+};
+
+// Tiny tones made in code (no files).
+export const createSpinSound = () => {
+  let context = null;
+  const beep = (frequency, duration, volume, type = 'triangle', delay = 0) => {
+    if (!context) return;
+    const at = context.currentTime + delay;
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(frequency, at);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(volume, at + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+    osc.connect(gain);
+    gain.connect(context.destination);
+    osc.start(at);
+    osc.stop(at + duration + 0.02);
+  };
+  return {
+    // Must be called from a click, or the browser keeps audio muted.
+    unlock() {
+      if (!context) {
+        try { context = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+      }
+      if (context.state === 'suspended') context.resume();
+    },
+    tick() { beep(1900, 0.03, 0.035, 'square'); },
+    win(tier) {
+      if (tier === 'common') {
+        beep(660, 0.18, 0.06);
+        beep(880, 0.25, 0.05, 'triangle', 0.09);
+        return;
+      }
+      const notes = tier === 'jackpot' ? [523, 659, 784, 1047, 1319, 1568, 2093] : tier === 'gold' ? [523, 659, 784, 1047, 1319] : [587, 740, 880];
+      notes.forEach((f, i) => {
+        beep(f, 0.35, 0.07, 'triangle', i * 0.08);
+        beep(f * 2, 0.2, 0.02, 'sine', i * 0.08);
+      });
+    },
+    close() { context?.close?.(); context = null; },
+  };
+};

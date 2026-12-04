@@ -6,7 +6,7 @@ import { getEarningDisplay, getTransactionLines } from '../../utils/earningDispl
 import {
   FiZap, FiStar, FiUsers, FiArrowDownCircle, FiShield,
   FiTag, FiAward, FiFilter, FiRefreshCw, FiLoader,
-  FiInbox, FiChevronDown, FiChevronLeft, FiChevronRight, FiSettings
+  FiInbox, FiChevronDown, FiChevronLeft, FiChevronRight, FiSettings, FiGift
 } from 'react-icons/fi';
 
 /* ─── Transaction type config ─────────────────────────────────────
@@ -21,6 +21,7 @@ const TX_TYPES = {
   custom_offer_reward:{ label: 'Custom Offer',       icon: FiZap,            color: 'text-indigo-400',  badge: 'badge-indigo',   sign: '+' },
   direct_offer_reward:{ label: 'Direct Offer',       icon: FiZap,            color: 'text-indigo-400',  badge: 'badge-indigo',   sign: '+' },
   daily_bonus:        { label: 'Daily Bonus',         icon: FiStar,           color: 'text-amber-400',   badge: 'badge-amber',    sign: '+' },
+  spin_reward:        { label: 'Cash Spin',           icon: FiGift,           color: 'text-amber-400',   badge: 'badge-amber',    sign: '+' },
   referral_reward:    { label: 'Referral Reward',     icon: FiUsers,          color: 'text-cyan-400',    badge: 'badge-cyan',     sign: '+' },
   withdrawal:         { label: 'Withdrawal',          icon: FiArrowDownCircle,color: 'text-red-400',     badge: 'badge-red',      sign:  '' },
   admin_adjustment:   { label: 'Admin Adjustment',    icon: FiSettings,       color: 'text-orange-400',  badge: 'badge-orange',   sign: '' },
@@ -45,6 +46,7 @@ const FILTER_OPTIONS = [
   { value: 'custom_offer_reward', label: 'Custom Offers' },
   { value: 'direct_offer_reward', label: 'Direct Offers' },
   { value: 'daily_bonus',         label: 'Daily Bonus' },
+  { value: 'spin_reward',         label: 'Cash Spin' },
   { value: 'referral_reward',     label: 'Referrals' },
   { value: 'withdrawal',          label: 'Withdrawals' },
   { value: 'admin_adjustment',    label: 'Adjustments' },

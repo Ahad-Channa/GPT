@@ -239,6 +239,7 @@ export const getBonusFeedDisplay = (tx = {}) => {
       || clean([meta.tier, meta.rank].filter(Boolean).join(' '));
     return { sourceLine: 'VIP', detailLine: level };
   }
+  if (type === 'spin_reward') return { sourceLine: 'Cash Spin', detailLine: '' };
   if (type === 'promo_code') return { sourceLine: 'Bonus Code', detailLine: '' };
   if (type === 'referral_reward') return { sourceLine: 'Affiliate Earnings', detailLine: '' };
   if (type === 'mission_reward') return { sourceLine: 'Mission', detailLine: '' };

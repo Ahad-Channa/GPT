@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import FitText from '../FitText';
 import LanguageToggle from '../LanguageToggle';
 import UserAvatar from '../UserAvatar';
+import useCashSpinEnabled from '../../hooks/useCashSpinEnabled';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -318,6 +319,7 @@ const DailyBonusChip = () => {
 };
 
 const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
+  const spinEnabled = useCashSpinEnabled();
   const { t, i18n } = useTranslation();
   const { isDarkMode } = useTheme();
   const isGerman = i18n.language?.startsWith('de');
@@ -325,6 +327,7 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
   const isFrench = i18n.language?.startsWith('fr');
   const isSpanish = i18n.language?.startsWith('es');
   const isUrdu = i18n.language === 'ur' || i18n.language?.startsWith('ur');
+  const isRussian = i18n.language?.startsWith('ru');
   const isPortuguese = i18n.language?.startsWith('pt');
   const { currentUser, mongoUser, logout, isAdmin } = useAuth();
   const { unreadCount, togglePanel, hasUnreadChat, setHasUnreadChat } = useNotifications();
@@ -686,6 +689,30 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
 
                     <div style={{ width: '100%', height: '1px', background: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)', flexShrink: 0 }} />
 
+                    {spinEnabled && (
+                      <>
+                    {/* Cash Spin */}
+                    <button
+                      onClick={() => { setIsMobileDropdownOpen(false); navigate('/dashboard/cash-spin'); }}
+                      className="text-left hover:opacity-75 transition-opacity flex items-center shrink-0 cursor-pointer w-full bg-transparent border-0 p-0"
+                    >
+                      <span
+                        style={{
+                          fontFamily: '"Bricolage Grotesque", sans-serif',
+                          fontWeight: 700,
+                          fontSize: '15px',
+                          lineHeight: '16px',
+                          color: isDarkMode ? '#FFFFFF' : '#000000',
+                        }}
+                      >
+                        Cash Spin
+                      </span>
+                    </button>
+
+                    <div style={{ width: '100%', height: '1px', background: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)', flexShrink: 0 }} />
+                      </>
+                    )}
+
                     {/* Leaderboard */}
                     <button
                       onClick={() => { setIsMobileDropdownOpen(false); navigate('/dashboard/leaderboard'); }}
@@ -854,7 +881,8 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
         style={{
           width: 'auto',
           height: '20px',
-          gap: (isFrench || isSpanish) ? '24px' : (isGerman ? '32px' : '40px'),
+          // Tighter when the extra Cash Spin link is shown, so it fits.
+          gap: spinEnabled ? '22px' : ((isFrench || isSpanish) ? '24px' : (isGerman ? '32px' : '40px')),
           whiteSpace: 'nowrap',
           opacity: 1,
           transform: 'rotate(0deg)',
@@ -865,6 +893,12 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
         <NavItem path="/dashboard/affiliates" label={t('nav.affiliates')} />
         <NavItem path="/dashboard/wallet" label={t('nav.withdraw')} />
         <DailyBonusChip />
+        {/* On narrower desktops the link moves to the profile menu. */}
+        {spinEnabled && (
+          <div className={isRussian ? 'hidden min-[1440px]:block' : 'hidden xl:block'}>
+            <NavItem path="/dashboard/cash-spin" label="Cash Spin" />
+          </div>
+        )}
       </div>
 
       {/* Group 3: User Actions */}
@@ -1158,6 +1192,37 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
                     </span>
                   </button>
                   <div className="lg:hidden" style={{ width: '100%', height: '1px', background: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)', flexShrink: 0 }} />
+
+                  {spinEnabled && (
+                    <>
+                  {/* Cash Spin */}
+                  <button
+                    onClick={() => { setIsDropdownOpen(false); navigate('/dashboard/cash-spin'); }}
+                    className={`${isRussian ? 'min-[1440px]:hidden' : 'xl:hidden'} text-left hover:opacity-75 transition-opacity flex items-center shrink-0 cursor-pointer w-full`}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      opacity: 1,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: '"Bricolage Grotesque", sans-serif',
+                        fontWeight: 700,
+                        fontStyle: 'normal',
+                        fontSize: '15px',
+                        lineHeight: '16px',
+                        letterSpacing: '0%',
+                        color: isDarkMode ? '#FFFFFF' : '#000000',
+                      }}
+                    >
+                      Cash Spin
+                    </span>
+                  </button>
+                  <div className={`${isRussian ? 'min-[1440px]:hidden' : 'xl:hidden'}`} style={{ width: '100%', height: '1px', background: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)', flexShrink: 0 }} />
+                    </>
+                  )}
 
                   {/* Leaderboard (Mobile only) */}
                   <button
@@ -1618,7 +1683,8 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
                   className="bg-white flex items-center justify-center"
                   style={{
                     width: '267px',
-                    height: '224px',
+                    // A third row of tiles when Cash Spin is on.
+                    height: spinEnabled ? '329px' : '224px',
                     borderRadius: '30px',
                     boxShadow: '0px 12px 40px rgba(0,0,0,0.14)',
                     border: '1px solid #EFECE4',
@@ -1632,7 +1698,7 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
                     className="grid grid-cols-3 justify-items-center items-center"
                     style={{
                       width: '234px',
-                      height: '186px',
+                      height: spinEnabled ? '291px' : '186px',
                       rowGap: '24px',
                       columnGap: '24px',
                       opacity: 1,
@@ -1774,6 +1840,62 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
                         {t('nav.dailyBonus')}
                       </span>
                     </button>
+
+                    {/* Cash Spin */}
+                    {spinEnabled && (
+                    <button
+                      onClick={() => { setMobileMoreOpen(false); navigate('/dashboard/cash-spin'); }}
+                      className="flex flex-col items-center justify-center cursor-pointer border-0 bg-transparent group p-0 shrink-0"
+                      style={{
+                        width: '62px',
+                        height: '81px',
+                        gap: '11px',
+                        opacity: 1,
+                        transform: 'rotate(0deg)',
+                      }}
+                    >
+                      <div
+                        className="group-active:scale-95 transition-transform flex items-center justify-center shrink-0"
+                        style={{
+                          width: '62px',
+                          height: '62px',
+                          gap: '10px',
+                          opacity: 1,
+                          transform: 'rotate(0deg)',
+                          borderRadius: '60px',
+                          padding: '19px',
+                          background: 'rgba(247, 245, 238, 1)',
+                          boxSizing: 'border-box',
+                        }}
+                      >
+                        <FiGift
+                          className="shrink-0"
+                          style={{ width: '24px', height: '24px', color: location.pathname === '/dashboard/cash-spin' ? 'rgba(36, 50, 77, 1)' : 'rgba(134, 134, 134, 1)' }}
+                        />
+                      </div>
+                      <span
+                        style={{
+                          height: '8px',
+                          fontFamily: 'Poppins, sans-serif',
+                          fontWeight: 500,
+                          fontStyle: 'normal',
+                          fontSize: isPl ? '10.5px' : '12px',
+                          lineHeight: '20px',
+                          letterSpacing: isPl ? '-0.02em' : '0%',
+                          textAlign: 'center',
+                          color: location.pathname === '/dashboard/cash-spin' ? 'rgba(36, 50, 77, 1)' : 'rgba(134, 134, 134, 1)',
+                          opacity: 1,
+                          transform: 'rotate(0deg)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        Cash Spin
+                      </span>
+                    </button>
+                    )}
 
                     {/* 3. VIP Status */}
                     <button

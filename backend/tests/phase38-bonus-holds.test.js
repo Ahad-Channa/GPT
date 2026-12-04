@@ -38,6 +38,7 @@ test('bonus holdable types include daily, leaderboard, and vip rewards but exclu
     'daily_bonus',
     'leaderboard_reward',
     'vip_reward',
+    'spin_reward',
   ]);
   for (const bonusType of BONUS_HOLDABLE_TYPES) {
     assert.equal(isBonusHoldableType(bonusType), true);

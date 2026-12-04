@@ -16,6 +16,7 @@ const {
   scrubTransaction,
   sanitizePublicWithdrawal,
 } = require('../utils/earningFeed');
+const { SPIN_FEED_MIN_COINS } = require('../utils/cashSpin');
 
 // ── GET /api/public/user/:id ──────────────────────────────────────────────────
 // Returns a user's public profile data and their recent completed offers.
@@ -146,6 +147,11 @@ router.get('/recent-earnings', async (req, res) => {
           amount: { $gt: 0 },
           // Rewards from test-mode offers are not shown publicly.
           'metadata.testOffer': { $ne: true }
+        },
+        {
+          transactionType: 'spin_reward',
+          status: { $in: FEED_STATUSES },
+          amount: { $gte: SPIN_FEED_MIN_COINS }
         },
         {
           transactionType: 'withdrawal',

@@ -1,0 +1,286 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Navigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import DashboardLayout from '../components/layout/DashboardLayout';
+import { useAuth } from '../contexts/AuthContext';
+import {
+  CASH_ICON, SPIN_MS, WIN_AT, buildStrip, burstHtml, coinsToUsd, createSpinSound, isShiny, spinTier,
+} from '../utils/spinReel';
+import './CashSpin.css';
+
+const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const SOUND_KEY = 'tm-spin-sound';
+
+const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+export default function CashSpin() {
+  const { t, i18n } = useTranslation();
+  const { currentUser, setMongoUser } = useAuth();
+  const language = i18n.resolvedLanguage || i18n.language || 'en';
+
+  const [status, setStatus] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const [phase, setPhase] = useState('idle'); // idle | spinning | done
+  const [prize, setPrize] = useState(null);
+  const [error, setError] = useState('');
+  const [soundOn, setSoundOn] = useState(() => localStorage.getItem(SOUND_KEY) !== 'off');
+
+  const boxRef = useRef(null);
+  const reelRef = useRef(null);
+  const stripRef = useRef(null);
+  const markerRef = useRef(null);
+  const position = useRef(0);
+  const frame = useRef(0);
+  const timer = useRef(0);
+  const sound = useRef(null);
+  const soundOnRef = useRef(soundOn);
+  soundOnRef.current = soundOn;
+
+  const money = useCallback(
+    (coins) => new Intl.NumberFormat(language, { style: 'currency', currency: 'USD' }).format(coinsToUsd(coins)),
+    [language],
+  );
+  const tierName = useCallback((tier) => t(`spin.${tier}`), [t]);
+
+  const loadStatus = useCallback(async () => {
+    if (!currentUser) return;
+    try {
+      const token = await currentUser.getIdToken();
+      const res = await fetch(`${API}/spin/status`, { headers: { Authorization: `Bearer ${token}` } });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+      setStatus(data);
+      setLoadError(false);
+    } catch (err) {
+      console.error('[Cash Spin] status failed:', err);
+      setLoadError(true);
+    }
+  }, [currentUser]);
+
+  useEffect(() => { loadStatus(); }, [loadStatus]);
+
+  useEffect(() => () => {
+    cancelAnimationFrame(frame.current);
+    clearTimeout(timer.current);
+    sound.current?.close();
+  }, []);
+
+  // ---------- reel ----------
+  const cardWidth = () => stripRef.current?.firstElementChild?.offsetWidth || 128;
+  const pitch = () => cardWidth() + (parseFloat(getComputedStyle(stripRef.current).columnGap) || 10);
+  const setX = (x) => {
+    position.current = x;
+    if (stripRef.current) stripRef.current.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+  };
+  const xFor = (index, offset = 0) => reelRef.current.clientWidth / 2 - (index * pitch() + cardWidth() / 2) - offset;
+
+  const rewards = status?.rewards;
+
+  // First view: a full row of cards.
+  useLayoutEffect(() => {
+    if (!rewards || !stripRef.current || phase !== 'idle') return;
+    stripRef.current.innerHTML = buildStrip({ rewards, win: rewards[rewards.length - 1], money, tierName });
+    setX(xFor(4));
+  }, [rewards, money, tierName]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keep the shown card centred when the window is resized.
+  useEffect(() => {
+    const onResize = () => {
+      if (phase !== 'spinning' && stripRef.current?.firstElementChild) setX(xFor(phase === 'done' ? WIN_AT : 4));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  });
+
+  const play = (name, ...args) => { if (soundOnRef.current) sound.current?.[name](...args); };
+
+  const finish = (result) => {
+    const tier = spinTier(result.amount);
+    stripRef.current.children[WIN_AT]?.classList.add('win');
+    boxRef.current?.setAttribute('data-hot', isShiny(tier) ? tier : '');
+    setPhase('done');
+    play('win', tier);
+    timer.current = setTimeout(() => setPrize({ ...result, tier }), 550);
+  };
+
+  // Slide to the centre of the won card.
+  const snap = (to, result) => {
+    const from = position.current;
+    let start = null;
+    const step = (now) => {
+      if (start === null) start = now;
+      const k = Math.min(1, (now - start) / 420);
+      setX(from + (to - from) * (1 - (1 - k) ** 3));
+      if (k < 1) frame.current = requestAnimationFrame(step);
+      else finish(result);
+    };
+    frame.current = requestAnimationFrame(step);
+  };
+
+  const animate = (result) => {
+    const tier = spinTier(result.amount);
+    const jackpot = tier === 'jackpot';
+    stripRef.current.innerHTML = buildStrip({ rewards, win: result.amount, money, tierName });
+    const step = pitch();
+    const start = xFor(3);
+    // Stop somewhere on the card, not always in the middle.
+    const end = xFor(WIN_AT, (Math.random() * 2 - 1) * (cardWidth() / 2 - 12) * 0.85);
+    const settle = xFor(WIN_AT);
+    const duration = reducedMotion() ? 3800 : SPIN_MS + (jackpot ? 1800 : 0);
+    const ease = (q) => 1 - (1 - q) ** (jackpot ? 5.6 : 4.2);
+    setX(start);
+    let startedAt = null;
+    let lastIndex = null;
+    const run = (now) => {
+      if (startedAt === null) startedAt = now;
+      const k = Math.min(1, (now - startedAt) / duration);
+      const x = start + (end - start) * ease(k);
+      setX(x);
+      const index = Math.floor((reelRef.current.clientWidth / 2 - x) / step); // card under the marker
+      if (index !== lastIndex) {
+        lastIndex = index;
+        play('tick');
+        const marker = markerRef.current;
+        marker.classList.remove('tick');
+        void marker.offsetWidth;
+        marker.classList.add('tick');
+        const under = stripRef.current.children[index];
+        boxRef.current.setAttribute('data-hot', under?.classList.contains('jackpot') ? 'jackpot' : under?.classList.contains('gold') ? 'gold' : '');
+      }
+      if (k < 1) frame.current = requestAnimationFrame(run);
+      else snap(settle, result);
+    };
+    frame.current = requestAnimationFrame(run);
+  };
+
+  const openCase = async () => {
+    if (phase === 'spinning' || !status || status.spins < 1) return;
+    if (!sound.current) sound.current = createSpinSound();
+    sound.current.unlock();
+    setError('');
+    setPhase('spinning');
+    try {
+      const token = await currentUser.getIdToken();
+      const res = await fetch(`${API}/spin`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+      setStatus((prev) => ({ ...prev, ...data }));
+      animate(data);
+    } catch (err) {
+      console.error('[Cash Spin] spin failed:', err);
+      setError(t('spin.error'));
+      setPhase('idle');
+      loadStatus();
+    }
+  };
+
+  const collect = () => {
+    if (Number.isFinite(prize?.balance)) {
+      setMongoUser((prev) => (prev ? { ...prev, walletBalance: prize.balance } : prev));
+    }
+    setPrize(null);
+    loadStatus();
+  };
+
+  useEffect(() => {
+    if (!prize) return undefined;
+    const onKey = (event) => { if (event.key === 'Escape') collect(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
+
+  const toggleSound = () => {
+    localStorage.setItem(SOUND_KEY, soundOn ? 'off' : 'on');
+    setSoundOn(!soundOn);
+  };
+
+  if (status && status.enabled === false) return <Navigate to="/dashboard" replace />;
+
+  const spins = status?.spins ?? 0;
+  const expiryDate = status?.nextExpiry
+    ? new Date(status.nextExpiry).toLocaleDateString(language, { day: '2-digit', month: '2-digit', year: 'numeric' })
+    : '';
+
+  return (
+    <DashboardLayout>
+      <div className="tm-spin">
+        <div className="head">
+          <div>
+            <div className="eyebrow"><i />{t('spin.eyebrow')}</div>
+            <h1>Cash Spin</h1>
+            <p className="sub">{t('spin.sub', { amount: money(status?.coinsPerSpin || 5000) })}</p>
+          </div>
+          {rewards && (
+            <div className="max">{t('spin.upTo')}<strong>{money(rewards[rewards.length - 1])}</strong></div>
+          )}
+        </div>
+
+        {loadError && <p className="message">{t('spin.unavailable')}</p>}
+
+        {status?.enabled && (
+          <section className="case" ref={boxRef} data-state={phase} aria-label="Cash Spin">
+            <div className="case-top">
+              <span className={`status${spins < 1 ? ' empty' : ''}`}>
+                <i />
+                {phase === 'spinning' ? t('spin.opening') : t('spin.yourSpins', { count: spins })}
+              </span>
+              <button type="button" className="sound" onClick={toggleSound} aria-pressed={soundOn}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M11 5 6 9H2v6h4l5 4V5z" />
+                  <path d={soundOn ? 'M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14' : 'm22 9-6 6M16 9l6 6'} />
+                </svg>
+                {t('spin.sound')}
+              </button>
+            </div>
+
+            <div className={`reel${phase === 'done' ? ' done' : ''}`} ref={reelRef}>
+              <div className="strip" ref={stripRef} />
+              <div className="marker" ref={markerRef}><b className="t" /><b className="btm" /></div>
+            </div>
+
+            <div className="actions">
+              <button type="button" className="open" onClick={openCase} disabled={phase === 'spinning' || Boolean(prize) || spins < 1}>
+                {phase === 'spinning' ? t('spin.opening') : t('spin.open')}
+              </button>
+              {error && <p className="message">{error}</p>}
+              <div className="info">
+                {spins < 0 && <p className="debt">{t('spin.debt')}</p>}
+                <p>{t('spin.progress', { amount: money(status.coinsPerSpin - status.progressCoins) })}</p>
+                {expiryDate && <p>{t('spin.expiring', { count: status.expiringNext, date: expiryDate })}</p>}
+                <p>{t('spin.expiryRule')}</p>
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
+
+      {prize && createPortal(
+        <div className="tm-spin tm-spin-pop" role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) collect(); }}>
+          {prize.tier === 'jackpot' && <div className="flash" aria-hidden="true" />}
+          <div className="prize" data-tier={prize.tier}>
+            <div className="rays" />
+            <div className="fx" dangerouslySetInnerHTML={{ __html: burstHtml(prize.tier, reducedMotion()) }} />
+            <div className="big">
+              {prize.tier === 'common'
+                ? <span className="ico" dangerouslySetInnerHTML={{ __html: CASH_ICON }} />
+                : <span className="coin" />}
+            </div>
+            <span className="label">{tierName(prize.tier)}</span>
+            <h3>{t('spin.youWon')}</h3>
+            <div className="won">{money(prize.amount)}</div>
+            <p>
+              {prize.status === 'hold'
+                ? t('spin.onHold', { days: prize.holdDays })
+                : t('spin.added')}
+            </p>
+            <button type="button" className="open" onClick={collect} autoFocus>
+              {t('spin.collect', { amount: money(prize.amount) })}
+            </button>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </DashboardLayout>
+  );
+}

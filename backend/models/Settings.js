@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { ensureOfferwallOrder } = require('../utils/offerwallOrder');
+const { DEFAULT_SPIN_WEIGHTS } = require('../utils/cashSpin');
 
 const settingsSchema = new mongoose.Schema(
   {
@@ -105,6 +106,13 @@ const settingsSchema = new mongoose.Schema(
       enabled: { type: Boolean, default: false },
       threshold: { type: Number, default: 5000, min: 0 },
       holdDays: { type: Number, default: 30, min: 0 }
+    },
+    // Cash Spin (rules in utils/cashSpin.js). Off until an admin enables it.
+    cashSpin: {
+      enabled: { type: Boolean, default: false },
+      // Set when first enabled: only earnings from then on give spins.
+      startAt: { type: Date, default: null },
+      weights: { type: [Number], default: () => [...DEFAULT_SPIN_WEIGHTS] },
     },
     // Block C — Offerwall Provider Registry
     offerwallProviders: {

@@ -701,6 +701,7 @@
     "multiplier": "Moltiplicatore {{val}}x"
   },
   "profile": {
+    "txCashSpin": "Cash Spin",
     "avatarShop": "Sklep z awatarami",
     "avatarShopSubtitle": "Wyróżnij się dzięki unikalnym awatarom",
     "myAvatars": "Moje awatary",
@@ -1460,5 +1461,36 @@
     "hideDetails": "Ukryj szczegóły",
     "save": "Zapisz preferencje",
     "acceptAll": "Zaakceptuj wszystko"
+  },
+  "spin": {
+    "eyebrow": "Zarabiaj i kręć",
+    "sub": "Za każde {{amount}} zarobione na ofertach dostajesz 1 spin. Wygrana trafia na Twoje saldo.",
+    "upTo": "Wygraj do",
+    "unavailable": "Cash Spin jest teraz niedostępny.",
+    "sound": "Dźwięk",
+    "open": "Otwórz skrzynkę",
+    "opening": "Otwieranie…",
+    "debt": "Odjęto spiny, ponieważ oferta została cofnięta. Zarób je ponownie, aby kręcić dalej.",
+    "progress": "Zarób jeszcze {{amount}}, aby dostać kolejny spin.",
+    "expiryRule": "Spiny wygasają po 30 dniach.",
+    "youWon": "Wygrywasz",
+    "added": "Kwota została dodana do Twojego salda.",
+    "onHold": "Kwota jest wstrzymana i trafi na Twoje saldo za {{days}} dni.",
+    "collect": "Odbierz {{amount}}",
+    "error": "Spin się nie udał. Spróbuj ponownie.",
+    "common": "Zwykła",
+    "rare": "Rzadka",
+    "gold": "Legendarna",
+    "jackpot": "Jackpot",
+    "yourSpins": "Twoje spiny: {{count}}",
+    "yourSpins_one": "Twoje spiny: {{count}}",
+    "yourSpins_few": "Twoje spiny: {{count}}",
+    "yourSpins_many": "Twoje spiny: {{count}}",
+    "yourSpins_other": "Twoje spiny: {{count}}",
+    "expiring": "Spiny wygasające {{date}}: {{count}}.",
+    "expiring_one": "Spiny wygasające {{date}}: {{count}}.",
+    "expiring_few": "Spiny wygasające {{date}}: {{count}}.",
+    "expiring_many": "Spiny wygasające {{date}}: {{count}}.",
+    "expiring_other": "Spiny wygasające {{date}}: {{count}}."
   }
 }

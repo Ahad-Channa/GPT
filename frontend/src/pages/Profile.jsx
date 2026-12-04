@@ -1354,6 +1354,7 @@ const TX_TYPE_KEY = {
   custom_offer_reward: 'profile.txCustomOffer',
   direct_offer_reward: 'profile.txDirectOffer',
   daily_bonus: 'profile.txDailyBonus',
+  spin_reward: 'profile.txCashSpin',
   promo_code: 'profile.txPromoCode',
   referral_reward: 'profile.txReferral',
   withdrawal: 'profile.txWithdrawal',

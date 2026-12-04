@@ -24,6 +24,7 @@ const transactionSchema = new mongoose.Schema(
         'chargeback',          // Chargeback deduct
         'vip_reward',          // VIP Reward
         'mission_reward',      // Mission Reward
+        'spin_reward',         // Cash Spin win
       ],
       required: true,
     },
@@ -44,7 +45,7 @@ const transactionSchema = new mongoose.Schema(
     // Fraud tracking / Advanced relation linking
     sourceType: {
       type: String,
-      enum: ['offer', 'direct_offer', 'referral', 'daily_bonus', 'withdrawal', 'chargeback', 'leaderboard', 'admin', 'promo', 'vip', 'mission', 'system'],
+      enum: ['offer', 'direct_offer', 'referral', 'daily_bonus', 'withdrawal', 'chargeback', 'leaderboard', 'admin', 'promo', 'vip', 'mission', 'spin', 'system'],
       default: null,
     },
     sourceId: {

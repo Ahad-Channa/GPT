@@ -462,6 +462,7 @@
     "networkError": "Network error"
   },
   "profile": {
+    "txCashSpin": "Cash Spin",
     "avatarShop": "Avatar Shop",
     "avatarShopSubtitle": "Customize your identity with premium avatars",
     "myAvatars": "My Avatars",
@@ -1050,5 +1051,32 @@
     "hideDetails": "Hide details",
     "save": "Save Preferences",
     "acceptAll": "Accept All"
+  },
+  "spin": {
+    "eyebrow": "Earn and spin",
+    "sub": "You get 1 spin for every {{amount}} you earn with offers. The amount you win is added to your balance.",
+    "upTo": "Win up to",
+    "unavailable": "Cash Spin is not available right now.",
+    "sound": "Sound",
+    "open": "Open case",
+    "opening": "Opening…",
+    "debt": "Spins were removed because an offer was reversed. Earn them back to spin again.",
+    "progress": "Earn {{amount}} more for your next spin.",
+    "expiryRule": "Spins expire after 30 days.",
+    "youWon": "You won",
+    "added": "It has been added to your balance.",
+    "onHold": "It is on hold and will be added to your balance in {{days}} days.",
+    "collect": "Collect {{amount}}",
+    "error": "The spin did not work. Please try again.",
+    "common": "Common",
+    "rare": "Rare",
+    "gold": "Legendary",
+    "jackpot": "Jackpot",
+    "yourSpins": "Your spins: {{count}}",
+    "yourSpins_one": "Your spins: {{count}}",
+    "yourSpins_other": "Your spins: {{count}}",
+    "expiring": "{{count}} spins expire on {{date}}.",
+    "expiring_one": "{{count}} spin expires on {{date}}.",
+    "expiring_other": "{{count}} spins expire on {{date}}."
   }
 }

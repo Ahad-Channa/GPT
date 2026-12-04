@@ -88,6 +88,7 @@ const chatRoutes = require('./routes/chat');
 const supportRoutes = require('./routes/support');
 const vipRoutes = require('./routes/vip');
 const booksRoutes = require('./routes/books');
+const spinRoutes = require('./routes/spin');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/wallet', walletRoutes);
@@ -104,6 +105,7 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/vip', vipRoutes);
 app.use('/api/books', booksRoutes);
+app.use('/api/spin', spinRoutes);
 
 // Base Route
 app.get('/', (req, res) => {

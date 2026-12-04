@@ -5,7 +5,7 @@ import {
   FiGrid, FiUsers, FiShield, FiArrowRight, FiLogOut, FiDollarSign,
   FiActivity, FiSettings, FiTarget, FiTag, FiCheckSquare,
   FiAward, FiBook, FiUser, FiMessageSquare, FiHelpCircle, FiBell,
-  FiLink, FiFileText, FiMail
+  FiLink, FiFileText, FiMail, FiGift
 } from 'react-icons/fi';
 import { FaTrophy } from 'react-icons/fa6';
 import './Admin.css';
@@ -76,6 +76,7 @@ const AdminLayout = () => {
     // Leaderboard / VIP / Books / Avatars — primary admin only
     ...(isPrimaryAdmin ? [{ to: '/admin/leaderboard', end: false, icon: FaTrophy, label: 'Leaderboard' }] : []),
     ...(isPrimaryAdmin ? [{ to: '/admin/vip', end: false, icon: FiAward, label: 'VIP Ranks' }] : []),
+    ...(isPrimaryAdmin ? [{ to: '/admin/cash-spin', end: false, icon: FiGift, label: 'Cash Spin' }] : []),
     ...(isPrimaryAdmin ? [{ to: '/admin/books', end: false, icon: FiBook, label: 'Books' }] : []),
     ...(isPrimaryAdmin ? [{ to: '/admin/avatars', end: false, icon: FiUser, label: 'Avatars' }] : []),
 

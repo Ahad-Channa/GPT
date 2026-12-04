@@ -461,6 +461,7 @@
     "networkError": "Error de red"
   },
   "profile": {
+    "txCashSpin": "Cash Spin",
     "avatarShop": "Tienda de Avatares",
     "avatarShopSubtitle": "Personaliza tu identidad con avatares premium",
     "myAvatars": "Mis Avatares",
@@ -1049,5 +1050,34 @@
     "hideDetails": "Ocultar detalles",
     "save": "Guardar preferencias",
     "acceptAll": "Aceptar todo"
+  },
+  "spin": {
+    "eyebrow": "Gana y gira",
+    "sub": "Recibes 1 giro por cada {{amount}} que ganes con ofertas. Lo que ganes se añade a tu saldo.",
+    "upTo": "Gana hasta",
+    "unavailable": "Cash Spin no está disponible en este momento.",
+    "sound": "Sonido",
+    "open": "Abrir caja",
+    "opening": "Abriendo…",
+    "debt": "Se han retirado giros porque se anuló una oferta. Recupéralos para volver a girar.",
+    "progress": "Gana {{amount}} más para tu próximo giro.",
+    "expiryRule": "Los giros caducan a los 30 días.",
+    "youWon": "Has ganado",
+    "added": "El importe se ha añadido a tu saldo.",
+    "onHold": "El importe está retenido y se añadirá a tu saldo en {{days}} días.",
+    "collect": "Recoger {{amount}}",
+    "error": "El giro no ha funcionado. Inténtalo de nuevo.",
+    "common": "Común",
+    "rare": "Raro",
+    "gold": "Legendario",
+    "jackpot": "Jackpot",
+    "yourSpins": "Tus giros: {{count}}",
+    "yourSpins_one": "Tus giros: {{count}}",
+    "yourSpins_many": "Tus giros: {{count}}",
+    "yourSpins_other": "Tus giros: {{count}}",
+    "expiring": "{{count}} giros caducan el {{date}}.",
+    "expiring_one": "{{count}} giro caduca el {{date}}.",
+    "expiring_many": "{{count}} giros caducan el {{date}}.",
+    "expiring_other": "{{count}} giros caducan el {{date}}."
   }
 }

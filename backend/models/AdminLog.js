@@ -48,7 +48,8 @@ const adminLogSchema = new mongoose.Schema(
         'MANUAL_REJECT_CLICK',
         'MANUAL_APPROVE_CONVERSION',
         'MANUAL_REJECT_CONVERSION',
-        'MANUAL_CHARGEBACK_CONVERSION'
+        'MANUAL_CHARGEBACK_CONVERSION',
+        'UPDATE_CASH_SPIN'
       ],
     },
     targetUserId: {

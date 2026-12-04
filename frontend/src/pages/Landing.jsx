@@ -25,6 +25,7 @@ const AVATARS = ['J', 'S', 'M'];
 
 const TYPE_LABELS = {
   daily_bonus: 'Daily bonus',
+  spin_reward: 'Cash Spin',
   leaderboard_reward: 'Leaderboard prize',
   vip_reward: 'VIP reward',
   mission_reward: 'Mission reward',

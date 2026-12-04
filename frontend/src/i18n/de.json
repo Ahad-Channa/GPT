@@ -461,6 +461,7 @@
     "networkError": "Netzwerkfehler"
   },
   "profile": {
+    "txCashSpin": "Cash Spin",
     "avatarShop": "Avatar Shop",
     "avatarShopSubtitle": "Passe deine Identität mit Premium Avataren an",
     "myAvatars": "Meine Avatare",
@@ -1049,5 +1050,32 @@
     "hideDetails": "Details ausblenden",
     "save": "Auswahl speichern",
     "acceptAll": "Alle akzeptieren"
+  },
+  "spin": {
+    "eyebrow": "Verdienen und drehen",
+    "sub": "Für je {{amount}} Verdienst mit Angeboten bekommst du 1 Spin. Dein Gewinn wird deinem Guthaben gutgeschrieben.",
+    "upTo": "Gewinne bis zu",
+    "unavailable": "Cash Spin ist gerade nicht verfügbar.",
+    "sound": "Ton",
+    "open": "Case öffnen",
+    "opening": "Wird geöffnet…",
+    "debt": "Spins wurden abgezogen, weil ein Angebot storniert wurde. Verdiene sie zurück, um wieder zu drehen.",
+    "progress": "Verdiene noch {{amount}} für deinen nächsten Spin.",
+    "expiryRule": "Spins verfallen nach 30 Tagen.",
+    "youWon": "Du hast gewonnen",
+    "added": "Der Betrag wurde deinem Guthaben gutgeschrieben.",
+    "onHold": "Der Betrag ist auf Hold und wird deinem Guthaben in {{days}} Tagen gutgeschrieben.",
+    "collect": "{{amount}} einsammeln",
+    "error": "Der Spin hat nicht funktioniert. Bitte versuche es erneut.",
+    "common": "Gewöhnlich",
+    "rare": "Selten",
+    "gold": "Legendär",
+    "jackpot": "Jackpot",
+    "yourSpins": "Deine Spins: {{count}}",
+    "yourSpins_one": "Deine Spins: {{count}}",
+    "yourSpins_other": "Deine Spins: {{count}}",
+    "expiring": "{{count}} Spins verfallen am {{date}}.",
+    "expiring_one": "{{count}} Spin verfällt am {{date}}.",
+    "expiring_other": "{{count}} Spins verfallen am {{date}}."
   }
 }

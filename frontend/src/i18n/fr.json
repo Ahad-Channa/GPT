@@ -461,6 +461,7 @@
     "networkError": "Erreur réseau"
   },
   "profile": {
+    "txCashSpin": "Cash Spin",
     "avatarShop": "Boutique d'Avatars",
     "avatarShopSubtitle": "Personnalisez votre profil avec des avatars uniques",
     "myAvatars": "Mes Avatars",
@@ -1049,5 +1050,34 @@
     "hideDetails": "Masquer les détails",
     "save": "Enregistrer les choix",
     "acceptAll": "Tout accepter"
+  },
+  "spin": {
+    "eyebrow": "Gagnez et tournez",
+    "sub": "Vous recevez 1 spin pour chaque tranche de {{amount}} gagnée avec des offres. Votre gain est ajouté à votre solde.",
+    "upTo": "Gagnez jusqu’à",
+    "unavailable": "Cash Spin n’est pas disponible pour le moment.",
+    "sound": "Son",
+    "open": "Ouvrir la caisse",
+    "opening": "Ouverture…",
+    "debt": "Des spins ont été retirés car une offre a été annulée. Regagnez-les pour tourner à nouveau.",
+    "progress": "Gagnez encore {{amount}} pour votre prochain spin.",
+    "expiryRule": "Les spins expirent après 30 jours.",
+    "youWon": "Vous avez gagné",
+    "added": "Le montant a été ajouté à votre solde.",
+    "onHold": "Le montant est en attente et sera ajouté à votre solde dans {{days}} jours.",
+    "collect": "Récupérer {{amount}}",
+    "error": "Le spin n’a pas fonctionné. Veuillez réessayer.",
+    "common": "Commun",
+    "rare": "Rare",
+    "gold": "Légendaire",
+    "jackpot": "Jackpot",
+    "yourSpins": "Vos spins : {{count}}",
+    "yourSpins_one": "Vos spins : {{count}}",
+    "yourSpins_many": "Vos spins : {{count}}",
+    "yourSpins_other": "Vos spins : {{count}}",
+    "expiring": "{{count}} spins expirent le {{date}}.",
+    "expiring_one": "{{count}} spin expire le {{date}}.",
+    "expiring_many": "{{count}} spins expirent le {{date}}.",
+    "expiring_other": "{{count}} spins expirent le {{date}}."
   }
 }
