@@ -928,6 +928,31 @@
 
 .tma-grab { display: none; width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin: -12px auto 14px; }
 
+.tma.tma-2fa { z-index: 999990; }
+.tma-in input.tma-otp {
+  height: 58px;
+  padding: 0 16px;
+  padding-inline-start: calc(16px + 0.42em);
+  text-align: center;
+  font: 600 22px 'JetBrains Mono', ui-monospace, monospace;
+  letter-spacing: 0.42em;
+  direction: ltr;
+}
+.tma-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  color: var(--muted);
+  font: 500 13.5px 'Manrope', sans-serif;
+  cursor: pointer;
+  transition: color .2s;
+}
+.tma-logout-btn:hover { color: var(--ink); }
+
 @media (max-width: 560px) {
   .tma { padding: 0; place-items: end stretch; }
   .tma-card {
