@@ -1,2008 +1,1662 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { io } from 'socket.io-client';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
-import Header from '../components/layout/Header';
-import Footer from '../components/layout/Footer';
+import { useCookieConsent } from '../contexts/CookieConsentContext';
+import { LANGUAGES, normalizeChatLang } from '../utils/chatLanguage';
 import AuthModal from '../components/AuthModal';
-import LanguageToggle from '../components/LanguageToggle';
-import {
-  FiGlobe, FiLogIn, FiArrowRight, FiUsers, FiDollarSign,
-  FiUserPlus, FiCheckSquare, FiGift, FiLayers, FiZap,
-  FiMonitor, FiActivity, FiClipboard, FiChevronDown, FiUser, FiMenu, FiX
-} from 'react-icons/fi';
-import { LuGamepad2, LuBadgePercent } from 'react-icons/lu';
-import {
-  FaPaypal, FaAmazon, FaBitcoin, FaDiscord,
-  FaInstagram, FaYoutube, FaFacebook
-} from 'react-icons/fa';
+import HeroPhone from '../components/landing/HeroPhone';
+import PayoutOrbit from '../components/landing/PayoutOrbit';
+import '../styles/landing.css';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const SOCKET_URL = import.meta.env.VITE_API_URL
+  ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
+  : 'http://localhost:5000';
+
+const DEFAULT_FAQS = [
+  { q: 'How do I earn money?', a: 'By completing offers, surveys, and tasks on the platform.' },
+  { q: 'When do I get paid?', a: 'You can withdraw your earnings instantly at any time.' },
+  { q: 'How can I contact you?', a: 'Through our 24/7 support ticket system.' },
+  { q: 'Is it free to use?', a: 'Yes, it is 100% free to join and start earning.' },
+  { q: 'Why was my reward not credited?', a: 'Sometimes tracking takes a bit longer. Contact support if you need help.' },
+  { q: 'What is the minimum payout?', a: '$5 for most withdrawal methods.' },
+];
+
+const CONTACT_EMAIL = 'contact@taskmint.me';
+
+const STEPS_DATA = [
+  { n: '01', title: 'Sign Up', body: 'Create a free account with your email in under a minute.', hot: false },
+  { n: '02', title: 'Complete Tasks', body: 'Choose surveys, apps, games or offers. Each one shows its reward before you start.', hot: true },
+  { n: '03', title: 'Earn Rewards', body: 'Cash out from $5 to PayPal, crypto or gift cards.', hot: false },
+];
+
+const FLOW_DATA = [
+  {
+    n: '01',
+    title: 'A partner pays for a result',
+    body: 'An app, game or research firm pays when a member tries their product or finishes a survey.',
+    bd: 'var(--line)',
+    fg: 'var(--muted)',
+  },
+  {
+    n: '02',
+    title: 'TaskMint verifies it',
+    body: 'We confirm the task was completed and keep a small share to run the platform.',
+    bd: 'var(--line)',
+    fg: 'var(--muted)',
+  },
+  {
+    n: '03',
+    title: 'You get most of it',
+    body: 'The rest is added to your balance, ready to withdraw from $5.',
+    bd: 'var(--accent)',
+    fg: 'var(--accent-ink)',
+  },
+];
+
+const LEVEL_BARS = [30, 45, 38, 60, 52, 70, 48, 82, 64, 90, 58, 76, 95, 68, 84, 72, 100, 62, 88, 78];
+const VIP_BARS = [18, 22, 20, 26, 30, 28, 34, 32, 38, 36, 42, 40, 46, 50, 48, 54, 58, 56, 62, 66, 64, 70, 74, 72, 78, 82, 80, 86, 90, 88, 94, 98];
+const STREAK_DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const AVATARS = ['J', 'S', 'M'];
+
+const METHOD_LABELS = {
+  paypal: 'PayPal',
+  litecoin: 'Litecoin',
+  giftcard: 'Gift card',
+  book: 'Book reward',
+};
+
+const TYPE_LABELS = {
+  daily_bonus: 'Daily bonus',
+  leaderboard_reward: 'Leaderboard prize',
+  vip_reward: 'VIP reward',
+  mission_reward: 'Mission reward',
+  promo_code: 'Promo code',
+  admin_adjustment: 'Bonus',
+};
+
+function formatRelativeTime(isoDate) {
+  if (!isoDate) return 'just now';
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(isoDate).getTime()) / 1000));
+  if (diffSec < 60) return 'just now';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days} d ago`;
+}
+
+function formatTransactionRow(tx) {
+  const isPrivate = tx?.userId?.isPrivate;
+  const rawName = isPrivate ? 'Anonymous' : (tx?.userId?.displayName || 'Member');
+  const initial = (rawName.trim()[0] || 'M').toUpperCase();
+  const usd = (Math.abs(Number(tx?.amount) || 0) / 1000).toFixed(2);
+
+  let method = 'Task reward';
+  if (tx?.transactionType === 'withdrawal') {
+    method = tx?.metadata?.provider || METHOD_LABELS[tx?.method] || 'Withdrawal';
+  } else if (tx?.metadata?.offerwall) {
+    method = tx.metadata.offerwall;
+  } else if (TYPE_LABELS[tx?.transactionType]) {
+    method = TYPE_LABELS[tx.transactionType];
+  } else if (tx?.method && tx.method !== 'none') {
+    method = METHOD_LABELS[tx.method] || tx.method;
+  }
+
+  return {
+    id: tx?._id || `${rawName}-${tx?.createdAt || Math.random()}`,
+    i: initial,
+    name: rawName,
+    method,
+    ago: formatRelativeTime(tx?.createdAt),
+    amt: `$${usd}`,
+    isWithdrawal: tx?.transactionType === 'withdrawal',
+  };
+}
+
+function LanguageDropdown({ up = false }) {
+  const { i18n } = useTranslation();
+  const { hasConsent } = useCookieConsent();
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+  const currentLang = normalizeChatLang(i18n.language);
+
+  useEffect(() => {
+    if (!open) return;
+    const onOutside = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('touchstart', onOutside);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('touchstart', onOutside);
+    };
+  }, [open]);
+
+  const handleSelect = (code) => {
+    i18n.changeLanguage(code);
+    if (typeof window !== 'undefined') {
+      window.__taskmintCurrentLang = code;
+      if (hasConsent && hasConsent('functional')) {
+        localStorage.setItem('i18nextLng', code);
+        document.cookie = `i18nextLng=${code}; max-age=31536000; path=/; SameSite=Lax`;
+      } else {
+        localStorage.removeItem('i18nextLng');
+        document.cookie = 'i18nextLng=; max-age=0; path=/; SameSite=Lax';
+      }
+    }
+    setOpen(false);
+  };
+
+  return (
+    <div className="tm-lang-wrap" ref={wrapRef}>
+      <button
+        type="button"
+        aria-label="Language"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="tm-btn-outline"
+        style={{
+          height: up ? 40 : 38,
+          padding: up ? '0 14px' : '0 12px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          background: 'transparent',
+          border: '1px solid var(--line)',
+          borderRadius: 100,
+          color: 'var(--ink)',
+          font: "400 13px 'Manrope', sans-serif",
+          cursor: 'pointer',
+        }}
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20" />
+        </svg>
+        {currentLang.toUpperCase()}
+      </button>
+
+      {open && (
+        <div className={`tm-lang-menu${up ? ' up' : ''}`} role="menu">
+          {LANGUAGES.map((lang) => (
+            <button
+              key={lang.code}
+              type="button"
+              role="menuitem"
+              data-active={currentLang === lang.code ? 'on' : 'off'}
+              onClick={() => handleSelect(lang.code)}
+              className="tm-lang-opt"
+            >
+              <span>{lang.label}</span>
+              <span style={{ fontSize: 11, fontFamily: "'JetBrains Mono', monospace", opacity: 0.7 }}>
+                {lang.code.toUpperCase()}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const CheckBadgeIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="3" width="18" height="18" rx="5" />
+    <path d="m8 12 3 3 5-6" />
+  </svg>
+);
+
+const ArrowRightIcon = ({ size = 15 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </svg>
+);
 
 const Landing = () => {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const { isDarkMode } = useTheme();
-  const { t, i18n } = useTranslation();
-  const isDe = i18n?.language?.startsWith('de');
-  const isFr = i18n?.language?.startsWith('fr');
-  const isEs = i18n?.language?.startsWith('es');
-  const isUr = i18n?.language === 'ur' || i18n?.language?.startsWith('ur');
-  const isRu = i18n?.language?.startsWith('ru');
-  const isPt = i18n?.language?.startsWith('pt');
-  const isIt = i18n?.language?.startsWith('it');
-  const isPl = i18n?.language?.startsWith('pl');
-  const isTr = i18n?.language?.startsWith('tr');
-  const [stats, setStats] = useState({ totalUsers: 0, totalPaidOut: 0 });
-  const [openFaq, setOpenFaq] = useState(null);
-  const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
+  const { isDarkMode, toggleDarkMode } = useTheme();
+  const { openCookieSettings } = useCookieConsent();
+  const { i18n } = useTranslation();
+
+  const lang = normalizeChatLang(i18n.language);
+  const isUr = lang === 'ur';
+  const theme = isDarkMode ? 'dark' : 'light';
+  const logoSrc = isDarkMode ? '/assets/landing/logo-dark.svg' : '/assets/landing/logo-light.svg';
+
+  const rootRef = useRef(null);
+  const heroRef = useRef(null);
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [openFaq, setOpenFaq] = useState(0);
   const [authModal, setAuthModal] = useState({ isOpen: false, tab: 'login' });
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [heroStage, setHeroStage] = useState({ intro: 'wait', go: false, fade: false });
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('tab') === 'register') {
-      setAuthModal({ isOpen: true, tab: 'register' });
-    } else if (params.get('tab') === 'login' || params.get('login') === 'true') {
-      setAuthModal({ isOpen: true, tab: 'login' });
-    }
-  }, []);
+  // Live API states
+  const [stats, setStats] = useState({ totalUsers: null, totalPaidOut: null });
+  const [rawFeed, setRawFeed] = useState([]);
+  const [freshId, setFreshId] = useState(null);
 
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 1024);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  const openAuthOrDashboard = useCallback(
+    (tab = 'register', dashboardPath = '/dashboard') => {
+      setMenuOpen(false);
+      if (currentUser) {
+        navigate(dashboardPath);
+      } else {
+        setAuthModal({ isOpen: true, tab });
+      }
+    },
+    [currentUser, navigate]
+  );
 
+  // Sync auth modal with ?tab= or #hash URL triggers
   useEffect(() => {
+    const syncFromUrl = () => {
+      if (currentUser) return;
+      const params = new URLSearchParams(window.location.search);
+      const qTab = params.get('tab');
+      if (qTab === 'register' || qTab === 'login' || qTab === 'forgot') {
+        setAuthModal({ isOpen: true, tab: qTab });
+        return;
+      }
+      if (params.get('login') === 'true') {
+        setAuthModal({ isOpen: true, tab: 'login' });
+        return;
+      }
+      const hMatch = /^#(login|register|forgot)$/.exec(window.location.hash);
+      if (hMatch) {
+        setAuthModal({ isOpen: true, tab: hMatch[1] });
+      }
+    };
+    syncFromUrl();
+    window.addEventListener('hashchange', syncFromUrl);
+    return () => window.removeEventListener('hashchange', syncFromUrl);
+  }, [currentUser]);
+
+  // Body background sync so overscroll edges match dark/light navy
+  useEffect(() => {
+    const prev = document.body.style.backgroundColor;
+    document.body.style.backgroundColor = isDarkMode ? '#0A1224' : '#FAFAFA';
+    return () => {
+      document.body.style.backgroundColor = prev;
+    };
+  }, [isDarkMode]);
+
+  // Fetch live stats + poll every 60s
+  useEffect(() => {
+    let active = true;
     const fetchStats = async () => {
       try {
         const res = await fetch(`${API}/public/stats`);
         const data = await res.json();
-        if (data.success) {
+        if (active && data.success) {
           setStats({
-            totalUsers: data.totalUsers || 0,
-            totalPaidOut: data.totalPaidOut || 0
+            totalUsers: Number(data.totalUsers ?? 0),
+            totalPaidOut: Number(data.totalPaidOut ?? 0),
           });
         }
-      } catch (e) {
-        console.error('Failed to fetch public stats', e);
+      } catch (err) {
+        console.error('Failed to fetch public stats', err);
       }
     };
     fetchStats();
-    const intv = setInterval(fetchStats, 60000);
-    return () => clearInterval(intv);
+    const id = setInterval(fetchStats, 60000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
   }, []);
 
+  // Fetch live payouts / earnings feed + socket + 30s poll
   useEffect(() => {
-    document.body.style.backgroundColor = isDarkMode ? 'rgba(12, 14, 17, 1)' : '#FAFAFA';
-  }, [isDarkMode]);
+    let active = true;
+    let freshTimer = 0;
+
+    const fetchFeed = async () => {
+      try {
+        const res = await fetch(`${API}/public/recent-earnings?limit=50&skip=0`);
+        const data = await res.json();
+        if (active && data.success && Array.isArray(data.earnings)) {
+          setRawFeed(data.earnings);
+        }
+      } catch (err) {
+        console.error('Failed to fetch recent earnings', err);
+      }
+    };
+    fetchFeed();
+    const pollId = setInterval(fetchFeed, 30000);
+
+    let socket;
+    try {
+      socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+      socket.on('newEarning', (newTx) => {
+        if (!active || !newTx) return;
+        setRawFeed((prev) => [newTx, ...prev.filter((t) => t._id !== newTx._id)].slice(0, 50));
+        setFreshId(newTx._id);
+        clearTimeout(freshTimer);
+        freshTimer = setTimeout(() => {
+          if (active) setFreshId(null);
+        }, 900);
+      });
+    } catch (_) {
+      // Polling handles updates if socket unavailable
+    }
+
+    return () => {
+      active = false;
+      clearInterval(pollId);
+      clearTimeout(freshTimer);
+      if (socket) socket.disconnect();
+    };
+  }, []);
+
+  // Scroll reveal animation ([data-reveal])
+  useEffect(() => {
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !('IntersectionObserver' in window) || !rootRef.current) return;
+
+    let ioObserver;
+    const tid = setTimeout(() => {
+      const container = rootRef.current;
+      if (!container) return;
+      const els = Array.from(container.querySelectorAll('[data-reveal]'));
+      const groups = new Map();
+      els.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.top < window.innerHeight * 0.9) return;
+        const sib = groups.get(el.parentElement) || 0;
+        groups.set(el.parentElement, sib + 1);
+        el.style.transition = `opacity .55s cubic-bezier(.2,.8,.2,1) ${sib * 70}ms, transform .55s cubic-bezier(.2,.8,.2,1) ${sib * 70}ms, border-color .2s`;
+        el.classList.add('tm-pre');
+      });
+
+      ioObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((en) => {
+            if (!en.isIntersecting) return;
+            en.target.classList.remove('tm-pre');
+            ioObserver.unobserve(en.target);
+          });
+        },
+        { threshold: 0.12 }
+      );
+      els.forEach((el) => ioObserver.observe(el));
+    }, 60);
+
+    return () => {
+      clearTimeout(tid);
+      if (ioObserver) ioObserver.disconnect();
+    };
+  }, [rawFeed.length]);
+
+  const onHeroMove = (e) => {
+    const el = heroRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${e.clientX - r.left}px`);
+    el.style.setProperty('--my', `${e.clientY - r.top}px`);
+  };
+
+  const trustStats = useMemo(
+    () => [
+      {
+        id: 'registered-users',
+        k: 'Registered members',
+        big: stats.totalUsers === null ? '—' : stats.totalUsers.toLocaleString('en-US'),
+        small: 'members on TaskMint',
+      },
+      {
+        id: 'total-paid-out',
+        k: 'Paid out to members',
+        big:
+          stats.totalPaidOut === null
+            ? '—'
+            : `$${stats.totalPaidOut.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+        small: 'total paid out so far',
+      },
+      {
+        id: 'minimum-payout',
+        k: 'Minimum payout',
+        big: '$5',
+        small: 'for most withdrawal methods',
+      },
+      {
+        id: 'withdrawals',
+        k: 'Withdrawals',
+        big: 'Instant',
+        small: 'withdraw any time',
+      },
+    ],
+    [stats]
+  );
+
+  const { liveRows, hasWithdrawalsOnly } = useMemo(() => {
+    const withdrawals = rawFeed.filter((tx) => tx.transactionType === 'withdrawal');
+    const source = withdrawals.length > 0 ? withdrawals : rawFeed;
+    return {
+      liveRows: source.slice(0, 5).map(formatTransactionRow),
+      hasWithdrawalsOnly: withdrawals.length > 0,
+    };
+  }, [rawFeed]);
 
   return (
-    <div className={`w-full min-h-screen font-sans overflow-x-hidden selection:bg-[#24324D] selection:text-white flex flex-col items-center transition-colors duration-300 ${isDarkMode ? 'bg-[rgba(12,14,17,1)] text-white' : 'bg-[#FAFAFA] text-gray-900'}`}>
-      <div
-        className="min-h-screen relative font-sans flex flex-col mx-auto w-full transition-colors duration-300"
+    <div
+      ref={rootRef}
+      className="tm-landing js"
+      data-theme={theme}
+      data-accent="champagne"
+      data-tmh-intro={heroStage.intro || undefined}
+      data-tmh-go={heroStage.go ? '' : undefined}
+      data-tmh-fade={heroStage.fade ? 'on' : undefined}
+      dir={isUr ? 'rtl' : 'ltr'}
+    >
+      <a className="tm-skip" href="#main">
+        Skip to content
+      </a>
+
+      {/* Header */}
+      <header
         style={{
-          maxWidth: '1440px',
-          background: isDarkMode ? 'rgba(12, 14, 17, 1)' : 'linear-gradient(0deg, #FAFAFA, #FAFAFA), linear-gradient(0deg, #FFFFFF, #FFFFFF)'
+          position: 'sticky',
+          top: 0,
+          zIndex: 20,
+          background: 'color-mix(in srgb, var(--bg) 78%, transparent)',
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
         }}
       >
-        {/* Absolute Right Hero Image (Locked to 1328px content container) */}
-        {!isMobile && (
-          <div
-            className="absolute top-0 left-1/2 -translate-x-1/2 w-full pointer-events-none z-20"
-            style={{ maxWidth: '1328px' }}
-          >
-            <div
-              className="absolute top-0 pointer-events-none"
-              style={{ width: 755, height: 587, right: '-30px' }}
-            >
-              <img
-                src={isDarkMode ? "/coins/hero_base_dark.png" : "/coins/hero_base_light.png"}
-                alt="Hero Background"
-                className="w-full h-full object-fill rounded-bl-[36px] pointer-events-none select-none"
-              />
-
-              {/* 1. Earn from surveys tab */}
-              <div
-                className="absolute flex items-center justify-center font-bold text-center pointer-events-auto"
-                style={{
-                  left: '22.95%',
-                  top: '32.9%',
-                  transform: 'translate(-50%, -50%)',
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 700,
-                  fontSize: (() => {
-                    const l = (t('heroGraphic.earnFromSurveys') || '').length;
-                    return l <= 18 ? '13.5px' : (l <= 28 ? '12.5px' : '11.5px');
-                  })(),
-                  color: isDarkMode ? '#FFFFFF' : '#1E242B',
-                }}
-              >
-                <span className="whitespace-nowrap px-1">{t('heroGraphic.earnFromSurveys')}</span>
-              </div>
-
-              {/* 2. Earn by playing games tab */}
-              <div
-                className="absolute flex items-center justify-center font-bold text-center pointer-events-auto"
-                style={{
-                  left: '67.77%',
-                  top: '23.55%',
-                  transform: 'translate(-50%, -50%)',
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 700,
-                  fontSize: (() => {
-                    const l = (t('heroGraphic.earnByPlayingGames') || '').length;
-                    return l <= 22 ? '13.5px' : (l <= 32 ? '12.5px' : '11.5px');
-                  })(),
-                  color: isDarkMode ? '#FFFFFF' : '#1E242B',
-                }}
-              >
-                <span className="whitespace-nowrap px-1">{t('heroGraphic.earnByPlayingGames')}</span>
-              </div>
-
-              {/* 3. Survey Card Question & Options */}
-              <div
-                className="absolute flex flex-col justify-between overflow-hidden pointer-events-auto"
-                style={{
-                  left: '7.19%',
-                  top: '43.0%',
-                  width: '26.0%',
-                  height: '25.0%',
-                  fontFamily: '"Poppins", sans-serif',
-                }}
-              >
-                <div>
-                  <div
-                    className="leading-tight"
-                    style={{
-                      fontFamily: '"Poppins", sans-serif',
-                      fontWeight: 700,
-                      fontSize: '11.5px',
-                      color: isDarkMode ? '#A1A7B4' : '#6B7280'
-                    }}
-                  >
-                    {t('heroGraphic.questionNumber')}
-                  </div>
-                  <div
-                    className="leading-snug mt-1"
-                    style={{
-                      fontFamily: '"Poppins", sans-serif',
-                      fontWeight: 700,
-                      fontSize: (() => {
-                        const l = (t('heroGraphic.questionTitle') || '').length;
-                        return l <= 20 ? '14.5px' : (l <= 28 ? '13px' : '11.5px');
-                      })(),
-                      color: isDarkMode ? '#FFFFFF' : '#111827'
-                    }}
-                  >
-                    {t('heroGraphic.questionTitle')}
-                  </div>
-                </div>
-
-                <div>
-                  <div
-                    className="tracking-wider uppercase mb-1.5"
-                    style={{
-                      fontFamily: '"Poppins", sans-serif',
-                      fontWeight: 700,
-                      fontSize: (() => {
-                        const l = (t('heroGraphic.selectOnlyOne') || '').length;
-                        return l <= 16 ? '9.5px' : (l <= 22 ? '8.5px' : '7.5px');
-                      })(),
-                      letterSpacing: '0.06em',
-                      color: isDarkMode ? '#A1A7B4' : '#8A92A0'
-                    }}
-                  >
-                    {t('heroGraphic.selectOnlyOne')}
-                  </div>
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span
-                      className="w-3.5 h-3.5 rounded-full border flex-shrink-0"
-                      style={{ borderColor: isDarkMode ? '#6B7280' : '#C4C8D0' }}
-                    />
-                    <span
-                      className="leading-none"
-                      style={{
-                        fontFamily: '"Poppins", sans-serif',
-                        fontWeight: 600,
-                        fontSize: '12.5px',
-                        color: isDarkMode ? '#E5E7EB' : '#1F2937'
-                      }}
-                    >
-                      {t('heroGraphic.optionYes')}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-3.5 h-3.5 rounded-full border flex-shrink-0"
-                      style={{ borderColor: isDarkMode ? '#6B7280' : '#C4C8D0' }}
-                    />
-                    <span
-                      className="leading-none"
-                      style={{
-                        fontFamily: '"Poppins", sans-serif',
-                        fontWeight: 600,
-                        fontSize: '12.5px',
-                        color: isDarkMode ? '#E5E7EB' : '#1F2937'
-                      }}
-                    >
-                      {t('heroGraphic.optionNo')}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* 4. Survey Back Button */}
-              <div
-                className="absolute flex items-center justify-center text-center pointer-events-auto"
-                style={{
-                  left: '26.0%',
-                  top: '73.68%',
-                  transform: 'translate(-50%, -50%)',
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 700,
-                  fontSize: (() => {
-                    const l = (t('heroGraphic.btnBack') || '').length;
-                    return l <= 5 ? '13px' : (l <= 7 ? '11.5px' : '10px');
-                  })(),
-                  color: '#1E242B',
-                }}
-              >
-                <span className="whitespace-nowrap px-1">{t('heroGraphic.btnBack')}</span>
-              </div>
-
-              {/* 5. Survey Next Button */}
-              <div
-                className="absolute flex items-center justify-center text-center text-white pointer-events-auto"
-                style={{
-                  left: '34.69%',
-                  top: '73.68%',
-                  transform: 'translate(-50%, -50%)',
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 700,
-                  fontSize: (() => {
-                    const l = (t('heroGraphic.btnNext') || '').length;
-                    return l <= 5 ? '13px' : (l <= 7 ? '11.5px' : '10px');
-                  })(),
-                }}
-              >
-                <span className="whitespace-nowrap px-1">{t('heroGraphic.btnNext')}</span>
-              </div>
-
-              {/* 6. Fast Payouts Card Text */}
-              <div
-                className="absolute flex flex-col justify-center overflow-hidden pointer-events-auto"
-                style={{
-                  left: '57.0%',
-                  top: '65.16%',
-                  width: '35.0%',
-                  height: '6.81%',
-                  fontFamily: '"Poppins", sans-serif',
-                }}
-              >
-                <div
-                  className="font-bold leading-tight"
-                  style={{
-                    fontFamily: '"Poppins", sans-serif',
-                    fontSize: (() => {
-                      const l = (t('heroGraphic.fastPayoutsTitle') || '').length;
-                      return l <= 18 ? '15px' : '13.5px';
-                    })(),
-                    color: isDarkMode ? '#FFFFFF' : '#111827'
-                  }}
-                >
-                  {t('heroGraphic.fastPayoutsTitle')}
-                </div>
-                <div
-                  className="leading-snug mt-0.5"
-                  style={{
-                    fontFamily: '"Poppins", sans-serif',
-                    fontSize: (() => {
-                      const l = (t('heroGraphic.fastPayoutsSubtitle') || '').length;
-                      return l <= 45 ? '10px' : '9px';
-                    })(),
-                    color: isDarkMode ? '#9CA3AF' : '#6B7280'
-                  }}
-                >
-                  {t('heroGraphic.fastPayoutsSubtitle')}
-                </div>
-              </div>
-
-              {/* 7. Join Free Badge "FREE" translation */}
-              <div
-                className="absolute flex items-center justify-center text-center pointer-events-auto"
-                style={{
-                  left: '52.16%',
-                  top: '84.88%',
-                  transform: 'translate(-50%, -50%)',
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 800,
-                  fontSize: (() => {
-                    const l = (t('heroGraphic.freeBadge') || '').length;
-                    return l <= 4 ? '13px' : (l <= 7 ? '11px' : '7.8px');
-                  })(),
-                  letterSpacing: (() => {
-                    const l = (t('heroGraphic.freeBadge') || '').length;
-                    return l <= 7 ? '0.04em' : '-0.02em';
-                  })(),
-                  color: '#24324D',
-                }}
-              >
-                <span className="whitespace-nowrap uppercase">{t('heroGraphic.freeBadge')}</span>
-              </div>
-
-              {/* 8. Join Free Card Text */}
-              <div
-                className="absolute flex flex-col justify-center overflow-hidden pointer-events-auto"
-                style={{
-                  left: '57.0%',
-                  top: '79.64%',
-                  width: '34.5%',
-                  height: '8.09%',
-                  paddingRight: '6px',
-                  fontFamily: '"Poppins", sans-serif',
-                }}
-              >
-                <div
-                  className="font-bold leading-tight"
-                  style={{
-                    fontFamily: '"Poppins", sans-serif',
-                    fontSize: (() => {
-                      const l = (t('heroGraphic.joinFreeTitle') || '').length;
-                      return l <= 22 ? '15px' : (l <= 32 ? '13px' : '11px');
-                    })(),
-                    color: isDarkMode ? '#FFFFFF' : '#111827'
-                  }}
-                >
-                  {t('heroGraphic.joinFreeTitle')}
-                </div>
-                <div
-                  className="leading-snug mt-0.5"
-                  style={{
-                    fontFamily: '"Poppins", sans-serif',
-                    fontSize: (() => {
-                      const l = (t('heroGraphic.joinFreeSubtitle') || '').length;
-                      return l <= 50 ? '10px' : '9px';
-                    })(),
-                    color: isDarkMode ? '#9CA3AF' : '#6B7280'
-                  }}
-                >
-                  {t('heroGraphic.joinFreeSubtitle')}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* NAVBAR */}
-        {currentUser ? (
-          <div className="relative z-50">
-            <Header />
-          </div>
-        ) : (
-          <nav
-            className="relative z-50 flex justify-between items-center w-full px-4 md:px-8 lg:px-0 mx-auto"
-            style={{
-              maxWidth: isMobile ? '408px' : '1328px',
-              height: isMobile ? '71px' : '80px',
-              paddingTop: '12px',
-              paddingBottom: '12px',
-            }}
-          >
-            {/* Logo */}
-            <div
-              className="flex items-center cursor-pointer"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            >
-              <svg
-                width={isMobile ? '160' : '161'}
-                height={isMobile ? '28.5' : '28.53'}
-                viewBox="0 0 161 29"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                className="object-contain"
-              >
-                <path fillRule="evenodd" clipRule="evenodd" d="M5.26177 0H23.2747C26.1674 0 28.5344 2.36695 28.5344 5.25967V23.2726C28.5344 26.1653 26.1674 28.5344 23.2747 28.5344H5.26177C2.36695 28.5344 0 26.1653 0 23.2726V5.25967C0 2.36695 2.36695 0 5.26177 0ZM13.9124 14.8943C13.2431 14.6071 12.768 13.8935 11.9298 13.6992C10.6904 13.412 10.3631 14.6451 11.0197 15.3335C11.461 15.7917 12.2908 16.2499 12.7892 16.7313C13.1375 17.067 14.2059 18.1079 14.5945 18.3212C14.8922 17.2739 16.0197 15.4792 16.6215 14.6388C18.7372 11.6891 21.4462 10.0759 24.4909 7.99191C24.89 7.71741 26.009 7.11565 26.1843 6.71658C25.4073 6.37663 23.2684 7.18533 21.4398 8.07003C21.0999 7.23178 20.2743 6.63634 19.3199 6.63634H8.6359C7.37746 6.63634 6.34707 7.66674 6.34707 8.92517V19.6092C6.34707 20.8676 7.37746 21.8959 8.6359 21.8959H19.3199C20.363 21.8959 21.2498 21.1865 21.5222 20.2257L16.4483 20.2067H8.6359C8.3044 20.2067 8.03624 19.9386 8.03624 19.6092V8.92517C8.03624 8.59367 8.3044 8.32552 8.6359 8.32552H19.3199C19.6282 8.32552 19.8837 8.55989 19.9153 8.86183C19.4719 9.10887 19.1024 9.33269 18.8512 9.50794C17.2401 10.6186 16.0978 11.7609 14.9766 13.3001C14.605 13.8111 14.3115 14.4044 13.9124 14.8943Z" fill="#00A247" />
-                <path fillRule="evenodd" clipRule="evenodd" d="M155.229 4.91809V9.59077H160.499V10.8767H155.229V20.317C155.229 22.4179 155.668 23.8939 158.084 23.8939C158.836 23.8939 159.684 23.6426 160.468 23.2668L161 24.521C160.029 24.9897 159.057 25.3043 158.084 25.3043C154.79 25.3043 153.724 23.3597 153.724 20.317V10.8767H150.432V9.59077H153.724V5.07434L155.229 4.91809ZM135.816 9.59289V12.3526C137.007 10.22 139.171 9.34162 141.336 9.30995C145.476 9.30995 148.331 11.85 148.331 16.1469V25.0847H146.794V16.1786C146.794 12.6651 144.63 10.7838 141.272 10.8154C138.074 10.8471 135.848 13.2605 135.848 16.4615V25.0847H134.311V9.59289H135.816ZM130.422 4.54225C130.422 6.17231 127.945 6.17231 127.945 4.54225C127.945 2.9122 130.422 2.9122 130.422 4.54225ZM129.921 9.52954V25.0847H128.384V9.52954H129.921ZM122.518 25.0847V15.8027C122.518 12.8234 120.51 10.7204 117.563 10.7204C114.615 10.7204 112.575 12.9163 112.575 15.8956V25.0847H111.038V15.8956C111.038 12.9163 109.001 10.7521 106.053 10.7521C103.103 10.7521 101.098 12.9163 101.098 15.8956V25.0847H99.5604V9.59289H101.003L101.034 12.1647C102.1 10.125 104.077 9.27828 106.085 9.27828C108.437 9.27828 110.914 10.3446 111.824 13.1043C112.763 10.5642 115.179 9.27828 117.563 9.27828C121.357 9.27828 124.055 11.9451 124.055 15.8027V25.0847H122.518ZM86.6699 3.16135V15.8344L91.8768 9.62245H96.4544V9.84204L90.1517 16.8986L97.3328 24.8039V25.0847H92.7234L86.6699 18.0915V25.0847H82.8439V3.16135H86.6699ZM77.637 13.7314C76.5391 12.6967 75.2848 12.3526 73.811 12.3526C71.991 12.3526 70.988 12.9163 70.988 13.8897C70.988 14.8927 71.8981 15.4564 73.8744 15.5831C76.7903 15.771 80.4917 16.4298 80.4917 20.5366C80.4917 23.2668 78.2641 25.6189 73.8427 25.6189C71.3955 25.6189 68.9505 25.2114 66.6912 22.8592L68.5725 20.1291C69.6705 21.3538 72.1789 22.2617 73.9039 22.2934C75.3482 22.325 76.6974 21.5734 76.6974 20.4437C76.6974 19.3774 75.819 18.9382 73.6231 18.8116C70.7051 18.5941 67.2233 17.5257 67.2233 14.0143C67.2233 10.4396 70.9247 9.18537 73.7477 9.18537C76.1632 9.18537 77.9812 9.65412 79.7696 11.2229L77.637 13.7314ZM60.6376 9.62245H64.3073V25.0847H60.7009L60.513 22.8276C59.6347 24.6455 57.2191 25.5239 55.4941 25.5556C50.9164 25.5873 47.5275 22.7642 47.5275 17.3377C47.5275 12.0063 51.0727 9.21493 55.5891 9.2466C57.6583 9.2466 59.6347 10.2179 60.513 11.755L60.6376 9.62245ZM51.3535 17.3377C51.3535 20.2875 53.3932 22.0442 55.9333 22.0442C61.9552 22.0442 61.9552 12.6651 55.9333 12.6651C53.3932 12.6651 51.3535 14.3901 51.3535 17.3377ZM41.2543 5.26438V9.65412H45.5195V12.948H41.2227V19.6287C41.2227 21.1025 42.0398 21.8246 43.2307 21.8246C43.8261 21.8246 44.5166 21.6346 45.0803 21.3538L46.1466 24.6139C45.0508 25.0552 44.1407 25.2431 42.9794 25.2726C39.6243 25.3993 37.4284 23.4863 37.4284 19.6287V12.948H34.542V9.65412H37.4284V5.67189L41.2543 5.26438Z" fill={isDarkMode ? "#FFFFFF" : "#383F47"} />
-              </svg>
-            </div>
-
-            {/* Links (Desktop) */}
-            <div className="hidden lg:flex items-center gap-[40px]">
-              <a href="#hero" className="hover:opacity-80 transition-opacity" style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500, fontSize: '16px', lineHeight: '28px', color: isDarkMode ? '#FFFFFF' : 'rgba(30, 30, 30, 1)' }}>{t('nav.home')}</a>
-              <a href="#earn" className="hover:opacity-80 transition-opacity" style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500, fontSize: '16px', lineHeight: '28px', color: isDarkMode ? '#FFFFFF' : 'rgba(30, 30, 30, 1)' }}>{t('nav.earn')}</a>
-              <a href="#how-it-works" className="hover:opacity-80 transition-opacity whitespace-nowrap" style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500, fontSize: '16px', lineHeight: '28px', color: isDarkMode ? '#FFFFFF' : 'rgba(30, 30, 30, 1)' }}>{t('nav.howItWorks')}</a>
-              <a href="#features" className="hover:opacity-80 transition-opacity" style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500, fontSize: '16px', lineHeight: '28px', color: isDarkMode ? '#FFFFFF' : 'rgba(30, 30, 30, 1)' }}>{t('nav.features')}</a>
-              <a href="#faq" className="hover:opacity-80 transition-opacity" style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500, fontSize: '16px', lineHeight: '28px', color: isDarkMode ? '#FFFFFF' : 'rgba(30, 30, 30, 1)' }}>{t('nav.faq')}</a>
-            </div>
-
-            {/* Right Actions (Desktop) */}
-            <div className="hidden lg:flex items-center gap-[10px]">
-              <LanguageToggle />
-              <button
-                onClick={() => currentUser ? navigate('/dashboard') : setAuthModal({ isOpen: true, tab: 'login' })}
-                className="flex items-center justify-center hover:opacity-90 transition-all shadow-sm whitespace-nowrap cursor-pointer"
-                style={{
-                  height: '49px',
-                  padding: '19px 28px',
-                  gap: '10px',
-                  borderRadius: '80px',
-                  border: isDarkMode ? 'none' : '1px solid rgba(0, 0, 0, 0.1)',
-                  background: isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 1)',
-                  fontFamily: 'Poppins, sans-serif',
-                  fontWeight: 500,
-                  fontSize: '16px',
-                  lineHeight: '28px',
-                  color: isDarkMode ? 'rgba(255, 255, 255, 1)' : 'rgba(0, 0, 0, 1)'
-                }}
-              >
-                {t('nav.login')}
-              </button>
-              <button
-                onClick={() => currentUser ? navigate('/dashboard') : setAuthModal({ isOpen: true, tab: 'register' })}
-                className="flex items-center justify-center hover:opacity-90 transition-all shadow-sm whitespace-nowrap cursor-pointer"
-                style={{
-                  height: '49px',
-                  padding: '19px 28px',
-                  gap: '10px',
-                  borderRadius: '80px',
-                  border: 'none',
-                  background: isDarkMode ? 'rgba(255, 255, 255, 1)' : 'rgba(36, 50, 77, 1)',
-                  fontFamily: 'Poppins, sans-serif',
-                  fontWeight: 500,
-                  fontSize: '16px',
-                  lineHeight: '28px',
-                  color: isDarkMode ? 'rgba(0, 0, 0, 1)' : 'rgba(255, 255, 255, 1)'
-                }}
-              >
-                {t('nav.createAccount')}
-              </button>
-            </div>
-
-            {/* Mobile Actions: Language Dropdown + Menu Dropdown Circle Button */}
-            <div className="lg:hidden flex items-center gap-[8px] shrink-0">
-              <LanguageToggle pillOnMobile showArrowOnMobile dropdownAlign="right" />
-              <button
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="flex items-center justify-center rounded-full text-white transition-transform active:scale-95 shadow-md cursor-pointer shrink-0"
-                style={{
-                  width: '47px',
-                  height: '47px',
-                  backgroundColor: 'rgba(36, 50, 77, 1)',
-                  opacity: 1,
-                }}
-                aria-label="Toggle mobile menu"
-              >
-                {mobileMenuOpen ? <FiX className="w-6 h-6 text-white" /> : <FiMenu className="w-6 h-6 text-white" />}
-              </button>
-            </div>
-          </nav>
-        )}
-
-        {/* Mobile Drawer Menu */}
-        {!currentUser && mobileMenuOpen && (
-          <div className="lg:hidden relative z-50 px-4 mb-4 mx-auto w-full" style={{ maxWidth: '408px' }}>
-            <div
-              className={`rounded-3xl p-6 shadow-2xl flex flex-col gap-4 transition-colors duration-300 ${isDarkMode
-                ? 'bg-[rgba(18,22,28,0.98)] border border-white/10'
-                : 'bg-white border border-gray-100 shadow-xl'
-                }`}
-            >
-              <div className="flex flex-col gap-3 text-left">
-                <a
-                  href="#hero"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`py-2 px-3 font-medium text-[16px] rounded-xl transition-colors ${isDarkMode ? 'text-white hover:bg-white/10' : 'text-[#1E1E1E] hover:bg-gray-50'
-                    }`}
-                  style={{ fontFamily: 'Poppins, sans-serif' }}
-                >
-                  {t('nav.home')}
-                </a>
-                <a
-                  href="#earn"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`py-2 px-3 font-medium text-[16px] rounded-xl transition-colors ${isDarkMode ? 'text-white hover:bg-white/10' : 'text-[#1E1E1E] hover:bg-gray-50'
-                    }`}
-                  style={{ fontFamily: 'Poppins, sans-serif' }}
-                >
-                  {t('nav.earn')}
-                </a>
-                <a
-                  href="#how-it-works"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`py-2 px-3 font-medium text-[16px] rounded-xl transition-colors ${isDarkMode ? 'text-white hover:bg-white/10' : 'text-[#1E1E1E] hover:bg-gray-50'
-                    }`}
-                  style={{ fontFamily: 'Poppins, sans-serif' }}
-                >
-                  {t('nav.howItWorks')}
-                </a>
-                <a
-                  href="#features"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`py-2 px-3 font-medium text-[16px] rounded-xl transition-colors ${isDarkMode ? 'text-white hover:bg-white/10' : 'text-[#1E1E1E] hover:bg-gray-50'
-                    }`}
-                  style={{ fontFamily: 'Poppins, sans-serif' }}
-                >
-                  {t('nav.features')}
-                </a>
-                <a
-                  href="#faq"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`py-2 px-3 font-medium text-[16px] rounded-xl transition-colors ${isDarkMode ? 'text-white hover:bg-white/10' : 'text-[#1E1E1E] hover:bg-gray-50'
-                    }`}
-                  style={{ fontFamily: 'Poppins, sans-serif' }}
-                >
-                  {t('nav.faq')}
-                </a>
-              </div>
-
-              <div className={`flex items-center justify-center gap-[12px] pt-3 pb-1 border-t w-full ${isDarkMode ? 'border-white/10' : 'border-gray-100'}`}>
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setAuthModal({ isOpen: true, tab: 'login' });
-                  }}
-                  className="flex items-center justify-center hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap cursor-pointer flex-1"
-                  style={{
-                    height: '52px',
-                    borderRadius: '80px',
-                    border: isDarkMode ? 'none' : '1px solid rgba(0, 0, 0, 0.15)',
-                    background: isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 1)',
-                    fontFamily: 'Poppins, sans-serif',
-                    fontWeight: 500,
-                    fontSize: '16px',
-                    color: isDarkMode ? 'rgba(255, 255, 255, 1)' : 'rgba(0, 0, 0, 1)',
-                  }}
-                >
-                  {t('nav.login')}
-                </button>
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setAuthModal({ isOpen: true, tab: 'register' });
-                  }}
-                  className="flex items-center justify-center hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap cursor-pointer flex-1"
-                  style={{
-                    height: '52px',
-                    borderRadius: '80px',
-                    border: 'none',
-                    background: isDarkMode ? 'rgba(255, 255, 255, 1)' : 'rgba(36, 50, 77, 1)',
-                    fontFamily: 'Poppins, sans-serif',
-                    fontWeight: 500,
-                    fontSize: '16px',
-                    color: isDarkMode ? 'rgba(0, 0, 0, 1)' : 'rgba(255, 255, 255, 1)',
-                  }}
-                >
-                  {t('nav.createAccount')}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Header Bottom Line */}
-        {!isDarkMode && (
-          <div
-            className="absolute left-1/2 -translate-x-1/2 z-40 top-[44px] lg:top-[106px]"
-            style={{
-              width: '100%',
-              maxWidth: 1240,
-              borderBottom: '1px solid rgba(255, 255, 255, 0.4)'
-            }}
-          />
-        )}
-
-        {/* HERO SECTION */}
-        <section
-          className={isMobile ? "relative pt-8 pb-[40px] px-4 w-full mx-auto flex flex-col items-start gap-6" : "relative w-full mx-auto flex justify-center px-4 md:px-8 lg:px-0"}
-          style={!isMobile ? { height: 507, opacity: 1 } : {}}
+        <div
+          className="tm-hdr"
+          style={{
+            maxWidth: 1280,
+            margin: '0 auto',
+            padding: '18px clamp(20px, 4vw, 48px)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 'clamp(20px, 4vw, 56px)',
+            flexWrap: 'wrap',
+          }}
         >
-          <div
-            className="w-full h-full flex flex-col lg:flex-row items-center relative z-10"
-            style={!isMobile ? { maxWidth: 1328 } : {}}
+          <a href="#signup" aria-label="TaskMint home" style={{ display: 'flex', alignItems: 'center' }}>
+            <img src={logoSrc} alt="TaskMint" width="140" height="26" style={{ display: 'block', width: 140, height: 'auto' }} />
+          </a>
+
+          <nav
+            className="tm-links"
+            style={{
+              display: 'flex',
+              gap: 'clamp(20px, 3.5vw, 56px)',
+              fontSize: 14,
+              fontWeight: 400,
+              color: 'var(--muted)',
+              flexWrap: 'wrap',
+            }}
           >
-            {/* Left Content */}
-            <div
-              className="z-10 flex flex-col gap-6 lg:gap-8"
-              style={!isMobile ? {
-                width: 664,
-                minHeight: 469,
-                paddingTop: 40,
-                paddingBottom: 16,
-                opacity: 1
-              } : {
-                width: '100%',
-                padding: '32px 0px'
+            <a href="#how-it-works">How it works</a>
+            <a href="#ways-to-earn">Ways to earn</a>
+            <a href="#payouts">Payouts</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+
+          <div className="tm-actions" style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <LanguageDropdown />
+
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              aria-label="Toggle light or dark mode"
+              className="tm-btn-outline"
+              style={{
+                width: 38,
+                height: 38,
+                display: 'grid',
+                placeItems: 'center',
+                background: 'transparent',
+                border: '1px solid var(--line)',
+                borderRadius: '50%',
+                color: 'var(--ink)',
+                cursor: 'pointer',
               }}
             >
-              <div
-                className={isMobile ? "flex flex-col items-center text-center mx-auto w-full gap-6" : "flex flex-col text-left"}
-                style={!isMobile ? { width: (isPt || isIt || isPl || isTr || isDe) ? 580 : (isRu ? 580 : ((isFr || isEs) ? 664 : 608)), gap: 24 } : { maxWidth: 424 }}
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+              </svg>
+            </button>
+
+            {currentUser ? (
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard')}
+                className="tm-btn-pill"
+                style={{
+                  height: 38,
+                  padding: '0 18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  background: 'var(--btn)',
+                  color: 'var(--on-btn)',
+                  border: 0,
+                  borderRadius: 100,
+                  fontSize: 14,
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                }}
               >
-                <h1
-                  className="m-0 transition-colors duration-300"
-                  style={!isMobile ? {
-                    width: '100%',
-                    maxWidth: (isPt || isIt || isPl || isTr || isDe) ? 580 : (isRu ? 580 : ((isFr || isEs) ? 664 : 608)),
-                    fontFamily: '"Bricolage Grotesque", sans-serif',
-                    fontWeight: 700,
-                    fontSize: isDe ? 43 : (isIt ? 41 : (isPt ? 38 : ((isPl || isTr) ? 37 : ((isEs || isRu) ? 42 : (isFr ? 45 : 55))))),
-                    lineHeight: isDe ? '49px' : (isIt ? '47px' : (isPt ? '44px' : ((isPl || isTr) ? '43px' : ((isEs || isRu) ? '48px' : (isFr ? '52px' : '60px'))))),
-                    letterSpacing: '-0.02em',
-                    color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)'
-                  } : {
-                    width: '100%',
-                    maxWidth: 424,
-                    fontFamily: '"Bricolage Grotesque", sans-serif',
-                    fontWeight: 700,
-                    fontSize: (isFr || isEs || isRu || isPt || isIt || isPl || isTr || isDe) ? 'clamp(30px, 8.5vw, 40px)' : 'clamp(42px, 14vw, 64px)',
-                    lineHeight: (isFr || isEs || isRu || isPt || isIt || isPl || isTr || isDe) ? 'clamp(34px, 9.8vw, 44px)' : 'clamp(38px, 12.5vw, 56px)',
-                    letterSpacing: '-0.02em',
-                    textAlign: 'center',
-                    color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)'
+                Dashboard
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => openAuthOrDashboard('login')}
+                  style={{
+                    height: 38,
+                    padding: '0 14px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    fontSize: 14,
+                    background: 'transparent',
+                    border: 0,
+                    color: 'var(--ink)',
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
                   }}
                 >
-                  {isMobile ? (
-                    <>
-                      <span className="whitespace-nowrap">{t('hero.titleMobileLine1')}</span><br />
-                      <span className="whitespace-nowrap">{t('hero.titleMobileLine2')}</span><br />
-                      <span className="whitespace-nowrap">{t('hero.titleMobileLine3')}</span><br />
-                      <span className="whitespace-nowrap">{t('hero.titleMobileLine4')}</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="whitespace-nowrap">{t('hero.titleLine1')}</span><br />
-                      <span className="whitespace-nowrap">{t('hero.titleLine2')}</span>
-                    </>
-                  )}
-                </h1>
-                <p
-                  className="m-0 whitespace-pre-line transition-colors duration-300"
-                  style={!isMobile ? {
-                    width: '100%',
-                    maxWidth: isIt ? 620 : ((isRu || isPt || isPl || isTr || isDe) ? 575 : ((isFr || isEs) ? 664 : 608)),
-                    fontFamily: '"Poppins", sans-serif',
+                  Log in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthOrDashboard('register')}
+                  className="tm-btn-pill"
+                  style={{
+                    height: 38,
+                    padding: '0 18px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    background: 'var(--btn)',
+                    color: 'var(--on-btn)',
+                    border: 0,
+                    borderRadius: 100,
+                    fontSize: 14,
                     fontWeight: 500,
-                    fontSize: isIt ? 15 : ((isRu || isPt || isPl || isTr || isDe) ? 14.5 : ((isFr || isEs) ? 15.5 : 16)),
-                    lineHeight: isIt ? '25px' : ((isRu || isPt || isPl || isTr || isDe) ? '24px' : '26px'),
-                    color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(14, 15, 12, 1)'
-                  } : {
-                    width: '100%',
-                    maxWidth: (isFr || isEs || isRu || isPt || isIt || isPl || isTr || isDe) ? 360 : 400,
-                    paddingLeft: 8,
-                    paddingRight: 8,
-                    fontFamily: '"Poppins", sans-serif',
-                    fontWeight: 500,
-                    fontSize: (isFr || isEs || isRu || isPt || isIt || isPl || isTr || isDe) ? 'clamp(12px, 3.4vw, 14px)' : 'clamp(13px, 3.8vw, 15.5px)',
-                    lineHeight: (isFr || isEs || isRu || isPt || isIt || isPl || isTr || isDe) ? '22px' : '26px',
-                    letterSpacing: '0%',
-                    textAlign: 'center',
-                    color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(14, 15, 12, 1)'
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
                   }}
                 >
-                  {isMobile ? (
-                    <>
-                      <span className="block whitespace-nowrap">{t('hero.subtitleMobileLine1')}</span>
-                      <span className="block whitespace-nowrap">{t('hero.subtitleMobileLine2')}</span>
-                      <span className="block whitespace-nowrap">{t('hero.subtitleMobileLine3')}</span>
-                    </>
-                  ) : (
-                    t('hero.subtitle')
-                  )}
-                </p>
+                  Start earning
+                </button>
+              </>
+            )}
+          </div>
 
-                <div
-                  className={isMobile ? "flex items-center justify-center mx-auto gap-2.5 sm:gap-3 w-full max-w-[360px]" : "flex items-center gap-3"}
-                  style={{ width: 'auto', minHeight: 49 }}
+          <button
+            className="tm-burger"
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 8h16M4 16h16" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile slide-down drawer */}
+      <div className="tm-sheet" data-open={menuOpen ? 'on' : 'off'} role="dialog" aria-label="Menu" aria-hidden={!menuOpen}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <img src={logoSrc} alt="TaskMint" width="140" height="26" style={{ display: 'block', width: 140, height: 'auto' }} />
+          <button
+            type="button"
+            onClick={() => setMenuOpen(false)}
+            aria-label="Close menu"
+            style={{
+              width: 42,
+              height: 42,
+              display: 'grid',
+              placeItems: 'center',
+              background: 'transparent',
+              border: '1px solid var(--line)',
+              borderRadius: '50%',
+              color: 'var(--ink)',
+              cursor: 'pointer',
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+
+        <nav className="tm-sheet-links">
+          <a href="#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
+          <a href="#ways-to-earn" onClick={() => setMenuOpen(false)}>Ways to earn</a>
+          <a href="#payouts" onClick={() => setMenuOpen(false)}>Payouts</a>
+          <a href="#faq" onClick={() => setMenuOpen(false)}>FAQ</a>
+          {!currentUser && (
+            <button type="button" onClick={() => openAuthOrDashboard('login')}>
+              Log in
+            </button>
+          )}
+        </nav>
+
+        <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <button
+            type="button"
+            onClick={() => openAuthOrDashboard('register')}
+            style={{
+              height: 54,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'var(--btn)',
+              color: 'var(--on-btn)',
+              border: 0,
+              borderRadius: 100,
+              fontSize: 16,
+              fontWeight: 500,
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+            }}
+          >
+            {currentUser ? 'Dashboard' : 'Start earning'}
+          </button>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+            <LanguageDropdown up />
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              aria-label="Toggle light or dark mode"
+              style={{
+                height: 40,
+                padding: '0 14px',
+                background: 'transparent',
+                border: '1px solid var(--line)',
+                borderRadius: 100,
+                color: 'var(--ink)',
+                font: "400 13px 'Manrope', sans-serif",
+                cursor: 'pointer',
+              }}
+            >
+              Light / Dark
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <main id="main">
+        {/* HERO SECTION */}
+        <section id="signup" ref={heroRef} onMouseMove={onHeroMove} style={{ position: 'relative' }}>
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              width: 560,
+              height: 560,
+              margin: '-280px 0 0 -280px',
+              transform: 'translate(var(--mx, 72vw), var(--my, 320px))',
+              background: 'radial-gradient(closest-side, var(--accent-soft), transparent)',
+              pointerEvents: 'none',
+              transition: 'transform .5s cubic-bezier(.2,.8,.2,1)',
+            }}
+          />
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              right: '-10%',
+              top: '-20%',
+              width: '70vw',
+              height: '70vw',
+              maxWidth: 900,
+              maxHeight: 900,
+              background: 'radial-gradient(closest-side, var(--glow), transparent)',
+              pointerEvents: 'none',
+            }}
+          />
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: '-20%',
+              bottom: '-40%',
+              width: '60vw',
+              height: '60vw',
+              maxWidth: 800,
+              maxHeight: 800,
+              background: 'radial-gradient(closest-side, var(--glow-2), transparent)',
+              pointerEvents: 'none',
+            }}
+          />
+
+          <div
+            style={{
+              position: 'relative',
+              maxWidth: 1280,
+              margin: '0 auto',
+              padding: 'clamp(40px, 7vw, 88px) clamp(20px, 4vw, 48px) 0',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 480px), 1fr))',
+              gap: 'clamp(40px, 6vw, 72px)',
+              alignItems: 'center',
+            }}
+          >
+            <div style={{ animation: 'tmIn .6s cubic-bezier(.2,.8,.2,1) both' }}>
+              <h1 style={{ margin: 0, fontSize: 'clamp(44px, 6.4vw, 88px)', lineHeight: 1, letterSpacing: '-.045em', fontWeight: 300, textWrap: 'balance' }}>
+                Your time has <span className="tm-hl">value.</span>{' '}
+                <span style={{ color: 'var(--muted)' }}>Get rewarded for it.</span>
+              </h1>
+              <p style={{ margin: '28px 0 0', fontSize: 'clamp(16px, 1.4vw, 18px)', lineHeight: 1.6, color: 'var(--muted)', maxWidth: '31em', textWrap: 'pretty' }}>
+                Complete offers, surveys and tasks to earn real money. Cash out from $5 to PayPal, crypto or gift cards.
+              </p>
+
+              <div className="tm-ctas" style={{ marginTop: 36, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => openAuthOrDashboard('register')}
+                  className="tm-cta-primary"
+                  style={{
+                    minHeight: 54,
+                    padding: '8px 8px 8px 24px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 14,
+                    border: 0,
+                    borderRadius: 100,
+                    background: 'var(--btn)',
+                    color: 'var(--on-btn)',
+                    font: "500 16px 'Manrope', sans-serif",
+                    cursor: 'pointer',
+                  }}
                 >
+                  {currentUser ? 'Go to dashboard' : 'Start earning'}
+                  <span style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--accent)', color: '#0A1224', display: 'grid', placeItems: 'center' }}>
+                    <ArrowRightIcon size={15} />
+                  </span>
+                </button>
+
+                {!currentUser && (
                   <button
-                    onClick={() => currentUser ? navigate('/dashboard') : setAuthModal({ isOpen: true, tab: 'register' })}
-                    className="flex items-center justify-center transition-all hover:bg-[#2A3544] cursor-pointer whitespace-nowrap"
+                    type="button"
+                    onClick={() => openAuthOrDashboard('login')}
+                    className="tm-cta-secondary"
                     style={{
-                      minWidth: isMobile ? 120 : 150,
-                      height: 49,
-                      padding: isMobile ? '0 16px' : '0 28px',
-                      borderRadius: 80,
-                      backgroundColor: 'rgba(36, 50, 77, 1)',
-                      fontFamily: '"Poppins", sans-serif',
-                      fontWeight: 500,
-                      fontSize: isMobile ? (isFr || isEs || isRu || isPl || isTr ? 14 : 15) : 16,
-                      color: 'rgba(255, 255, 255, 1)'
+                      minHeight: 54,
+                      padding: '8px 26px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      borderRadius: 100,
+                      border: '1px solid var(--line)',
+                      background: 'transparent',
+                      color: 'var(--ink)',
+                      font: "500 16px 'Manrope', sans-serif",
+                      cursor: 'pointer',
                     }}
                   >
-                    {t('hero.startEarning')}
+                    Log in
                   </button>
-                  <button
-                    onClick={() => currentUser ? navigate('/dashboard') : setAuthModal({ isOpen: true, tab: 'login' })}
-                    className="flex items-center justify-center transition-all hover:opacity-90 cursor-pointer whitespace-nowrap"
-                    style={{
-                      minWidth: isMobile ? 80 : 99,
-                      height: 49,
-                      padding: isMobile ? '0 16px' : '0 28px',
-                      borderRadius: 80,
-                      backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 1)' : 'rgba(239, 239, 239, 1)',
-                      fontFamily: '"Poppins", sans-serif',
-                      fontWeight: 500,
-                      fontSize: isMobile ? (isFr || isEs || isRu || isPl || isTr ? 14 : 15) : 16,
-                      color: 'rgba(0, 0, 0, 1)'
-                    }}
-                  >
-                    {t('nav.login')}
-                  </button>
-                </div>
+                )}
               </div>
 
-              {/* Stats below buttons */}
+              <p style={{ margin: '16px 0 0', fontSize: 13.5, color: 'var(--muted)' }}>
+                Free to join. No credit card.
+              </p>
+            </div>
+
+            <HeroPhone onStageStateChange={setHeroStage} />
+          </div>
+
+          {/* TRUST STATS RULER */}
+          <div aria-label="Why members trust TaskMint" style={{ position: 'relative', maxWidth: 1280, margin: '0 auto', padding: 'clamp(40px, 5vw, 64px) clamp(20px, 4vw, 48px) clamp(72px, 9vw, 112px)' }}>
+            <div style={{ borderTop: '1px solid var(--line)', borderBottom: '1px solid var(--line)', overflow: 'hidden' }}>
               <div
-                className={isMobile ? "flex items-center justify-between w-full mx-auto" : "flex items-center"}
-                style={!isMobile ? { minWidth: 460, gap: 48, marginTop: 8 } : { maxWidth: 360, width: '100%', marginTop: 32, gap: (isRu || isPt || isIt || isPl || isTr) ? 8 : ((isFr || isEs) ? 12 : 20), paddingLeft: (isRu || isPt || isIt || isPl || isTr) ? 2 : 4, paddingRight: (isRu || isPt || isIt || isPl || isTr) ? 2 : 4 }}
-              >
-                {/* Total Users */}
-                <div className={`flex items-center ${(isRu || isPt || isIt || isPl || isTr) ? 'gap-2 sm:gap-3' : 'gap-3 sm:gap-4'} min-w-0`}>
-                  <img
-                    src="/coins/total user.png"
-                    alt="Users"
-                    className="object-contain flex-shrink-0"
-                    style={{
-                      width: isMobile ? ((isRu || isPt || isIt || isPl || isTr) ? 38 : ((isFr || isEs) ? 44 : 54)) : 44,
-                      height: isMobile ? ((isRu || isPt || isIt || isPl || isTr) ? 38 : ((isFr || isEs) ? 44 : 54)) : 44,
-                    }}
-                  />
-                  <div className="flex flex-col justify-center min-w-0">
-                    <span className="uppercase whitespace-nowrap transition-colors duration-300" style={{
-                      fontFamily: '"Poppins", sans-serif', fontWeight: 500, fontSize: isMobile ? ((isRu || isPt || isIt || isPl || isTr) ? 9.5 : ((isFr || isEs) ? 10.5 : 11)) : 12,
-                      lineHeight: '16px', letterSpacing: isMobile ? ((isRu || isPt || isIt || isPl || isTr) ? '0.01em' : ((isFr || isEs) ? '0.02em' : '0.04em')) : '0.08em', color: isDarkMode ? 'rgba(255, 255, 255, 0.6)' : 'rgba(14, 15, 12, 1)',
-                      marginBottom: 4
-                    }}>
-                      {t('hero.totalUsers')}
-                    </span>
-                    <span className="transition-colors duration-300" style={{
-                      fontFamily: '"Bricolage Grotesque", sans-serif', fontWeight: 700, fontSize: isMobile ? ((isRu || isPt || isIt || isPl || isTr) ? 24 : 26) : 30,
-                      lineHeight: '32px', letterSpacing: '-0.02em', color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)',
-                    }}>
-                      {stats.totalUsers.toLocaleString('de-DE')}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Total Paid */}
-                <div className={`flex items-center ${(isRu || isPt || isIt || isPl || isTr) ? 'gap-2 sm:gap-3' : 'gap-3 sm:gap-4'} min-w-0`}>
-                  <img
-                    src="/coins/total paid.png"
-                    alt="Paid"
-                    className="object-contain flex-shrink-0"
-                    style={{
-                      width: isMobile ? ((isRu || isPt || isIt || isPl || isTr) ? 38 : ((isFr || isEs) ? 44 : 54)) : 44,
-                      height: isMobile ? ((isRu || isPt || isIt || isPl || isTr) ? 38 : ((isFr || isEs) ? 44 : 54)) : 44,
-                      transform: 'translateY(2px)',
-                    }}
-                  />
-                  <div className="flex flex-col justify-center min-w-0">
-                    <span className="uppercase whitespace-nowrap transition-colors duration-300" style={{
-                      fontFamily: '"Poppins", sans-serif', fontWeight: 500, fontSize: isMobile ? ((isRu || isPt || isIt || isPl || isTr) ? 9.5 : ((isFr || isEs) ? 10.5 : 11)) : 12,
-                      lineHeight: '16px', letterSpacing: isMobile ? ((isRu || isPt || isIt || isPl || isTr) ? '0.01em' : ((isFr || isEs) ? '0.02em' : '0.04em')) : '0.08em', color: isDarkMode ? 'rgba(255, 255, 255, 0.6)' : 'rgba(14, 15, 12, 1)',
-                      marginBottom: 4
-                    }}>
-                      {t('hero.totalPaid')}
-                    </span>
-                    <span className="transition-colors duration-300" style={{
-                      fontFamily: '"Bricolage Grotesque", sans-serif', fontWeight: 700, fontSize: isMobile ? ((isRu || isPt || isIt || isPl || isTr) ? 24 : 26) : 30,
-                      lineHeight: '32px', letterSpacing: '-0.02em', color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)',
-                    }}>
-                      ${stats.totalPaidOut.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Mobile Hero Graphic Image */}
-              {isMobile && (
-                <div
-                  className="w-[calc(100%+2rem)] -mx-4 flex justify-center items-center mt-8 overflow-hidden"
-                >
+                style={{
+                  height: 16,
+                  animation: 'tmRuler 8s linear infinite',
+                  background: 'repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 10px)',
+                  WebkitMaskImage: 'linear-gradient(180deg, #000, transparent)',
+                  maskImage: 'linear-gradient(180deg, #000, transparent)',
+                }}
+              />
+              <div className="tm-trust" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', marginLeft: -1 }}>
+                {trustStats.map((t) => (
                   <div
-                    className="relative pointer-events-none"
-                    style={{ maxWidth: '440px', width: '100%' }}
+                    key={t.id}
+                    data-reveal=""
+                    className="tm-trust-i"
+                    style={{ padding: '18px 24px 30px', borderLeft: '1px solid var(--line-2)', display: 'flex', flexDirection: 'column', gap: 16 }}
                   >
-                    <img
-                      src={isDarkMode ? "/coins/hero_mobile_base_dark.png" : "/coins/hero_mobile_base_light.png"}
-                      alt="Mobile Hero Graphic"
-                      className="w-full h-auto object-cover pointer-events-none select-none"
-                    />
-
-                    {/* 1. Earn by playing games tab */}
                     <div
-                      className="absolute flex items-center justify-center font-bold text-center pointer-events-auto"
                       style={{
-                        left: '57.9%',
-                        top: '8.79%',
-                        transform: 'translate(-50%, -50%)',
-                        fontFamily: '"Poppins", sans-serif',
-                        fontWeight: 700,
-                        fontSize: (() => {
-                          const l = (t('heroGraphic.earnByPlayingGames') || '').length;
-                          return l <= 22 ? '13px' : (l <= 32 ? '11px' : '9.5px');
-                        })(),
-                        color: '#1E242B',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        font: "400 11px 'JetBrains Mono', monospace",
+                        letterSpacing: '.08em',
+                        textTransform: 'uppercase',
+                        color: 'var(--muted)',
                       }}
                     >
-                      <span className="whitespace-nowrap px-1">{t('heroGraphic.earnByPlayingGames')}</span>
+                      <span style={{ color: 'var(--accent-ink)', display: 'flex' }}>
+                        <CheckBadgeIcon />
+                      </span>
+                      {t.k}
                     </div>
-
-                    {/* 2. Earn from surveys tab */}
                     <div
-                      className="absolute flex items-center justify-center font-bold text-center pointer-events-auto"
+                      data-stat={t.id}
                       style={{
-                        left: '30.3%',
-                        top: '52.3%',
-                        transform: 'translate(-50%, -50%)',
-                        maxWidth: '38%',
-                        fontFamily: '"Poppins", sans-serif',
-                        fontWeight: 700,
-                        fontSize: (() => {
-                          const l = (t('heroGraphic.earnFromSurveys') || '').length;
-                          return l <= 18 ? '12px' : (l <= 26 ? '10.5px' : (l <= 32 ? '9px' : '8px'));
-                        })(),
-                        color: isDarkMode ? '#FFFFFF' : '#1E242B',
+                        fontSize: 'clamp(28px, 2.6vw, 36px)',
+                        fontWeight: 300,
+                        letterSpacing: '-.04em',
+                        lineHeight: 1,
+                        fontVariantNumeric: 'tabular-nums',
                       }}
                     >
-                      <span className="whitespace-nowrap px-0.5">{t('heroGraphic.earnFromSurveys')}</span>
+                      {t.big}
                     </div>
-
-                    {/* 3. Survey Card Questions & Options */}
-                    <div
-                      className="absolute flex flex-col justify-between overflow-hidden pointer-events-auto"
-                      style={{
-                        left: '10.0%',
-                        top: '61.5%',
-                        width: '42.0%',
-                        height: '23.0%',
-                        fontFamily: '"Poppins", sans-serif',
-                      }}
-                    >
-                      <div>
-                        <div
-                          className="leading-tight"
-                          style={{
-                            fontFamily: '"Poppins", sans-serif',
-                            fontWeight: 700,
-                            fontSize: '10px',
-                            color: isDarkMode ? '#A1A7B4' : '#6B7280',
-                          }}
-                        >
-                          {t('heroGraphic.questionNumber')}
-                        </div>
-                        <div
-                          className="leading-snug mt-1"
-                          style={{
-                            fontFamily: '"Poppins", sans-serif',
-                            fontWeight: 700,
-                            fontSize: (() => {
-                              const l = (t('heroGraphic.questionTitle') || '').length;
-                              return l <= 20 ? '13.5px' : (l <= 28 ? '12px' : '10.5px');
-                            })(),
-                            color: isDarkMode ? '#FFFFFF' : '#111827',
-                          }}
-                        >
-                          {t('heroGraphic.questionTitle')}
-                        </div>
-                      </div>
-
-                      <div>
-                        <div
-                          className="tracking-wider uppercase mb-1"
-                          style={{
-                            fontFamily: '"Poppins", sans-serif',
-                            fontWeight: 700,
-                            fontSize: '8px',
-                            letterSpacing: '0.06em',
-                            color: isDarkMode ? '#A1A7B4' : '#8A92A0',
-                          }}
-                        >
-                          {t('heroGraphic.selectOnlyOne')}
-                        </div>
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full border flex-shrink-0"
-                            style={{ borderColor: isDarkMode ? '#6B7280' : '#C4C8D0' }}
-                          />
-                          <span
-                            className="leading-none"
-                            style={{
-                              fontFamily: '"Poppins", sans-serif',
-                              fontWeight: 600,
-                              fontSize: '11px',
-                              color: isDarkMode ? '#E5E7EB' : '#1F2937',
-                            }}
-                          >
-                            {t('heroGraphic.optionYes')}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full border flex-shrink-0"
-                            style={{ borderColor: isDarkMode ? '#6B7280' : '#C4C8D0' }}
-                          />
-                          <span
-                            className="leading-none"
-                            style={{
-                              fontFamily: '"Poppins", sans-serif',
-                              fontWeight: 600,
-                              fontSize: '11px',
-                              color: isDarkMode ? '#E5E7EB' : '#1F2937',
-                            }}
-                          >
-                            {t('heroGraphic.optionNo')}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* 4. Survey Back Button */}
-                    <div
-                      className="absolute flex items-center justify-center text-center pointer-events-auto"
-                      style={{
-                        left: '30.06%',
-                        top: '89.84%',
-                        transform: 'translate(-50%, -50%)',
-                        fontFamily: '"Poppins", sans-serif',
-                        fontWeight: 700,
-                        fontSize: '11px',
-                        color: '#1E242B',
-                      }}
-                    >
-                      <span className="whitespace-nowrap px-0.5">{t('heroGraphic.btnBack')}</span>
-                    </div>
-
-                    {/* 5. Survey Next Button */}
-                    <div
-                      className="absolute flex items-center justify-center text-center text-white pointer-events-auto"
-                      style={{
-                        left: '44.89%',
-                        top: '89.84%',
-                        transform: 'translate(-50%, -50%)',
-                        fontFamily: '"Poppins", sans-serif',
-                        fontWeight: 700,
-                        fontSize: '11px',
-                      }}
-                    >
-                      <span className="whitespace-nowrap px-0.5">{t('heroGraphic.btnNext')}</span>
-                    </div>
-
-                    {/* 6. Fast Payouts Card Text */}
-                    <div
-                      className="absolute flex flex-col justify-center overflow-hidden pointer-events-auto"
-                      style={{
-                        left: '62.5%',
-                        top: '51.8%',
-                        width: '31.5%',
-                        height: '8.5%',
-                        fontFamily: '"Poppins", sans-serif',
-                      }}
-                    >
-                      <div
-                        className="font-bold leading-tight"
-                        style={{
-                          fontFamily: '"Poppins", sans-serif',
-                          fontSize: (() => {
-                            const l = (t('heroGraphic.fastPayoutsTitle') || '').length;
-                            return l <= 16 ? '12.5px' : '11px';
-                          })(),
-                          color: isDarkMode ? '#FFFFFF' : '#111827',
-                        }}
-                      >
-                        {t('heroGraphic.fastPayoutsTitle')}
-                      </div>
-                      <div
-                        className="leading-tight mt-0.5"
-                        style={{
-                          fontFamily: '"Poppins", sans-serif',
-                          fontSize: '8.5px',
-                          color: isDarkMode ? '#9CA3AF' : '#6B7280',
-                        }}
-                      >
-                        {t('heroGraphic.fastPayoutsSubtitle')}
-                      </div>
-                    </div>
-
-                    {/* 7. Join Free Badge "FREE" */}
-                    <div
-                      className="absolute flex items-center justify-center text-center pointer-events-auto"
-                      style={{
-                        left: '68.24%',
-                        top: '69.49%',
-                        transform: 'translate(-50%, -50%)',
-                        fontFamily: '"Poppins", sans-serif',
-                        fontWeight: 800,
-                        fontSize: (() => {
-                          const l = (t('heroGraphic.freeBadge') || '').length;
-                          return l <= 4 ? '10px' : (l <= 7 ? '8.5px' : '5.8px');
-                        })(),
-                        letterSpacing: (() => {
-                          const l = (t('heroGraphic.freeBadge') || '').length;
-                          return l <= 7 ? '0.04em' : '-0.02em';
-                        })(),
-                        color: '#24324D',
-                      }}
-                    >
-                      <span className="whitespace-nowrap uppercase">{t('heroGraphic.freeBadge')}</span>
-                    </div>
-
-                    {/* 8. Join Free Card Text */}
-                    <div
-                      className="absolute flex flex-col justify-center overflow-hidden pointer-events-auto"
-                      style={{
-                        left: '62.5%',
-                        top: '73.2%',
-                        width: '31.5%',
-                        height: '9.0%',
-                        fontFamily: '"Poppins", sans-serif',
-                      }}
-                    >
-                      <div
-                        className="font-bold leading-tight"
-                        style={{
-                          fontFamily: '"Poppins", sans-serif',
-                          fontSize: (() => {
-                            const l = (t('heroGraphic.joinFreeTitle') || '').length;
-                            return l <= 20 ? '12.5px' : (l <= 30 ? '11px' : '9.5px');
-                          })(),
-                          color: isDarkMode ? '#FFFFFF' : '#111827',
-                        }}
-                      >
-                        {t('heroGraphic.joinFreeTitle')}
-                      </div>
-                      <div
-                        className="leading-tight mt-0.5"
-                        style={{
-                          fontFamily: '"Poppins", sans-serif',
-                          fontSize: '8.5px',
-                          color: isDarkMode ? '#9CA3AF' : '#6B7280',
-                        }}
-                      >
-                        {t('heroGraphic.joinFreeSubtitle')}
-                      </div>
-                    </div>
+                    <div style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--muted)' }}>{t.small}</div>
                   </div>
-                </div>
-              )}
+                ))}
+              </div>
             </div>
           </div>
         </section>
 
         {/* HOW IT WORKS */}
-        <section id="how-it-works" className={isMobile ? "py-10 px-5 relative bg-transparent flex justify-center w-full z-10" : "py-12 lg:py-24 px-4 lg:px-6 relative bg-transparent flex justify-center w-full z-10"}>
+        <section id="how-it-works" style={{ position: 'relative', borderTop: '1px solid var(--line-2)' }}>
+          <div aria-hidden="true" className="tm-grid" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
           <div
-            className="flex flex-col mx-auto w-full h-auto"
-            style={!isMobile ? { maxWidth: 1328, gap: 55 } : { maxWidth: 440, gap: 64 }}
+            style={{
+              position: 'relative',
+              maxWidth: 1280,
+              margin: '0 auto',
+              padding: 'clamp(80px, 10vw, 136px) clamp(20px, 4vw, 48px)',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
+              gap: 'clamp(40px, 6vw, 80px)',
+              alignItems: 'start',
+            }}
           >
-            {/* Header */}
-            <div
-              className="flex flex-col items-center justify-center mx-auto text-center"
-              style={!isMobile ? { maxWidth: 650, gap: 16 } : { width: '100%', maxWidth: 400, gap: 16 }}
-            >
-              <h2
-                className="m-0 text-center transition-colors duration-300"
-                style={!isMobile ? {
-                  fontFamily: '"Bricolage Grotesque", sans-serif',
-                  fontWeight: 700,
-                  fontSize: 50,
-                  lineHeight: '58px',
-                  color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)',
-                  letterSpacing: '-0.02em'
-                } : {
-                  width: '100%',
-                  maxWidth: 301,
-                  fontFamily: '"Bricolage Grotesque", sans-serif',
-                  fontWeight: 700,
-                  fontSize: 'clamp(36px, 10vw, 48px)',
-                  lineHeight: '52px',
-                  letterSpacing: '-0.02em',
-                  textAlign: 'center',
-                  color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)'
-                }}
-              >
-                {t('howItWorks.title')}
+            <div style={{ position: 'sticky', top: 110 }}>
+              <div style={{ font: "400 12px 'JetBrains Mono', monospace", color: 'var(--muted)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
+                How it works
+              </div>
+              <h2 data-reveal="" style={{ margin: '20px 0 0', fontSize: 'clamp(36px, 4.6vw, 60px)', lineHeight: 1.02, letterSpacing: '-.04em', fontWeight: 300, textWrap: 'balance' }}>
+                Three steps to your <span className="tm-hl">first payout.</span>
               </h2>
-              <p
-                className="m-0 text-center transition-colors duration-300"
-                style={!isMobile ? {
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 500,
-                  fontSize: 16,
-                  lineHeight: '26px',
-                  color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(14, 15, 12, 1)'
-                } : {
-                  width: '100%',
-                  maxWidth: 400,
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 500,
-                  fontSize: 18,
-                  lineHeight: '28px',
-                  letterSpacing: '0%',
-                  textAlign: 'center',
-                  color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(14, 15, 12, 1)'
-                }}
-              >
-                {isMobile ? (
-                  <>
-                    {t('howItWorks.subtitleMobileLine1')}<br />{t('howItWorks.subtitleMobileLine2')}
-                  </>
-                ) : (
-                  t('howItWorks.subtitle')
-                )}
+              <p style={{ margin: '22px 0 0', fontSize: 15.5, lineHeight: 1.6, color: 'var(--muted)', maxWidth: '24em' }}>
+                No credit card, no deposit, no hidden steps.
               </p>
             </div>
 
-            {/* Steps */}
-            <div className="relative flex flex-col lg:flex-row items-start justify-between mx-auto w-full gap-[40px] lg:gap-[20px]">
-
-              {[
-                {
-                  icon: '/coins/s1.png',
-                  step: t('howItWorks.step1Label'),
-                  title: t('howItWorks.step1Title'),
-                  desc: t('howItWorks.step1Desc')
-                },
-                {
-                  icon: '/coins/s2.png',
-                  step: t('howItWorks.step2Label'),
-                  title: t('howItWorks.step2Title'),
-                  desc: t('howItWorks.step2Desc')
-                },
-                {
-                  icon: '/coins/s3.png',
-                  step: t('howItWorks.step3Label'),
-                  title: t('howItWorks.step3Title'),
-                  desc: t('howItWorks.step3Desc')
-                },
-              ].map((item, idx) => (
-                <div
-                  key={idx}
-                  className={isMobile ? "flex flex-col items-center text-center w-full mx-auto gap-4 z-10" : "flex flex-row items-start gap-[20px] w-full lg:w-[400px] z-10"}
-                  style={{ background: 'transparent' }}
+            <ol style={{ listStyle: 'none', margin: 0, padding: '24px 0 0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '12px 0', alignItems: 'center' }}>
+              {STEPS_DATA.map((s) => (
+                <li
+                  key={s.n}
+                  data-reveal=""
+                  style={{
+                    position: 'relative',
+                    zIndex: s.hot ? 2 : 1,
+                    minHeight: s.hot ? 300 : 240,
+                    border: `1px solid ${s.hot ? 'var(--fill)' : 'var(--line)'}`,
+                    borderRadius: 18,
+                    background: s.hot ? 'var(--fill)' : 'color-mix(in srgb, var(--bg) 70%, transparent)',
+                    color: s.hot ? 'var(--on-fill)' : 'var(--ink)',
+                    padding: 24,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: 28,
+                    boxShadow: s.hot ? '0 40px 80px -30px var(--glow)' : 'none',
+                  }}
                 >
-                  {/* Icon */}
-                  <div className="shrink-0 flex items-center justify-center" style={{ width: isMobile ? 80 : 90, height: isMobile ? 80 : 90 }}>
-                    <img src={item.icon} alt={item.title} style={{ width: isMobile ? 80 : 90, height: isMobile ? 80 : 90, transform: 'rotate(0deg)', opacity: 1, objectFit: 'contain' }} />
+                  <div style={{ font: "500 22px 'JetBrains Mono', monospace", letterSpacing: '-.02em', color: s.hot ? 'var(--on-fill)' : 'var(--accent-ink)' }}>
+                    {s.n}.
                   </div>
-                  {/* Content */}
-                  <div className={isMobile ? "flex flex-col items-center text-center gap-2" : "flex flex-col gap-[8px] mt-[-6px]"}>
-                    <div className={isMobile ? "flex flex-col items-center gap-0" : "flex flex-col gap-0"}>
-                      <span
-                        className="uppercase transition-colors duration-300"
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: 21, letterSpacing: '-.02em', fontWeight: 500, lineHeight: 1.25 }}>{s.title}</h3>
+                    <p style={{ margin: '10px 0 0', fontSize: 14.5, lineHeight: 1.6, color: s.hot ? 'var(--on-fill-mu)' : 'var(--muted)', textWrap: 'pretty' }}>
+                      {s.body}
+                    </p>
+                    {s.hot && (
+                      <button
+                        type="button"
+                        onClick={() => openAuthOrDashboard('register', '/dashboard/earn')}
+                        className="tm-step-cta"
                         style={{
-                          fontFamily: '"Poppins", sans-serif',
-                          fontWeight: 500,
-                          fontSize: 12,
-                          lineHeight: '28px',
-                          letterSpacing: '0.08em',
-                          color: isDarkMode ? 'rgba(255, 255, 255, 0.6)' : 'rgba(14, 15, 12, 1)',
-                          opacity: 1,
-                          textAlign: isMobile ? 'center' : 'left'
+                          marginTop: 18,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          fontSize: 14,
+                          fontWeight: 600,
+                          color: 'var(--on-fill)',
+                          background: 'transparent',
+                          border: 0,
+                          padding: 0,
+                          cursor: 'pointer',
+                          fontFamily: 'inherit',
                         }}
                       >
-                        {item.step}
+                        Start now <ArrowRightIcon size={15} />
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* WAYS TO EARN */}
+        <section id="ways-to-earn" style={{ position: 'relative', background: 'var(--bg-2)', borderTop: '1px solid var(--line-2)', overflow: 'hidden' }}>
+          <div aria-hidden="true" className="tm-grid" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: '-15%',
+              top: '10%',
+              width: '60vw',
+              height: '60vw',
+              maxWidth: 780,
+              maxHeight: 780,
+              background: 'radial-gradient(closest-side, var(--glow-2), transparent)',
+              pointerEvents: 'none',
+            }}
+          />
+
+          <div style={{ position: 'relative', maxWidth: 1280, margin: '0 auto', padding: 'clamp(80px, 10vw, 136px) clamp(20px, 4vw, 48px)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 24, flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ font: "400 12px 'JetBrains Mono', monospace", color: 'var(--muted)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
+                  Ways to earn
+                </div>
+                <h2 data-reveal="" style={{ margin: '20px 0 0', fontSize: 'clamp(36px, 4.6vw, 60px)', lineHeight: 1.02, letterSpacing: '-.04em', fontWeight: 300, maxWidth: '12em', textWrap: 'balance' }}>
+                  Pick what <span className="tm-hl">fits your day.</span>
+                </h2>
+              </div>
+              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: 'var(--muted)', maxWidth: '22em' }}>
+                Every task shows its reward before you start. No guessing.
+              </p>
+            </div>
+
+            <div style={{ marginTop: 56, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 12 }}>
+              {/* Card 1: Surveys */}
+              <article
+                data-reveal=""
+                style={{
+                  position: 'relative',
+                  border: '1px solid var(--line)',
+                  borderRadius: 20,
+                  background: 'var(--card)',
+                  padding: 24,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 32,
+                }}
+              >
+                <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--accent-soft)', border: '1.5px solid var(--accent)', color: 'var(--accent-ink)', display: 'grid', placeItems: 'center' }}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M9 3h6a1 1 0 0 1 1 1v1H8V4a1 1 0 0 1 1-1ZM8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M9 12l2 2 4-4" />
+                  </svg>
+                </div>
+                <div style={{ height: 150, borderRadius: 14, border: '1px solid var(--line-2)', padding: 16, display: 'flex', flexDirection: 'column', gap: 9 }}>
+                  <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>Question 3 of 12</div>
+                  <div style={{ fontSize: 14 }}>How often do you shop online?</div>
+                  <div style={{ height: 28, borderRadius: 100, border: '1px solid var(--line-2)', padding: '0 12px', display: 'flex', alignItems: 'center', fontSize: 12, color: 'var(--muted)' }}>
+                    Every week
+                  </div>
+                  <div style={{ height: 28, borderRadius: 100, border: '1px solid var(--accent)', padding: '0 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 }}>
+                    A few times a month
+                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)' }} />
+                  </div>
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 22, fontWeight: 400, letterSpacing: '-.02em' }}>Surveys</h3>
+                  <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)', textWrap: 'pretty' }}>
+                    Share your opinion with research companies. Short questionnaires you can finish on your phone.
+                  </p>
+                </div>
+              </article>
+
+              {/* Card 2: Apps & games */}
+              <article
+                data-reveal=""
+                style={{
+                  position: 'relative',
+                  border: '1px solid var(--fill)',
+                  borderRadius: 20,
+                  background: 'var(--fill)',
+                  color: 'var(--on-fill)',
+                  padding: 24,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 32,
+                  boxShadow: '0 30px 70px -30px var(--glow)',
+                }}
+              >
+                <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--on-fill)', color: 'var(--fill)', display: 'grid', placeItems: 'center' }}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M6 11h4M8 9v4M15 12h.01M18 10h.01M17.3 5H6.7a4 4 0 0 0-4 3.6L2 15a3 3 0 0 0 5.2 2.1L9 15h6l1.8 2.1A3 3 0 0 0 22 15l-.7-6.4A4 4 0 0 0 17.3 5Z" />
+                  </svg>
+                </div>
+                <div data-theme="dark" data-accent="champagne" style={{ height: 150, borderRadius: 14, background: '#0B1426', color: '#F4F1EA', padding: 16, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                    <div style={{ width: 42, height: 42, borderRadius: 12, border: '1px dashed rgba(244,241,234,.14)' }} />
+                    <div>
+                      <div style={{ fontSize: 14 }}>Reach level 20</div>
+                      <div style={{ fontSize: 11.5, color: '#8A93A8', marginTop: 2 }}>Puzzle game · 3 goals</div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 40 }}>
+                    {LEVEL_BARS.map((h, i) => (
+                      <div key={i} style={{ flex: 1, height: `${h}%`, borderRadius: 2, background: i < 14 ? '#C9A86A' : 'rgba(244,241,234,.14)' }} />
+                    ))}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: '#8A93A8' }}>
+                    <span>Level 14 / 20</span>
+                    <span style={{ fontFamily: "'JetBrains Mono', monospace", color: '#C9A86A' }}>+$4.20</span>
+                  </div>
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 22, fontWeight: 500, letterSpacing: '-.02em' }}>Apps &amp; games</h3>
+                  <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--on-fill-mu)', textWrap: 'pretty' }}>
+                    Install a new app or game, reach the listed goals and get paid for each milestone you complete.
+                  </p>
+                </div>
+              </article>
+
+              {/* Card 3: Featured offers */}
+              <article
+                data-reveal=""
+                style={{
+                  position: 'relative',
+                  border: '1px solid var(--accent)',
+                  borderRadius: 20,
+                  background: 'radial-gradient(90% 60% at 100% 0%, var(--accent-soft), transparent 70%), var(--card)',
+                  padding: 24,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 32,
+                  boxShadow: '0 30px 70px -40px var(--glow)',
+                }}
+              >
+                <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--accent-soft)', border: '1.5px solid var(--accent)', color: 'var(--accent-ink)', display: 'grid', placeItems: 'center' }}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 2 15 8.5l7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8Z" />
+                  </svg>
+                </div>
+                <div className="tmh-offer">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                    <div>
+                      <span style={{ height: 22, padding: '0 9px', borderRadius: 100, background: 'var(--accent)', color: '#0A1224', fontSize: 11, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M12 2 15 8.5l7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8Z" />
+                        </svg>
+                        Top reward
                       </span>
-                      <h3
-                        className="m-0 transition-colors duration-300"
+                      <div style={{ fontSize: 14, marginTop: 10 }}>Open a free account</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>Partner offer · about 10 min</div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>You earn</div>
+                      <div style={{ fontSize: 34, fontWeight: 300, letterSpacing: '-.04em', lineHeight: 1.05, color: 'var(--accent-ink)' }}>$75.00</div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="tmh-chip ok">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m5 12 5 5 9-10" />
+                      </svg>
+                      Sign up
+                    </span>
+                    <span className="tmh-chip ok">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m5 12 5 5 9-10" />
+                      </svg>
+                      Verify
+                    </span>
+                    <span className="tmh-chip">Reward credited</span>
+                  </div>
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 22, fontWeight: 400, letterSpacing: '-.02em' }}>Featured offers</h3>
+                  <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)', textWrap: 'pretty' }}>
+                    The highest rewards on TaskMint. Partner offers such as free trials and sign-ups can pay $50 or more, hand-picked and clearly explained.
+                  </p>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* WHERE THE MONEY COMES FROM */}
+        <section style={{ position: 'relative', borderTop: '1px solid var(--line-2)' }}>
+          <div
+            style={{
+              maxWidth: 1280,
+              margin: '0 auto',
+              padding: 'clamp(80px, 10vw, 136px) clamp(20px, 4vw, 48px)',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))',
+              gap: 'clamp(40px, 6vw, 96px)',
+              alignItems: 'center',
+            }}
+          >
+            <div>
+              <div style={{ font: "400 12px 'JetBrains Mono', monospace", color: 'var(--muted)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
+                Where the money comes from
+              </div>
+              <h2 data-reveal="" style={{ margin: '20px 0 0', fontSize: 'clamp(36px, 4.6vw, 60px)', lineHeight: 1.02, letterSpacing: '-.04em', fontWeight: 300, textWrap: 'balance' }}>
+                Companies pay to reach <span className="tm-hl">new users.</span>{' '}
+                <span style={{ color: 'var(--muted)' }}>We pass most of it to you.</span>
+              </h2>
+              <p style={{ margin: '28px 0 0', fontSize: 16, lineHeight: 1.7, color: 'var(--muted)', maxWidth: '32em', textWrap: 'pretty' }}>
+                Apps, games and research firms spend money on advertising to find new users and opinions. Instead of paying for ads, they pay TaskMint when a member tries their product or completes a survey. We keep a small share to run the platform, and the rest goes to your balance.
+              </p>
+              <p style={{ margin: '14px 0 0', fontSize: 16, lineHeight: 1.7, color: 'var(--ink)', maxWidth: '32em' }}>
+                TaskMint is free to join and will never ask you to pay.
+              </p>
+            </div>
+
+            <div
+              data-reveal=""
+              aria-hidden="true"
+              style={{
+                position: 'relative',
+                maxWidth: 480,
+                width: '100%',
+                justifySelf: 'end',
+                border: '1px solid var(--line)',
+                borderRadius: 20,
+                background: 'var(--card)',
+                padding: '28px 28px 24px',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', font: "400 11.5px 'JetBrains Mono', monospace", letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--muted)' }}>
+                <span>Reward breakdown</span>
+                <span>Example</span>
+              </div>
+              <div style={{ margin: '18px 0', borderTop: '1px dashed var(--line)' }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                {FLOW_DATA.map((f) => (
+                  <div key={f.n} style={{ display: 'grid', gridTemplateColumns: '32px minmax(0, 1fr)', gap: 14, alignItems: 'start' }}>
+                    <span style={{ width: 32, height: 32, borderRadius: 9, border: `1px solid ${f.bd}`, color: f.fg, display: 'grid', placeItems: 'center', font: "500 11px 'JetBrains Mono', monospace" }}>
+                      {f.n}
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16 }}>{f.title}</div>
+                      <div style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--muted)', marginTop: 3 }}>{f.body}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div style={{ margin: '24px 0 18px', borderTop: '1px dashed var(--line)' }} />
+              <div style={{ display: 'flex', gap: 4, height: 44 }}>
+                <div style={{ flex: '0 0 22%', borderRadius: 10, border: '1px solid var(--line)', display: 'flex', alignItems: 'center', padding: '0 12px', fontSize: 12, color: 'var(--muted)' }}>
+                  TaskMint
+                </div>
+                <div style={{ flex: 1, borderRadius: 10, background: 'var(--accent)', color: '#0A1224', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 14px', fontSize: 13, fontWeight: 500 }}>
+                  Your balance
+                  <span style={{ display: 'flex' }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="3" width="18" height="18" rx="5" />
+                      <path d="m8 12 3 3 5-6" />
+                    </svg>
+                  </span>
+                </div>
+              </div>
+              <div style={{ marginTop: 12, fontSize: 12, color: 'var(--faint)' }}>
+                Illustration only. The exact share depends on the task.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* PAYOUT OPTIONS */}
+        <section id="payouts" style={{ borderTop: '1px solid var(--line-2)', background: 'var(--bg-2)', padding: 'clamp(64px, 8vw, 104px) 0', overflow: 'hidden' }}>
+          <div
+            style={{
+              maxWidth: 1280,
+              margin: '0 auto',
+              padding: '0 clamp(20px, 4vw, 48px)',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))',
+              gap: 'clamp(32px, 5vw, 72px)',
+              alignItems: 'center',
+            }}
+          >
+            <div>
+              <div style={{ font: "400 12px 'JetBrains Mono', monospace", color: 'var(--muted)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
+                Payout options
+              </div>
+              <h2 data-reveal="" style={{ margin: '20px 0 0', fontSize: 'clamp(32px, 3.8vw, 48px)', lineHeight: 1.05, letterSpacing: '-.04em', fontWeight: 300 }}>
+                Paid out fast, <span className="tm-hl">in the way you choose.</span>
+              </h2>
+              <div style={{ marginTop: 26, display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 'clamp(44px, 5vw, 64px)', fontWeight: 300, letterSpacing: '-.04em', lineHeight: 1, color: 'var(--accent-ink)' }}>$5</span>
+                <span style={{ fontSize: 17, color: 'var(--ink)' }}>minimum cash out</span>
+              </div>
+              <p style={{ margin: '16px 0 0', fontSize: 15.5, lineHeight: 1.65, color: 'var(--muted)', maxWidth: '28em' }}>
+                Choose PayPal, crypto or a gift card. Some payout methods may have a small fee, which is always shown before you confirm.
+              </p>
+            </div>
+
+            <PayoutOrbit />
+          </div>
+        </section>
+
+        {/* MEMBER BENEFITS */}
+        <section style={{ position: 'relative', borderTop: '1px solid var(--line-2)', overflow: 'hidden' }}>
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              right: '-20%',
+              top: '-10%',
+              width: '70vw',
+              height: '70vw',
+              maxWidth: 900,
+              maxHeight: 900,
+              background: 'radial-gradient(closest-side, var(--glow), transparent)',
+              pointerEvents: 'none',
+            }}
+          />
+          <div style={{ position: 'relative', maxWidth: 1280, margin: '0 auto', padding: 'clamp(80px, 10vw, 136px) clamp(20px, 4vw, 48px)' }}>
+            <div style={{ font: "400 12px 'JetBrains Mono', monospace", color: 'var(--muted)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
+              Member benefits
+            </div>
+            <h2 data-reveal="" style={{ margin: '20px 0 0', fontSize: 'clamp(36px, 4.6vw, 60px)', lineHeight: 1.02, letterSpacing: '-.04em', fontWeight: 300, maxWidth: '13em', textWrap: 'balance' }}>
+              The more you use TaskMint, the more it <span className="tm-hl">gives back.</span>
+            </h2>
+
+            <div style={{ marginTop: 56, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+              {/* VIP levels */}
+              <article
+                data-reveal=""
+                className="tm-benefit-card"
+                style={{
+                  position: 'relative',
+                  flex: '2 1 520px',
+                  minHeight: 300,
+                  border: '1px solid var(--line)',
+                  borderRadius: 20,
+                  background: 'var(--card)',
+                  padding: 26,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: 32,
+                }}
+              >
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.02em' }}>VIP levels</h3>
+                  <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)', maxWidth: '26em' }}>
+                    Earn XP with every completed task. Higher levels unlock bonus rewards on your earnings.
+                  </p>
+                </div>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 110 }}>
+                    {VIP_BARS.map((h, i) => (
+                      <div
+                        key={i}
                         style={{
-                          width: isMobile ? '100%' : 'auto',
-                          maxWidth: isMobile ? 360 : 'none',
-                          fontFamily: '"Bricolage Grotesque", sans-serif',
-                          fontWeight: 700,
-                          fontSize: isMobile ? 24 : 22,
-                          lineHeight: isMobile ? '32px' : '28px',
-                          color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)',
-                          letterSpacing: '-0.02em',
-                          opacity: 1,
-                          textAlign: isMobile ? 'center' : 'left'
+                          flex: 1,
+                          height: `${h}%`,
+                          borderRadius: 2,
+                          background: i >= 16 && i < 24 ? 'var(--accent)' : 'var(--line)',
+                          transition: 'height .4s',
                         }}
-                      >
-                        {item.title}
-                      </h3>
-                    </div>
-                    <p
-                      className="m-0 transition-colors duration-300"
-                      style={{
-                        width: isMobile ? '100%' : 'auto',
-                        maxWidth: isMobile ? 360 : 'none',
-                        fontFamily: '"Poppins", sans-serif',
-                        fontWeight: 500,
-                        fontSize: 12,
-                        lineHeight: '20px',
-                        letterSpacing: '0%',
-                        color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(14, 15, 12, 1)',
-                        opacity: 1,
-                        textAlign: isMobile ? 'center' : 'left'
-                      }}
-                    >
-                      {item.desc}
-                    </p>
+                      />
+                    ))}
+                  </div>
+                  <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', font: "400 11.5px 'JetBrains Mono', monospace", color: 'var(--muted)' }}>
+                    <span>Bronze</span>
+                    <span>Silver</span>
+                    <span style={{ color: 'var(--accent-ink)' }}>Gold</span>
+                    <span>Platinum</span>
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        </section>
+              </article>
 
-        {/* WHY CHOOSE US */}
-        <section
-          id="features"
-          className="mx-auto flex flex-col lg:flex-row items-center lg:items-start justify-between w-full max-w-[1328px] px-4 md:px-8 lg:px-0 lg:h-[558px] py-12 lg:py-0 relative z-10"
-          style={!isMobile ? {
-            background: 'transparent',
-            gap: '40px'
-          } : {
-            maxWidth: '440px',
-            paddingRight: '4px',
-            paddingLeft: '4px',
-            gap: '32px',
-            background: 'transparent'
-          }}
-        >
-          {/* Content (First on mobile, Second on Desktop) */}
-          <div
-            className="order-1 lg:order-2 flex flex-col w-full lg:flex-1 justify-start lg:pt-1"
-          >
-            {/* Heading & Sub */}
-            <div
-              className="flex flex-col items-start w-full"
-              style={!isMobile ? { gap: 12, marginBottom: 60 } : { gap: 12, marginBottom: 24 }}
-            >
-              <h2
-                className="m-0 text-left transition-colors duration-300"
-                style={!isMobile ? {
-                  fontFamily: '"Bricolage Grotesque", sans-serif',
-                  fontWeight: 700,
-                  fontSize: 50,
-                  lineHeight: '56px',
-                  letterSpacing: '-0.02em',
-                  color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)'
-                } : {
-                  fontFamily: '"Bricolage Grotesque", sans-serif',
-                  fontWeight: 700,
-                  fontSize: 'clamp(36px, 10vw, 48px)',
-                  lineHeight: '52px',
-                  letterSpacing: '-0.02em',
-                  color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)'
+              {/* Referral */}
+              <article
+                data-reveal=""
+                className="tm-benefit-card"
+                style={{
+                  position: 'relative',
+                  flex: '1 1 280px',
+                  minHeight: 300,
+                  border: '1px solid var(--line)',
+                  borderRadius: 20,
+                  background: 'var(--card)',
+                  padding: 26,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: 32,
                 }}
               >
-                {t('whyChooseUs.title')}
-              </h2>
-              <p
-                className="m-0 text-left transition-colors duration-300"
-                style={!isMobile ? {
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 500,
-                  fontSize: 16,
-                  lineHeight: '26px',
-                  color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(14, 15, 12, 1)'
-                } : {
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 500,
-                  fontSize: 16,
-                  lineHeight: '24px',
-                  color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(14, 15, 12, 1)'
-                }}
-              >
-                {t('whyChooseUs.subtitle')}
-              </p>
-            </div>
-
-            {/* Features Grid */}
-            <div
-              className="grid grid-cols-1 lg:grid-cols-2 w-full gap-x-6 gap-y-1"
-              style={!isMobile ? { maxWidth: 608 } : { gap: 0 }}
-            >
-              {(isMobile ? [
-                { icon: '/coins/multi.png', title: t('whyChooseUs.multipleOfferwalls'), desc: t('whyChooseUs.multipleOfferwallsDesc') },
-                { icon: '/coins/fast copy.png', title: t('whyChooseUs.fastPayouts'), desc: t('whyChooseUs.fastPayoutsDesc') },
-                { icon: '/coins/daily.png', title: t('whyChooseUs.dailyBonus'), desc: t('whyChooseUs.dailyBonusDesc') },
-                { icon: '/coins/vip copy.png', title: t('whyChooseUs.vipProgress'), desc: t('whyChooseUs.vipProgressDesc') },
-                { icon: '/coins/referl.png', title: t('whyChooseUs.referralSystem'), desc: t('whyChooseUs.referralSystemDesc') },
-                { icon: '/coins/live copy.png', title: t('whyChooseUs.liveActivity'), desc: t('whyChooseUs.liveActivityDesc') },
-              ] : [
-                { icon: '/coins/multi.png', title: t('whyChooseUs.multipleOfferwalls'), desc: t('whyChooseUs.multipleOfferwallsDesc') },
-                { icon: '/coins/vip copy.png', title: t('whyChooseUs.vipProgress'), desc: t('whyChooseUs.vipProgressDesc') },
-                { icon: '/coins/fast copy.png', title: t('whyChooseUs.fastPayouts'), desc: t('whyChooseUs.fastPayoutsDesc') },
-                { icon: '/coins/referl.png', title: t('whyChooseUs.referralSystem'), desc: t('whyChooseUs.referralSystemDesc') },
-                { icon: '/coins/daily.png', title: t('whyChooseUs.dailyBonus'), desc: t('whyChooseUs.dailyBonusDesc') },
-                { icon: '/coins/live copy.png', title: t('whyChooseUs.liveActivity'), desc: t('whyChooseUs.liveActivityDesc') },
-              ]).map((item, idx) => (
-                <div
-                  key={idx}
-                  className="flex flex-row items-center pt-[16px] pb-[16px] lg:pt-[16px] lg:pb-[18px] gap-[16px] group cursor-pointer w-full"
-                  style={!isMobile ? { width: 292, borderTop: isDarkMode ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(226, 226, 225, 1)' } : { width: '100%', borderTop: isDarkMode ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(226, 226, 225, 1)' }}
-                >
-                  <div
-                    className="flex-shrink-0 flex items-center justify-center"
-                    style={{ width: 48, height: 48 }}
-                  >
-                    <img
-                      src={item.icon}
-                      alt={item.title}
-                      className="w-full h-full object-contain transition-all duration-300"
-                      style={isDarkMode ? { filter: 'brightness(0) invert(1)' } : {}}
-                    />
-                  </div>
-                  <div
-                    className="flex flex-col items-start text-left w-full"
-                    style={{ gap: 2, paddingTop: 2 }}
-                  >
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  {AVATARS.map((a) => (
                     <div
-                      className="m-0 font-medium transition-colors duration-300"
+                      key={a}
                       style={{
-                        fontFamily: '"Bricolage Grotesque", sans-serif',
-                        fontWeight: 600,
-                        fontSize: 18,
-                        lineHeight: '22px',
-                        color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)'
+                        width: 44,
+                        height: 44,
+                        borderRadius: '50%',
+                        border: '1px solid var(--line)',
+                        background: 'var(--bg)',
+                        marginRight: -10,
+                        display: 'grid',
+                        placeItems: 'center',
+                        fontSize: 13,
+                        color: 'var(--muted)',
                       }}
                     >
-                      {item.title}
+                      {a}
                     </div>
-                    <p
-                      className={`m-0 transition-colors duration-300 ${isDarkMode ? 'text-[rgba(255,255,255,0.7)] group-hover:text-white' : 'text-[#0e0f0c] group-hover:text-gray-500'}`}
-                      style={{
-                        fontFamily: '"Poppins", sans-serif',
-                        fontWeight: 400,
-                        fontSize: 14,
-                        lineHeight: '20px',
-                      }}
-                    >
-                      {item.desc}
-                    </p>
+                  ))}
+                  <div
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: '50%',
+                      border: '1px dashed var(--accent)',
+                      marginLeft: 22,
+                      display: 'grid',
+                      placeItems: 'center',
+                      color: 'var(--accent-ink)',
+                      fontSize: 18,
+                      fontWeight: 300,
+                    }}
+                  >
+                    +
                   </div>
                 </div>
-              ))}
-            </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.02em' }}>Referral</h3>
+                  <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)' }}>
+                    Invite friends with your link and earn a share of what they make.
+                  </p>
+                </div>
+              </article>
 
-            {/* Buttons */}
-            <div
-              className="flex flex-row items-center mt-6 lg:mt-8 gap-3"
-              style={{ width: 'auto', height: 49 }}
-            >
-              <button
-                onClick={() => currentUser ? navigate('/dashboard') : setAuthModal({ isOpen: true, tab: 'register' })}
-                className="flex items-center justify-center text-white cursor-pointer hover:bg-[#1E2631] transition-colors whitespace-nowrap"
+              {/* Daily bonus */}
+              <article
+                data-reveal=""
+                className="tm-benefit-card"
                 style={{
-                  minWidth: 150,
-                  height: 49,
-                  borderRadius: 80,
-                  padding: '0 28px',
-                  background: 'rgba(36, 50, 77, 1)'
+                  position: 'relative',
+                  flex: '1 1 280px',
+                  minHeight: 280,
+                  border: '1px solid var(--line)',
+                  borderRadius: 20,
+                  background: 'var(--card)',
+                  padding: 26,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: 32,
                 }}
               >
-                <span style={{
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 500,
-                  fontSize: 16,
-                  color: 'rgba(255, 255, 255, 1)'
-                }}>
-                  {t('hero.startEarning')}
-                </span>
-              </button>
-              <button
-                onClick={() => currentUser ? navigate('/dashboard') : setAuthModal({ isOpen: true, tab: 'login' })}
-                className="flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity whitespace-nowrap"
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6, paddingRight: 32 }}>
+                  {STREAK_DAYS.map((l, i) => (
+                    <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7 }}>
+                      <div
+                        style={{
+                          width: '100%',
+                          aspectRatio: '1',
+                          borderRadius: '50%',
+                          background: i < 4 ? 'var(--accent)' : 'transparent',
+                          border: `1px solid ${i === 4 ? 'var(--accent)' : i < 4 ? 'transparent' : 'var(--line)'}`,
+                        }}
+                      />
+                      <span style={{ font: "400 10.5px 'JetBrains Mono', monospace", color: 'var(--muted)' }}>{l}</span>
+                    </div>
+                  ))}
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.02em' }}>Daily bonus</h3>
+                  <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)' }}>
+                    Log in each day and complete a task to claim a daily reward.
+                  </p>
+                </div>
+              </article>
+
+              {/* Leaderboard & prizes */}
+              <article
+                data-reveal=""
+                className="tm-benefit-card"
                 style={{
-                  minWidth: 99,
-                  height: 49,
-                  borderRadius: 80,
-                  padding: '0 28px',
-                  background: isDarkMode ? 'rgba(255, 255, 255, 1)' : 'rgba(239, 239, 239, 1)',
-                  color: 'rgba(0, 0, 0, 1)'
+                  position: 'relative',
+                  flex: '2 1 520px',
+                  minHeight: 280,
+                  border: '1px solid var(--line)',
+                  borderRadius: 20,
+                  background: 'var(--card)',
+                  padding: 26,
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 32,
+                  alignItems: 'flex-end',
+                  justifyContent: 'space-between',
                 }}
               >
-                <span style={{
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 500,
-                  fontSize: 16,
-                  color: 'rgba(0, 0, 0, 1)'
-                }}>
-                  {t('nav.login')}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Image (Second on mobile, First on Desktop) */}
-          <div
-            className="order-2 lg:order-1 relative flex-shrink-0 w-full lg:w-[640px] h-auto lg:h-[558px] px-0 mt-6 lg:mt-0 flex justify-center lg:justify-start overflow-hidden rounded-[24px] lg:rounded-[32px]"
-            style={isMobile ? { width: '100%', maxWidth: '100%' } : {}}
-          >
-            <img
-              src={
-                isMobile
-                  ? "/coins/whychoseus1mobile.png"
-                  : (isDarkMode ? "/coins/whychoseus1dark.png" : "/coins/whychoseus1.png")
-              }
-              alt="Why Choose Us"
-              className="w-full h-auto lg:h-full object-cover rounded-[24px] lg:rounded-[32px] block pointer-events-none select-none"
-            />
-
-            {/* Top Earners Tab Overlay */}
-            <div
-              className={`absolute z-10 font-bold tracking-tight text-center pointer-events-auto whitespace-nowrap ${isDarkMode && !isMobile ? 'text-white' : 'text-[#181d24]'
-                } ${isMobile
-                  ? ((t('whyChooseUs.topEarners') || '').length > 13
-                    ? 'text-[11px] sm:text-[13px]'
-                    : 'text-[13px] sm:text-[15px]')
-                  : ((t('whyChooseUs.topEarners') || '').length > 13
-                    ? 'text-[14px] lg:text-[15px] xl:text-[16px]'
-                    : 'text-[16px] lg:text-[18px] xl:text-[19px]')
-                }`}
-              style={{
-                left: isMobile ? '53.6%' : (isDarkMode ? '54.8%' : '58.2%'),
-                top: isMobile ? '59.9%' : '59.8%',
-                transform: 'translate(-50%, -50%)',
-              }}
-              dir={isUr ? 'rtl' : 'ltr'}
-            >
-              {t('whyChooseUs.topEarners') || 'Top Earners'}
-            </div>
-
-            {/* Bottom Text Overlay ("Your journey starts here.") */}
-            <div
-              className={`absolute z-10 font-semibold leading-tight pointer-events-auto text-center whitespace-nowrap ${isDarkMode && !isMobile ? 'text-[#f8fafc]' : 'text-[#0f172a]'
-                } ${isMobile
-                  ? ((t('whyChooseUs.yourJourneyStartsHere') || '').length > 22
-                    ? 'text-[10px] sm:text-[12px]'
-                    : 'text-[12px] sm:text-[13px]')
-                  : ((t('whyChooseUs.yourJourneyStartsHere') || '').length > 25
-                    ? 'text-[13px] lg:text-[14px] xl:text-[15px]'
-                    : 'text-[14px] lg:text-[16px] xl:text-[17px]')
-                }`}
-              style={{
-                left: isMobile ? '53.6%' : (isDarkMode ? '54.8%' : '58.2%'),
-                top: isMobile ? 'calc(78.0% - 8px)' : 'calc(80.3% - 8px)',
-                transform: 'translate(-50%, -50%)',
-                maxWidth: isMobile ? '80%' : '70%',
-              }}
-              dir={isUr ? 'rtl' : 'ltr'}
-            >
-              {t('whyChooseUs.yourJourneyStartsHere') || 'Your journey starts here.'}
-            </div>
-          </div>
-        </section>
-
-        {/* START EARNING WITH */}
-        <section id="earn" className={isMobile ? "py-10 px-0 bg-transparent flex justify-center w-full" : "py-12 lg:py-24 px-4 lg:px-6 bg-transparent"}>
-          <div
-            className="flex flex-col mx-auto w-full h-auto"
-            style={!isMobile ? { maxWidth: 1328, gap: 50 } : { maxWidth: 440, gap: 48 }}
-          >
-            <div
-              className="flex flex-col items-center justify-center mx-auto px-4 text-center"
-              style={!isMobile ? { maxWidth: 652, gap: 16 } : { width: '100%', maxWidth: 400, gap: 16 }}
-            >
-              <h2
-                className="m-0 text-center transition-colors duration-300"
-                style={!isMobile ? {
-                  fontFamily: '"Bricolage Grotesque", sans-serif',
-                  fontWeight: 700,
-                  fontSize: 50,
-                  lineHeight: '56px',
-                  letterSpacing: '-0.02em',
-                  color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)'
-                } : {
-                  width: '100%',
-                  maxWidth: 400,
-                  fontFamily: '"Bricolage Grotesque", sans-serif',
-                  fontWeight: 700,
-                  fontSize: 'clamp(36px, 10vw, 48px)',
-                  lineHeight: '52px',
-                  letterSpacing: '-0.02em',
-                  textAlign: 'center',
-                  color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)'
-                }}
-              >
-                {t('startEarningWith.title')}
-              </h2>
-              <p
-                className="m-0 text-center transition-colors duration-300"
-                style={!isMobile ? {
-                  maxWidth: 534,
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 500,
-                  fontSize: 16,
-                  lineHeight: '26px',
-                  color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(14, 15, 12, 1)'
-                } : {
-                  width: '100%',
-                  maxWidth: 400,
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 500,
-                  fontSize: 'clamp(14px, 3.9vw, 17.5px)',
-                  lineHeight: '28px',
-                  letterSpacing: '0%',
-                  textAlign: 'center',
-                  color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(14, 15, 12, 1)'
-                }}
-              >
-                {isMobile ? (
-                  <>
-                    <span className="block">{t('startEarningWith.subtitleMobileLine1')}</span>
-                    <span className="block">{t('startEarningWith.subtitleMobileLine2')}</span>
-                  </>
-                ) : (
-                  t('startEarningWith.subtitle')
-                )}
-              </p>
-            </div>
-
-            <div
-              className="grid grid-cols-1 lg:grid-cols-3 mx-auto w-full px-0"
-              style={!isMobile ? { width: 1328, maxWidth: '100%', height: 368, gap: 22 } : { maxWidth: 440, height: 'auto', gap: 20 }}
-            >
-              {/* Card 1: Surveys (Base image + dynamic i18n overlays across all languages) */}
-              <div
-                className="relative w-full mx-auto rounded-[24px] overflow-hidden"
-                style={!isMobile ? { maxWidth: '100%', width: 428, height: 368, clipPath: 'inset(0 round 24px)' } : { width: '100%', maxWidth: '100%', aspectRatio: '856 / 736', clipPath: 'inset(0 round 24px)' }}
-              >
-                <img
-                  src={isDarkMode ? '/coins/sew1desiblack.png' : '/coins/sew1desi.png'}
-                  alt="Start Earning Option 1"
-                  className="w-full h-full object-cover block pointer-events-none select-none"
-                />
-
-                {/* Heading & Below Description */}
-                <div
-                  className="absolute pointer-events-auto"
-                  style={{
-                    top: isDarkMode ? '6.2%' : '6.8%',
-                    left: '5.7%',
-                    right: '5.7%',
-                    textAlign: isUr ? 'right' : 'left',
-                  }}
-                  dir={isUr ? 'rtl' : 'ltr'}
-                >
-                  <div
+                <div style={{ flex: '1 1 240px' }}>
+                  <h3 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.02em' }}>Leaderboard &amp; prizes</h3>
+                  <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)', maxWidth: '22em' }}>
+                    Every task you complete moves you up the ranks. Top earners win extra prizes.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => openAuthOrDashboard('register', '/dashboard/leaderboard')}
+                    className="tm-lb-cta"
                     style={{
-                      fontFamily: '"Bricolage Grotesque", sans-serif',
-                      fontWeight: 700,
-                      letterSpacing: '-0.02em',
-                      lineHeight: 1.12,
-                      fontSize: isMobile
-                        ? 'clamp(22px, 6.2vw, 29px)'
-                        : ((t('startEarningWith.surveysTitle') || '').length > 10 ? '28px' : '31px'),
-                      color: isDarkMode ? '#FFFFFF' : '#0E0F0C',
+                      marginTop: 18,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      fontSize: 14,
+                      fontWeight: 600,
+                      color: 'var(--accent-ink)',
+                      background: 'transparent',
+                      border: 0,
+                      padding: 0,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
                     }}
                   >
-                    {t('startEarningWith.surveysTitle', 'Surveys')}
+                    {currentUser ? 'View leaderboard' : 'Join and climb the ranks'} <ArrowRightIcon size={15} />
+                  </button>
+                </div>
+
+                {/* Example rows for the design (real leaderboard requires auth) */}
+                <div className="tmh-lb" aria-label="Leaderboard example">
+                  <div className="tmh-lb-row">
+                    <span style={{ font: "500 12px 'JetBrains Mono', monospace", color: 'var(--accent-ink)' }}>01</span>
+                    <span style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--accent)', color: '#0A1224', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 600 }}>K</span>
+                    <span>Kevin R.</span>
+                    <b style={{ font: "500 13px 'JetBrains Mono', monospace" }}>$412.50</b>
                   </div>
-                  <div
-                    className="mt-2"
-                    style={{
-                      fontFamily: '"Poppins", sans-serif',
-                      fontWeight: 500,
-                      lineHeight: 1.38,
-                      fontSize: isMobile
-                        ? 'clamp(11.5px, 3.2vw, 14.5px)'
-                        : ((t('startEarningWith.surveysDesc') || '').length > 74 ? '13.5px' : '15px'),
-                      color: isDarkMode ? 'rgba(255, 255, 255, 0.78)' : '#0E0F0C',
-                      maxWidth: isUr ? '100%' : '88%',
-                    }}
-                  >
-                    {t('startEarningWith.surveysDesc', 'Share your opinion on various topics and get rewarded instantly.')}
+                  <div className="tmh-lb-row">
+                    <span style={{ font: "500 12px 'JetBrains Mono', monospace", color: 'var(--muted)' }}>02</span>
+                    <span style={{ width: 30, height: 30, borderRadius: '50%', border: '1px solid var(--line)', display: 'grid', placeItems: 'center', fontSize: 12, color: 'var(--muted)' }}>E</span>
+                    <span>Elif D.</span>
+                    <b style={{ font: "500 13px 'JetBrains Mono', monospace" }}>$356.20</b>
                   </div>
-                </div>
-
-                {/* Question 01 Pill */}
-                <div
-                  className="absolute flex items-center justify-center text-center pointer-events-auto whitespace-nowrap"
-                  style={{
-                    left: isDarkMode ? '23.58%' : '22.84%',
-                    top: isDarkMode ? '38.96%' : '41.37%',
-                    transform: 'translate(-50%, -50%)',
-                    fontFamily: '"Poppins", sans-serif',
-                    fontWeight: 600,
-                    fontSize: isMobile
-                      ? 'clamp(8px, 2.25vw, 10.5px)'
-                      : ((t('heroGraphic.questionNumber') || '').length > 10 ? '9.5px' : '10.5px'),
-                    color: '#0E0F0C',
-                    maxWidth: '17%',
-                  }}
-                  dir={isUr ? 'rtl' : 'ltr'}
-                >
-                  {t('heroGraphic.questionNumber', 'Question 01')}
-                </div>
-
-                {/* Question Prompt */}
-                <div
-                  className="absolute pointer-events-auto leading-tight"
-                  style={{
-                    left: isDarkMode ? '14.5%' : '14.5%',
-                    right: '11%',
-                    top: isDarkMode ? '46.2%' : '48.4%',
-                    transform: 'translateY(-50%)',
-                    fontFamily: '"Poppins", sans-serif',
-                    fontWeight: 500,
-                    fontSize: isMobile ? 'clamp(11px, 3.1vw, 14.5px)' : '14.5px',
-                    color: isDarkMode ? '#FFFFFF' : '#0E0F0C',
-                    textAlign: isUr ? 'right' : 'left',
-                  }}
-                  dir={isUr ? 'rtl' : 'ltr'}
-                >
-                  {t('startEarningWith.coffeeQuestion', 'Do you like coffee?')}
-                </div>
-
-                {/* SELECT ONLY ONE */}
-                <div
-                  className="absolute pointer-events-auto uppercase tracking-wider"
-                  style={{
-                    left: isDarkMode ? '16.2%' : '16.7%',
-                    right: '8%',
-                    top: isDarkMode ? '57.6%' : '60.1%',
-                    fontFamily: '"Poppins", sans-serif',
-                    fontWeight: 600,
-                    fontSize: isMobile ? 'clamp(7.5px, 2vw, 9.5px)' : '9.5px',
-                    color: isDarkMode ? 'rgba(255, 255, 255, 0.52)' : '#8E929B',
-                    textAlign: 'left',
-                  }}
-                  dir={isUr ? 'rtl' : 'ltr'}
-                >
-                  {t('heroGraphic.selectOnlyOne', 'SELECT ONLY ONE')}
-                </div>
-
-                {/* Option Yes */}
-                <div
-                  className="absolute flex items-center gap-2 pointer-events-auto"
-                  style={{
-                    left: isDarkMode ? '16.2%' : '16.6%',
-                    top: isDarkMode ? '65.4%' : '67.9%',
-                    transform: 'translateY(-50%)',
-                    fontFamily: '"Poppins", sans-serif',
-                    fontWeight: 500,
-                    fontSize: isMobile ? 'clamp(10px, 2.7vw, 12.5px)' : '12.5px',
-                    color: isDarkMode ? '#FFFFFF' : '#0E0F0C',
-                  }}
-                >
-                  <span
-                    className="rounded-full shrink-0"
-                    style={{
-                      width: isMobile ? '11px' : '12px',
-                      height: isMobile ? '11px' : '12px',
-                      border: isDarkMode ? '1.5px solid rgba(255, 255, 255, 0.7)' : '1.5px solid #0E0F0C',
-                    }}
-                  />
-                  <span dir={isUr ? 'rtl' : 'ltr'}>{t('heroGraphic.optionYes', 'Yes')}</span>
-                </div>
-
-                {/* Option No */}
-                <div
-                  className="absolute flex items-center gap-2 pointer-events-auto"
-                  style={{
-                    left: isDarkMode ? '16.2%' : '16.6%',
-                    top: isDarkMode ? '72.4%' : '74.9%',
-                    transform: 'translateY(-50%)',
-                    fontFamily: '"Poppins", sans-serif',
-                    fontWeight: 500,
-                    fontSize: isMobile ? 'clamp(10px, 2.7vw, 12.5px)' : '12.5px',
-                    color: isDarkMode ? '#FFFFFF' : '#0E0F0C',
-                  }}
-                >
-                  <span
-                    className="rounded-full shrink-0"
-                    style={{
-                      width: isMobile ? '11px' : '12px',
-                      height: isMobile ? '11px' : '12px',
-                      border: isDarkMode ? '1.5px solid rgba(255, 255, 255, 0.7)' : '1.5px solid #0E0F0C',
-                    }}
-                  />
-                  <span dir={isUr ? 'rtl' : 'ltr'}>{t('heroGraphic.optionNo', 'No')}</span>
-                </div>
-
-                {/* Back Button Label */}
-                <div
-                  className="absolute flex items-center justify-center text-center pointer-events-auto whitespace-nowrap"
-                  style={{
-                    left: isDarkMode ? '76.22%' : '76.55%',
-                    top: isDarkMode ? '86.80%' : '90.15%',
-                    transform: 'translate(-50%, -50%)',
-                    fontFamily: '"Poppins", sans-serif',
-                    fontWeight: 500,
-                    lineHeight: 1,
-                    fontSize: isMobile
-                      ? 'clamp(10px, 2.8vw, 12.5px)'
-                      : ((t('heroGraphic.btnBack') || '').length > 6 ? '11.2px' : '12.5px'),
-                    color: '#0E0F0C',
-                  }}
-                  dir={isUr ? 'rtl' : 'ltr'}
-                >
-                  {t('heroGraphic.btnBack', 'Back')}
-                </div>
-
-                {/* Next Button Label */}
-                <div
-                  className="absolute flex items-center justify-center text-center pointer-events-auto whitespace-nowrap"
-                  style={{
-                    left: isDarkMode ? '91.43%' : '91.65%',
-                    top: isDarkMode ? '86.82%' : '90.15%',
-                    transform: 'translate(-50%, -50%)',
-                    fontFamily: '"Poppins", sans-serif',
-                    fontWeight: 500,
-                    lineHeight: 1,
-                    fontSize: isMobile
-                      ? 'clamp(10px, 2.8vw, 12.5px)'
-                      : ((t('heroGraphic.btnNext') || '').length > 6 ? '11.2px' : '12.5px'),
-                    color: '#FFFFFF',
-                  }}
-                  dir={isUr ? 'rtl' : 'ltr'}
-                >
-                  {t('heroGraphic.btnNext', 'Next')}
-                </div>
-              </div>
-
-              {/* Card 2: Apps & Games (Base image + dynamic i18n overlays across all languages) */}
-              <div
-                className="relative w-full mx-auto rounded-[24px] overflow-hidden"
-                style={!isMobile ? { maxWidth: '100%', width: 428, height: 368, clipPath: 'inset(0 round 24px)' } : { width: '100%', maxWidth: '100%', aspectRatio: '856 / 736', clipPath: 'inset(0 round 24px)' }}
-              >
-                <img
-                  src={isDarkMode ? '/coins/sew2blackdesi.png' : '/coins/sew2desi.png'}
-                  alt="Start Earning Option 2"
-                  className="w-full h-full object-cover block pointer-events-none select-none"
-                />
-
-                {/* Heading & Below Description */}
-                <div
-                  className="absolute pointer-events-auto"
-                  style={{
-                    top: isDarkMode ? '6.2%' : '6.8%',
-                    left: '5.7%',
-                    right: '5.7%',
-                    textAlign: isUr ? 'right' : 'left',
-                  }}
-                  dir={isUr ? 'rtl' : 'ltr'}
-                >
-                  <div
-                    style={{
-                      fontFamily: '"Bricolage Grotesque", sans-serif',
-                      fontWeight: 700,
-                      letterSpacing: '-0.02em',
-                      lineHeight: 1.12,
-                      fontSize: isMobile
-                        ? 'clamp(22px, 6.2vw, 29px)'
-                        : ((t('startEarningWith.appsGamesTitle') || '').length > 15 ? '26px' : '31px'),
-                      color: isDarkMode ? '#FFFFFF' : '#0E0F0C',
-                    }}
-                  >
-                    {t('startEarningWith.appsGamesTitle', 'Apps & Games')}
+                  <div className="tmh-lb-row">
+                    <span style={{ font: "500 12px 'JetBrains Mono', monospace", color: 'var(--muted)' }}>03</span>
+                    <span style={{ width: 30, height: 30, borderRadius: '50%', border: '1px solid var(--line)', display: 'grid', placeItems: 'center', fontSize: 12, color: 'var(--muted)' }}>N</span>
+                    <span>Nora P.</span>
+                    <b style={{ font: "500 13px 'JetBrains Mono', monospace" }}>$298.75</b>
                   </div>
-                  <div
-                    className="mt-2"
-                    style={{
-                      fontFamily: '"Poppins", sans-serif',
-                      fontWeight: 500,
-                      lineHeight: 1.38,
-                      fontSize: isMobile
-                        ? 'clamp(11.5px, 3.2vw, 14.5px)'
-                        : ((t('startEarningWith.appsGamesDesc') || '').length > 74 ? '13.5px' : '15px'),
-                      color: isDarkMode ? 'rgba(255, 255, 255, 0.78)' : '#0E0F0C',
-                      maxWidth: isUr ? '100%' : '88%',
-                    }}
-                  >
-                    {t('startEarningWith.appsGamesDesc', 'Download apps or play new games. Reach milestones to earn big.')}
-                  </div>
+                  <div style={{ padding: '8px 0 4px', fontSize: 11.5, color: 'var(--faint)' }}>Example</div>
                 </div>
-              </div>
-
-              {/* Card 3: Featured Offers (Base image + dynamic i18n overlays across all languages) */}
-              <div
-                className="relative w-full mx-auto rounded-[24px] overflow-hidden"
-                style={!isMobile ? { maxWidth: '100%', width: 428, height: 368, clipPath: 'inset(0 round 24px)' } : { width: '100%', maxWidth: '100%', aspectRatio: '856 / 736', clipPath: 'inset(0 round 24px)' }}
-              >
-                <img
-                  src={isDarkMode ? '/coins/sew3blackdesi.png' : '/coins/sew3desi.png'}
-                  alt="Start Earning Option 3"
-                  className="w-full h-full object-cover block pointer-events-none select-none"
-                />
-
-                {/* Heading & Below Description */}
-                <div
-                  className="absolute pointer-events-auto"
-                  style={{
-                    top: isDarkMode ? '6.2%' : '6.8%',
-                    left: '5.7%',
-                    right: '5.7%',
-                    textAlign: isUr ? 'right' : 'left',
-                  }}
-                  dir={isUr ? 'rtl' : 'ltr'}
-                >
-                  <div
-                    style={{
-                      fontFamily: '"Bricolage Grotesque", sans-serif',
-                      fontWeight: 700,
-                      letterSpacing: '-0.02em',
-                      lineHeight: 1.12,
-                      fontSize: isMobile
-                        ? 'clamp(22px, 6.2vw, 29px)'
-                        : ((t('startEarningWith.featuredOffersTitle') || '').length > 17 ? '26px' : '31px'),
-                      color: isDarkMode ? '#FFFFFF' : '#0E0F0C',
-                    }}
-                  >
-                    {t('startEarningWith.featuredOffersTitle', 'Featured Offers')}
-                  </div>
-                  <div
-                    className="mt-2"
-                    style={{
-                      fontFamily: '"Poppins", sans-serif',
-                      fontWeight: 500,
-                      lineHeight: 1.38,
-                      fontSize: isMobile
-                        ? 'clamp(11.5px, 3.2vw, 14.5px)'
-                        : ((t('startEarningWith.featuredOffersDesc') || '').length > 74 ? '13.5px' : '15px'),
-                      color: isDarkMode ? 'rgba(255, 255, 255, 0.78)' : '#0E0F0C',
-                      maxWidth: isUr ? '100%' : '90%',
-                    }}
-                  >
-                    {t('startEarningWith.featuredOffersDesc', 'Sign up for services or trials to earn the highest paying rewards.')}
-                  </div>
-                </div>
-
-                {/* Left Card Badge: Highest Paying */}
-                <div
-                  className="absolute flex items-center justify-center text-center pointer-events-auto"
-                  style={{
-                    left: '28.7%',
-                    top: isDarkMode ? '78%' : '77%',
-                    transform: 'translate(-50%, -50%)',
-                    width: '38%',
-                    maxWidth: '160px',
-                    fontFamily: '"Poppins", sans-serif',
-                    fontWeight: 700,
-                    lineHeight: 1.15,
-                    fontSize: isMobile
-                      ? 'clamp(10px, 2.8vw, 13px)'
-                      : ((t('startEarningWith.highestPaying') || '').length > 16 ? '11px' : '13px'),
-                    color: isDarkMode ? '#3B3CCB' : '#4649B8',
-                    textTransform: isUr ? 'none' : 'uppercase',
-                    letterSpacing: '-0.01em',
-                  }}
-                  dir={isUr ? 'rtl' : 'ltr'}
-                >
-                  {t('startEarningWith.highestPaying', 'HIGHEST PAYING')}
-                </div>
-
-                {/* Right Card Badge: Instant Withdrawal */}
-                <div
-                  className="absolute flex items-center pointer-events-auto"
-                  style={{
-                    left: isDarkMode ? '67.2%' : '66.2%',
-                    top: isDarkMode ? '54.2%' : '51.2%',
-                    transform: 'translateY(-50%)',
-                    right: '4%',
-                    fontFamily: '"Poppins", sans-serif',
-                    fontWeight: 700,
-                    lineHeight: 1.15,
-                    fontSize: isMobile
-                      ? 'clamp(10px, 2.8vw, 13px)'
-                      : ((t('startEarningWith.instantWithdrawal') || '').length > 16 ? '11px' : '13px'),
-                    color: isDarkMode ? '#3B3CCB' : '#4649B8',
-                    textTransform: isUr ? 'none' : 'uppercase',
-                    letterSpacing: '-0.01em',
-                    textAlign: isUr ? 'center' : 'left',
-                  }}
-                  dir={isUr ? 'rtl' : 'ltr'}
-                >
-                  {t('startEarningWith.instantWithdrawal', 'INSTANT WITHDRAWAL')}
-                </div>
-              </div>
+              </article>
             </div>
           </div>
         </section>
 
-        {/* FAQ SECTION */}
-        <section id="faq" className="pt-8 pb-12 sm:pb-16 lg:pt-8 lg:pb-0 px-2 lg:px-6 bg-transparent w-full">
-          <div
-            className="flex flex-col lg:flex-row mx-auto w-full items-center lg:items-start max-w-[440px] lg:max-w-[1328px] gap-[56px] lg:gap-[114px]"
-          >
-            {/* Left Side */}
+        {/* LIVE PAYOUTS / ACTIVITY FEED (real backend data only) */}
+        {liveRows.length > 0 && (
+          <section style={{ borderTop: '1px solid var(--line-2)', background: 'var(--bg-2)' }}>
             <div
-              className="flex flex-col items-center text-center lg:items-start lg:text-left w-full max-w-[424px] lg:max-w-[562px] lg:w-[45%] gap-4 lg:gap-[40px]"
+              style={{
+                maxWidth: 1280,
+                margin: '0 auto',
+                padding: 'clamp(80px, 10vw, 136px) clamp(20px, 4vw, 48px)',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
+                gap: 'clamp(32px, 5vw, 80px)',
+                alignItems: 'start',
+              }}
             >
-              <h2
-                className="m-0 text-center lg:text-left w-full max-w-[424px] lg:max-w-[562px] transition-colors duration-300"
-                style={{
-                  fontFamily: '"Bricolage Grotesque", sans-serif',
-                  fontWeight: 700,
-                  letterSpacing: '-0.02em',
-                  color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)'
-                }}
-              >
-                <span className="block text-[40px] sm:text-[48px] lg:text-[50px] leading-[44px] sm:leading-[48px] lg:leading-[54px]">
-                  {t('faqSection.title')}<br />{t('faqSection.titleLine2')}
-                </span>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, font: "400 12px 'JetBrains Mono', monospace", color: 'var(--muted)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)', animation: 'tmPulse 2s ease-in-out infinite' }} />
+                  Payout feed
+                </div>
+                <h2 data-reveal="" style={{ margin: '20px 0 0', fontSize: 'clamp(36px, 4.6vw, 60px)', lineHeight: 1.02, letterSpacing: '-.04em', fontWeight: 300, textWrap: 'balance' }}>
+                  Recent <span className="tm-hl">{hasWithdrawalsOnly ? 'payouts.' : 'activity.'}</span>
+                </h2>
+                <p style={{ margin: '22px 0 0', fontSize: 15.5, lineHeight: 1.65, color: 'var(--muted)', maxWidth: '26em' }}>
+                  {hasWithdrawalsOnly
+                    ? 'Live member payouts processed across TaskMint in real time.'
+                    : 'Live member rewards and payouts across TaskMint in real time.'}
+                </p>
+              </div>
+
+              <div style={{ border: '1px solid var(--line)', borderRadius: 20, background: 'var(--card)', overflow: 'hidden' }}>
+                {liveRows.map((p, k) => (
+                  <div
+                    key={p.id}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '36px minmax(0, 1fr) auto',
+                      gap: 14,
+                      alignItems: 'center',
+                      padding: '16px 20px',
+                      borderBottom: k < liveRows.length - 1 ? '1px solid var(--line-2)' : '0',
+                      background: p.id === freshId ? 'var(--accent-soft)' : 'transparent',
+                      transition: 'background 1.4s ease-out',
+                    }}
+                  >
+                    <div style={{ width: 36, height: 36, borderRadius: '50%', border: '1px solid var(--line)', display: 'grid', placeItems: 'center', fontSize: 13, color: 'var(--muted)' }}>
+                      {p.i}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 15 }}>{p.name}</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>
+                        {p.method} · {p.ago}
+                      </div>
+                    </div>
+                    <div style={{ font: "500 14px 'JetBrains Mono', monospace" }}>{p.amt}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* FAQ */}
+        <section id="faq" style={{ borderTop: '1px solid var(--line-2)' }}>
+          <div
+            style={{
+              maxWidth: 1280,
+              margin: '0 auto',
+              padding: 'clamp(80px, 10vw, 136px) clamp(20px, 4vw, 48px)',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
+              gap: 'clamp(32px, 5vw, 80px)',
+              alignItems: 'start',
+            }}
+          >
+            <div>
+              <div style={{ font: "400 12px 'JetBrains Mono', monospace", color: 'var(--muted)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
+                FAQ
+              </div>
+              <h2 data-reveal="" style={{ margin: '20px 0 0', fontSize: 'clamp(36px, 4.6vw, 60px)', lineHeight: 1.02, letterSpacing: '-.04em', fontWeight: 300 }}>
+                Questions, answered.
               </h2>
-              <p
-                className="m-0 text-center lg:text-left w-full max-w-[314px] lg:max-w-[279px] transition-colors duration-300"
-                style={{
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 500,
-                  color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(14, 15, 12, 1)'
-                }}
-              >
-                <span className="block text-[18px] lg:text-[16px] leading-[28px]">
-                  {t('faqSection.subtitle')}
-                </span>
+              <p style={{ margin: '22px 0 0', fontSize: 15.5, lineHeight: 1.6, color: 'var(--muted)' }}>
+                Can’t find what you need?{' '}
+                <Link to="/faq" style={{ color: 'var(--ink)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                  See all questions on our FAQ page
+                </Link>
               </p>
             </div>
 
-            {/* Right Side */}
-            <div
-              className="flex flex-col items-center lg:items-start w-full max-w-[424px] lg:max-w-[652px] lg:w-[55%] lg:-translate-y-[20px] gap-3"
-            >
-              {[
-                { q: t('faqSection.q1'), a: t('faqSection.a1') },
-                { q: t('faqSection.q2'), a: t('faqSection.a2') },
-                { q: t('faqSection.q3'), a: t('faqSection.a3') },
-                { q: t('faqSection.q4'), a: t('faqSection.a4') },
-                { q: t('faqSection.q5'), a: t('faqSection.a5') },
-                { q: t('faqSection.q6'), a: t('faqSection.a6') }
-              ].map((faq, i) => {
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {DEFAULT_FAQS.map((f, i) => {
                 const isOpen = openFaq === i;
                 return (
                   <div
-                    key={i}
-                    onClick={() => setOpenFaq(isOpen ? null : i)}
-                    className="flex flex-col justify-start cursor-pointer transition-all duration-300 overflow-hidden w-full max-w-[424px] lg:max-w-[652px]"
+                    key={`${f.q}-${i}`}
                     style={{
-                      borderRadius: 20,
-                      padding: '24px 20px',
-                      gap: isOpen ? 16 : 0,
-                      background: isDarkMode
-                        ? (isOpen
-                          ? 'rgba(43, 51, 64, 0.4)'
-                          : 'linear-gradient(0deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.06)), linear-gradient(0deg, rgba(43, 51, 64, 0.1), rgba(43, 51, 64, 0.1))')
-                        : (isOpen ? 'rgba(246, 245, 237, 1)' : 'transparent'),
-                      border: 'none',
+                      border: `1px solid ${isOpen ? 'var(--muted)' : 'var(--line)'}`,
+                      borderRadius: 16,
+                      background: 'var(--card)',
+                      transition: 'border-color .2s',
                     }}
                   >
-                    <div
-                      className="flex justify-between items-center w-full"
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaq(isOpen ? -1 : i)}
+                      aria-expanded={isOpen}
+                      style={{
+                        width: '100%',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 20,
+                        padding: '20px 20px 20px 22px',
+                        background: 'none',
+                        border: 0,
+                        color: 'var(--ink)',
+                        font: "400 16.5px/1.4 'Manrope', sans-serif",
+                        textAlign: 'start',
+                        cursor: 'pointer',
+                      }}
                     >
+                      <span>{f.q}</span>
                       <span
-                        className="m-0 font-medium text-[18px] sm:text-[20px] leading-[26px] transition-colors duration-300"
                         style={{
-                          fontFamily: '"Bricolage Grotesque", sans-serif',
-                          color: isDarkMode ? '#FFFFFF' : '#0E0F0C'
+                          flex: 'none',
+                          width: 26,
+                          height: 26,
+                          borderRadius: '50%',
+                          border: '1px solid var(--line)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          transition: 'transform .25s',
+                          transform: isOpen ? 'rotate(45deg)' : 'none',
                         }}
                       >
-                        {faq.q}
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                          <path d="M12 5v14M5 12h14" />
+                        </svg>
                       </span>
-                      <div
-                        className="transition-transform duration-300 flex items-center justify-center shrink-0 ml-2"
-                        style={{
-                          transform: isOpen ? 'rotate(0deg)' : 'rotate(180deg)',
-                          filter: isDarkMode ? 'brightness(0) invert(1)' : 'none'
-                        }}
-                      >
-                        <img src="/coins/arup.png" alt="Toggle FAQ" style={{ width: 16, height: 10, objectFit: 'contain' }} />
-                      </div>
-                    </div>
+                    </button>
                     {isOpen && (
-                      <div
-                        className="transition-all duration-300 flex items-start overflow-hidden pt-2"
-                      >
-                        <p
-                          className="m-0 transition-colors duration-300"
-                          style={{
-                            width: 394,
-                            maxWidth: '100%',
-                            fontFamily: '"Poppins", sans-serif',
-                            fontWeight: 400,
-                            fontSize: 14,
-                            lineHeight: '20px',
-                            color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(14, 15, 12, 0.7)'
-                          }}
-                        >
-                          {faq.a}
-                        </p>
-                      </div>
+                      <p style={{ margin: 0, padding: '0 60px 22px 22px', fontSize: 15, lineHeight: 1.7, color: 'var(--muted)', animation: 'tmIn .25s ease-out both' }}>
+                        {f.a}
+                      </p>
                     )}
                   </div>
                 );
@@ -2011,281 +1665,186 @@ const Landing = () => {
           </div>
         </section>
 
-        {/* GET STARTED & PAYOUT OPTIONS */}
-        <section className="pt-4 pb-6 sm:pt-6 sm:pb-8 lg:pt-0 lg:pb-8 px-2 lg:px-6 w-full flex justify-center bg-transparent">
-
-          {/* MOBILE VERSION (< 1024px) */}
+        {/* BOTTOM CTA */}
+        <section style={{ position: 'relative', borderTop: '1px solid var(--line-2)', overflow: 'hidden' }}>
           <div
-            className="flex lg:hidden flex-col items-center justify-between mx-auto w-full relative transition-colors duration-300"
+            aria-hidden="true"
             style={{
-              maxWidth: 424,
-              minHeight: 517,
-              borderRadius: 24,
-              paddingTop: 40,
-              paddingBottom: 40,
-              background: isDarkMode ? 'rgba(34, 39, 48, 0.4)' : 'rgba(239, 239, 239, 1)',
-              border: 'none',
-              overflow: 'hidden',
-              gap: 28
+              position: 'absolute',
+              left: '50%',
+              top: '-30%',
+              width: '80vw',
+              height: '80vw',
+              maxWidth: 1000,
+              maxHeight: 1000,
+              transform: 'translateX(-50%)',
+              background: 'radial-gradient(closest-side, var(--glow), transparent)',
+              pointerEvents: 'none',
+            }}
+          />
+          <div
+            style={{
+              position: 'relative',
+              maxWidth: 1280,
+              margin: '0 auto',
+              padding: 'clamp(80px, 10vw, 136px) clamp(20px, 4vw, 48px) clamp(72px, 9vw, 120px)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-end',
+              gap: 40,
+              flexWrap: 'wrap',
             }}
           >
-            {/* 1. Heading */}
-            <div className="flex flex-col items-center justify-center w-full px-6 text-center">
-              <h2
-                className="m-0 text-center transition-colors duration-300"
-                style={{
-                  maxWidth: 376,
-                  width: '100%',
-                  fontFamily: '"Bricolage Grotesque", sans-serif',
-                  fontWeight: 700,
-                  fontSize: 'clamp(38px, 12vw, 56px)',
-                  lineHeight: 'clamp(42px, 12vw, 56px)',
-                  letterSpacing: '-0.02em',
-                  color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)'
-                }}
-              >
-                {t('cta.startEarningToday')}
-              </h2>
-            </div>
-
-            {/* 2. Button */}
-            <div className="flex justify-center w-full px-6">
-              <button
-                onClick={() => currentUser ? navigate('/dashboard') : setAuthModal({ isOpen: true, tab: 'register' })}
-                className="flex items-center justify-center transition-all hover:brightness-105 active:scale-95 shadow-sm cursor-pointer"
-                style={{
-                  width: 260,
-                  maxWidth: '100%',
-                  height: 64,
-                  padding: '10px 28px',
-                  gap: 10,
-                  borderRadius: 80,
-                  backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 1)' : 'rgba(142, 249, 165, 1)',
-                  border: 'none'
-                }}
-              >
-                <span
-                  className="whitespace-nowrap m-0 p-0"
-                  style={{
-                    fontFamily: '"Poppins", sans-serif',
-                    fontWeight: 600,
-                    fontSize: 18,
-                    color: 'rgba(14, 15, 12, 1)'
-                  }}
-                >
-                  {t('cta.startEarning')}
-                </span>
-              </button>
-            </div>
-
-            {/* 3. Marquee Carousel */}
-            <div
-              className="flex w-full overflow-hidden relative items-center transition-colors duration-300"
+            <h2 data-reveal="" style={{ margin: 0, fontSize: 'clamp(44px, 6.6vw, 96px)', lineHeight: 1.1, letterSpacing: '-.03em', fontWeight: 300, maxWidth: '10em', textWrap: 'balance' }}>
+              Start earning <span className="tm-hl">in minutes.</span>{' '}
+              <span style={{ color: 'var(--muted)' }}>It’s free.</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => openAuthOrDashboard('register')}
+              className="tm-bottom-cta"
               style={{
-                width: '100%',
-                height: 64,
-                paddingTop: 16,
-                paddingBottom: 16,
-                background: isDarkMode ? 'rgba(43, 51, 64, 0.1)' : 'rgba(222, 223, 247, 1)',
-                border: 'none',
+                minHeight: 56,
+                padding: '8px 8px 8px 26px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 16,
+                border: 0,
+                borderRadius: 100,
+                background: 'var(--fill)',
+                color: 'var(--on-fill)',
+                fontSize: 16,
+                fontWeight: 600,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
               }}
             >
-              <div className="flex animate-[marquee_25s_linear_infinite] whitespace-nowrap items-center w-max" style={{ gap: 40 }}>
-                {[...Array(8)].map((_, i) => (
-                  <React.Fragment key={i}>
-                    {[
-                      { src: "/coins/paypal copy.png", text: "Paypal" },
-                      { src: "/coins/LTC.png", text: "Litecoin" },
-                      { src: "/coins/giftcard copy.png", text: "Gift Card" },
-                      { src: "/coins/amazon copy.png", text: "Amazon" }
-                    ].map((item, idx) => (
-                      <div key={`${i}-${idx}`} className="flex items-center gap-2">
-                        <div className="flex items-center justify-center shrink-0">
-                          <img
-                            src={item.src}
-                            alt={item.text}
-                            style={{
-                              width: 26,
-                              height: 32,
-                              objectFit: 'contain'
-                            }}
-                          />
-                        </div>
-                        <span
-                          className="m-0 whitespace-nowrap"
-                          style={{
-                            fontFamily: '"Bricolage Grotesque", sans-serif',
-                            fontWeight: 700,
-                            fontSize: 18,
-                            lineHeight: '24px',
-                            letterSpacing: '-0.02em',
-                            color: isDarkMode ? 'rgba(194, 213, 243, 1)' : 'rgba(99, 101, 168, 1)',
-                            display: 'flex',
-                            alignItems: 'center'
-                          }}
-                        >
-                          {item.text}
-                        </span>
-                      </div>
-                    ))}
-                  </React.Fragment>
-                ))}
-              </div>
-            </div>
-
-            {/* 4. Below Text */}
-            <div className="flex flex-col items-center justify-center w-full px-6 text-center">
-              <p
-                className="m-0 text-center transition-colors duration-300"
-                style={{
-                  maxWidth: 376,
-                  width: '100%',
-                  fontFamily: '"Bricolage Grotesque", sans-serif',
-                  fontWeight: 700,
-                  fontSize: 24,
-                  lineHeight: '32px',
-                  letterSpacing: '-0.02em',
-                  color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)'
-                }}
-              >
-                {t('cta.joinNow')}
-              </p>
-            </div>
-          </div>
-
-          {/* DESKTOP VERSION (>= 1024px) */}
-          <div
-            className="hidden lg:flex flex-col mx-auto w-full relative transition-colors duration-300"
-            style={{
-              maxWidth: 1328,
-              borderRadius: 24,
-              padding: '36px 40px 16px 40px',
-              background: isDarkMode ? 'rgba(34, 39, 48, 0.4)' : 'rgba(239, 239, 239, 1)',
-              border: 'none',
-              overflow: 'hidden',
-              gap: 28
-            }}
-          >
-            <div
-              className="flex flex-col w-full z-10 gap-3"
-            >
-              <div
-                className="flex items-center justify-between w-full"
-              >
-                <h2
-                  className="m-0 transition-colors duration-300"
-                  style={{
-                    fontFamily: '"Bricolage Grotesque", sans-serif',
-                    fontWeight: 700,
-                    fontSize: 50,
-                    lineHeight: '54px',
-                    letterSpacing: '-0.02em',
-                    color: isDarkMode ? '#FFFFFF' : 'rgba(14, 15, 12, 1)'
-                  }}
-                >
-                  {t('cta.startEarningToday')}
-                </h2>
-                <button
-                  onClick={() => currentUser ? navigate('/dashboard') : setAuthModal({ isOpen: true, tab: 'register' })}
-                  className="flex items-center justify-center transition-all hover:opacity-90 active:translate-y-[2px] h-[48px] rounded-[24px] px-8 cursor-pointer whitespace-nowrap shrink-0"
-                  style={{
-                    background: isDarkMode ? '#FFFFFF' : '#2D3346',
-                    color: isDarkMode ? 'rgba(14, 15, 12, 1)' : 'white',
-                    minWidth: 160
-                  }}
-                >
-                  <span
-                    className="whitespace-nowrap m-0 p-0 text-[16px] font-medium"
-                    style={{
-                      fontFamily: '"Poppins", sans-serif',
-                      color: isDarkMode ? 'rgba(14, 15, 12, 1)' : 'white'
-                    }}
-                  >
-                    {t('cta.startEarning')}
-                  </span>
-                </button>
-              </div>
-
-              <p
-                className="m-0 transition-colors duration-300"
-                style={{
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 500,
-                  fontSize: 16,
-                  lineHeight: '26px',
-                  color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(14, 15, 12, 1)'
-                }}
-              >
-                {t('cta.joinNow')}
-              </p>
-            </div>
-
-            <div
-              className="flex w-full overflow-hidden mx-auto transition-colors duration-300"
-              style={{
-                width: '100%',
-                borderRadius: 20,
-                padding: '16px 20px',
-                background: isDarkMode ? 'rgba(43, 51, 64, 0.1)' : 'rgba(222, 223, 247, 1)',
-                border: 'none',
-                position: 'relative'
-              }}
-            >
-              <div className="flex animate-[marquee_40s_linear_infinite] whitespace-nowrap items-center w-max" style={{ gap: 56 }}>
-                {[...Array(8)].map((_, i) => (
-                  <React.Fragment key={i}>
-                    {[
-                      { src: "/coins/LTC.png", text: "Litecoin" },
-                      { src: "/coins/giftcard copy.png", text: "Gift Card" },
-                      { src: "/coins/amazon copy.png", text: "Amazon" },
-                      { src: "/coins/paypal copy.png", text: "Paypal" }
-                    ].map((item, idx) => (
-                      <div key={`${i}-${idx}`} className="flex items-center gap-2">
-                        <div className="flex items-center justify-center shrink-0">
-                          <img
-                            src={item.src}
-                            alt={item.text}
-                            style={{
-                              width: 25.92,
-                              height: 31.9015,
-                              objectFit: 'contain'
-                            }}
-                          />
-                        </div>
-                        <span
-                          className="m-0 whitespace-nowrap"
-                          style={{
-                            fontFamily: '"Bricolage Grotesque", sans-serif',
-                            fontWeight: 700,
-                            fontSize: 20,
-                            lineHeight: '28px',
-                            letterSpacing: '-0.02em',
-                            color: isDarkMode ? 'rgba(194, 213, 243, 1)' : 'rgba(99, 101, 168, 1)',
-                            display: 'flex',
-                            alignItems: 'center'
-                          }}
-                        >
-                          {item.text}
-                        </span>
-                      </div>
-                    ))}
-                  </React.Fragment>
-                ))}
-              </div>
-            </div>
+              {currentUser ? 'Go to dashboard' : 'Start earning for free'}
+              <span style={{ width: 40, height: 40, borderRadius: '50%', background: '#0A1224', color: 'var(--fill)', display: 'grid', placeItems: 'center' }}>
+                <ArrowRightIcon size={16} />
+              </span>
+            </button>
           </div>
         </section>
+      </main>
 
-        {/* NEW FOOTER */}
-        <Footer />
+      {/* FOOTER */}
+      <footer style={{ borderTop: '1px solid var(--line-2)', color: 'var(--muted)' }}>
+        <div
+          style={{
+            maxWidth: 1280,
+            margin: '0 auto',
+            padding: '56px clamp(20px, 4vw, 48px) 36px',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
+            gap: 40,
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <img src={logoSrc} alt="TaskMint" width="140" height="26" style={{ display: 'block', width: 140, height: 'auto' }} />
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>Complete tasks. Earn rewards.</p>
+          </div>
 
-        {/* Auth Modal Popup */}
-        <AuthModal
-          isOpen={authModal.isOpen}
-          onClose={() => setAuthModal(prev => ({ ...prev, isOpen: false }))}
-          initialTab={authModal.tab}
-        />
-      </div>
+          <nav aria-label="Quick links" style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, alignItems: 'flex-start' }}>
+            <div style={{ font: "400 11.5px 'JetBrains Mono', monospace", textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--ink)' }}>
+              Quick Links
+            </div>
+            <a href="#signup" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+              Home
+            </a>
+            <button type="button" onClick={() => openAuthOrDashboard('register', '/dashboard/earn')} style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}>
+              Earn
+            </button>
+            <button type="button" onClick={() => openAuthOrDashboard('register', '/dashboard/leaderboard')} style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}>
+              Leaderboard
+            </button>
+            <button type="button" onClick={() => openAuthOrDashboard('register', '/dashboard/affiliates')} style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}>
+              Affiliates
+            </button>
+            <button type="button" onClick={() => openAuthOrDashboard('register', '/dashboard/wallet')} style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}>
+              Withdraw
+            </button>
+            <button type="button" onClick={() => openAuthOrDashboard('register', '/dashboard/daily-bonus')} style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}>
+              Daily Bonus
+            </button>
+          </nav>
+
+          <nav aria-label="Resources" style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14 }}>
+            <div style={{ font: "400 11.5px 'JetBrains Mono', monospace", textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--ink)' }}>
+              Resources
+            </div>
+            <a href="#ways-to-earn">Features</a>
+            <Link to="/faq">FAQ</Link>
+            <a href={`mailto:${CONTACT_EMAIL}`}>Support</a>
+            <a href={`mailto:${CONTACT_EMAIL}`} style={{ color: 'var(--ink)' }}>
+              {CONTACT_EMAIL}
+            </a>
+          </nav>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14 }}>
+            <div style={{ font: "400 11.5px 'JetBrains Mono', monospace", textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--ink)' }}>
+              Leaderboard
+            </div>
+            <div style={{ fontSize: 20, lineHeight: 1.25, letterSpacing: '-.02em', color: 'var(--ink)' }}>
+              Will You Be The Next <span className="tm-hl">Top Earner?</span>
+            </div>
+            <p style={{ margin: 0, lineHeight: 1.6 }}>Complete tasks, climb the ranks, and win prizes.</p>
+            <button
+              type="button"
+              onClick={() => openAuthOrDashboard('register', '/dashboard/leaderboard')}
+              className="tm-footer-cta"
+              style={{
+                alignSelf: 'flex-start',
+                marginTop: 4,
+                padding: '9px 16px',
+                borderRadius: 100,
+                border: '1px solid var(--line)',
+                background: 'transparent',
+                color: 'var(--ink)',
+                font: 'inherit',
+                cursor: 'pointer',
+              }}
+            >
+              View leaderboard
+            </button>
+          </div>
+        </div>
+
+        <div
+          className="tm-legal"
+          style={{
+            maxWidth: 1280,
+            margin: '0 auto',
+            padding: '20px clamp(20px, 4vw, 48px) 32px',
+            borderTop: '1px solid var(--line-2)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '8px 0',
+            fontSize: 12.5,
+          }}
+        >
+          <span>© {new Date().getFullYear()} TaskMint</span>
+          <Link to="/terms-of-use">Terms of Service</Link>
+          <Link to="/privacy-policy">Privacy Policy</Link>
+          <Link to="/cookie-policy">Cookie Policy</Link>
+          <button
+            type="button"
+            onClick={openCookieSettings}
+            style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}
+          >
+            Cookie Settings
+          </button>
+          <Link to="/affiliate-policy">Affiliate Policy</Link>
+          <Link to="/impressum">Legal Notice</Link>
+        </div>
+      </footer>
+
+      <AuthModal
+        isOpen={authModal.isOpen}
+        onClose={() => setAuthModal((prev) => ({ ...prev, isOpen: false }))}
+        initialTab={authModal.tab}
+      />
     </div>
   );
 };
