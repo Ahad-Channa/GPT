@@ -187,16 +187,6 @@ const LiveEarningsBar = () => {
     }
   };
 
-const BONUS_SUBTITLE_FALLBACKS = {
-  daily_bonus: 'Task: Claimed Daily Bonus',
-  leaderboard_reward: 'Task: Leaderboard Prize',
-  vip_reward: 'Task: VIP Reward',
-  promo_code: 'Task: Redeemed Promo Code',
-  referral_reward: 'Task: Affiliate Earnings',
-  mission_reward: 'Task: Completed Mission',
-  admin_adjustment: 'Task: Admin Adjustment',
-};
-
   // Format details helper - absolutely no negative numbers or minus signs
   const getDetails = (tx) => {
     const rawAmount = Math.abs(Number(tx.amount) || 0);
@@ -205,6 +195,8 @@ const BONUS_SUBTITLE_FALLBACKS = {
       const usdValue = rawAmount >= 1000
         ? (rawAmount / 1000).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
         : rawAmount.toLocaleString('de-DE');
+      // Chip shows only the payout name (Litecoin, PayPal, Amazon, Book). No
+      // popup, except a book order, whose hover shows the book title.
       const withdrawal = getWithdrawalFeedDisplay(tx);
 
       return {
@@ -215,9 +207,9 @@ const BONUS_SUBTITLE_FALLBACKS = {
         sourceLine: withdrawal.label,
         detailLine: '',
         hasOfferDetails: true,
-        hasPopup: true,
-        popupTitle: withdrawal.bookTitle || 'Withdrawal Completed',
-        popupSubtitle: withdrawal.bookTitle ? 'Method: Book' : `Method: ${withdrawal.label}`,
+        hasPopup: Boolean(withdrawal.bookTitle),
+        popupTitle: withdrawal.bookTitle,
+        popupSubtitle: '',
         color: 'rgba(2, 121, 64, 1)',
       };
     }
@@ -227,19 +219,18 @@ const BONUS_SUBTITLE_FALLBACKS = {
     let task = 'Completed Task';
     let taskCategory = 'Task: System Bonus';
     let hasOfferDetails = false;
-    let popup = null;
-    const hasPopup = true;
+    let popup = null; // undefined popup copy => default (task/taskCategory)
+    let hasPopup = true;
 
+    // Bonuses (Leaderboard, Daily Bonus, VIP, Bonus Code, Affiliate, ...) show
+    // their source and detail inside the chip like offers do, with no popup.
     const bonusDisplay = getBonusFeedDisplay(tx);
     if (bonusDisplay) {
       offerwall = 'Rewards';
       task = bonusDisplay.sourceLine;
       taskCategory = bonusDisplay.detailLine;
       hasOfferDetails = true;
-      popup = {
-        title: bonusDisplay.sourceLine,
-        subtitle: bonusDisplay.detailLine || BONUS_SUBTITLE_FALLBACKS[tx.transactionType] || 'Task completed',
-      };
+      hasPopup = false;
     } else {
       // Offer-style earnings: a visible two-line provider/offer block inside the
       // chip. getEarningDisplay() stays untouched for transaction history.
@@ -248,22 +239,10 @@ const BONUS_SUBTITLE_FALLBACKS = {
         task = liveDisplay.sourceLine;
         taskCategory = liveDisplay.detailLine;
         hasOfferDetails = true;
-        const hasOfferName = Boolean(
-          liveDisplay.detailLine && liveDisplay.detailLine !== 'Offer details unavailable'
-        );
-        if (liveDisplay.isMultiStep && liveDisplay.stepLabel) {
-          popup = {
-            title: liveDisplay.stepLabel,
-            subtitle: hasOfferName
-              ? `${liveDisplay.sourceLine} · ${liveDisplay.detailLine}`
-              : liveDisplay.sourceLine,
-          };
-        } else {
-          popup = {
-            title: hasOfferName ? liveDisplay.detailLine : liveDisplay.sourceLine,
-            subtitle: hasOfferName ? liveDisplay.sourceLine : 'Task: Completed offer',
-          };
-        }
+        // Hover popup only for multi-step rewards, and it shows only the completed
+        // step (no "Earn" heading). Single-step offers already show everything in the chip.
+        hasPopup = Boolean(liveDisplay.isMultiStep && liveDisplay.stepLabel);
+        popup = hasPopup ? { title: liveDisplay.stepLabel, subtitle: '' } : null;
       } else {
         const display = getEarningDisplay(tx);
         task = display.primary || tx.description || '';
@@ -285,7 +264,7 @@ const BONUS_SUBTITLE_FALLBACKS = {
       hasOfferDetails,
       hasPopup,
       popupTitle: popup ? popup.title : task,
-      popupSubtitle: popup ? popup.subtitle : (taskCategory || 'Task completed'),
+      popupSubtitle: popup ? popup.subtitle : taskCategory,
       color: 'rgba(231, 171, 24, 1)',
     };
   };
