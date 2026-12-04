@@ -1034,5 +1034,21 @@
     "customize": "Customize",
     "essential": "Essential Only",
     "accept": "Accept All"
+  },
+  "cookieModal": {
+    "close": "Close",
+    "title": "Cookie & Privacy Preferences",
+    "subtitle": "Manage your individual consent preferences. Strictly necessary technologies are always active to provide essential functions.",
+    "essentialTitle": "Strictly Essential",
+    "alwaysActive": "Always Active",
+    "essentialDesc": "Required for user authentication, 2-Factor security, session persistence, and remembering your cookie choices. Cannot be disabled.",
+    "functionalTitle": "Functional & Preferences",
+    "functionalDesc": "Enables saving your selected language, Dark/Light Mode theme preference, and chat sidebar state.",
+    "marketingTitle": "Marketing & Attribution",
+    "marketingDesc": "Used to track affiliate and referral links so that friends and partners receive their earned commission bonuses upon signup.",
+    "showDetails": "Show details ({{count}})",
+    "hideDetails": "Hide details",
+    "save": "Save Preferences",
+    "acceptAll": "Accept All"
   }
 }

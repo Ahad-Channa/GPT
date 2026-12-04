@@ -1,17 +1,23 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useCookieConsent } from '../../contexts/CookieConsentContext';
+import { normalizeChatLang } from '../../utils/chatLanguage';
 import { FiChevronDown, FiChevronUp } from 'react-icons/fi';
+import '../../styles/landing.css';
 
 const CookieSettingsModal = () => {
   const { isSettingsOpen, closeCookieSettings, consent, savePreferences, acceptAll, cookiesList } = useCookieConsent();
   const { isDarkMode } = useTheme();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { pathname } = useLocation();
 
+  const lang = normalizeChatLang(i18n.language);
+  const isLandingPage = pathname === '/';
   const isGerman = i18n.language?.startsWith('de');
   const isFrench = i18n.language?.startsWith('fr');
-  const isUrdu = i18n.language === 'ur' || i18n.language?.startsWith('ur');
+  const isUrdu = lang === 'ur';
 
   // Category toggle states
   const [functional, setFunctional] = useState(false);
@@ -59,6 +65,156 @@ const CookieSettingsModal = () => {
   const essentialCookies = cookiesList.filter((c) => c.category === 'essential');
   const functionalCookies = cookiesList.filter((c) => c.category === 'functional');
   const marketingCookies = cookiesList.filter((c) => c.category === 'marketing');
+
+  const getCookieDesc = (cookie) => cookie[`description_${lang}`] || cookie.description_en;
+
+  if (isLandingPage) {
+    const categories = [
+      {
+        id: 'essential',
+        title: t('cookieModal.essentialTitle'),
+        badge: t('cookieModal.alwaysActive'),
+        desc: t('cookieModal.essentialDesc'),
+        cookies: essentialCookies,
+        checked: true,
+        locked: true,
+      },
+      {
+        id: 'functional',
+        title: t('cookieModal.functionalTitle'),
+        desc: t('cookieModal.functionalDesc'),
+        cookies: functionalCookies,
+        checked: functional,
+        locked: false,
+        onToggle: () => setFunctional((prev) => !prev),
+      },
+      {
+        id: 'marketing',
+        title: t('cookieModal.marketingTitle'),
+        desc: t('cookieModal.marketingDesc'),
+        cookies: marketingCookies,
+        checked: marketing,
+        locked: false,
+        onToggle: () => setMarketing((prev) => !prev),
+      },
+    ];
+
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tms-cookie-title"
+        className="tms"
+        data-theme={isDarkMode ? 'dark' : 'light'}
+        dir={isUrdu ? 'rtl' : 'ltr'}
+      >
+        <div className="tms-shade" onClick={closeCookieSettings} />
+        <div className="tms-card" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            className="tms-x"
+            onClick={closeCookieSettings}
+            aria-label={t('cookieModal.close')}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+
+          <div className="tms-head">
+            <span className="tms-mark" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </span>
+            <div>
+              <h2 id="tms-cookie-title" className="tms-title">
+                {t('cookieModal.title')}
+              </h2>
+              <p className="tms-sub">{t('cookieModal.subtitle')}</p>
+            </div>
+          </div>
+
+          <div className="tms-list">
+            {categories.map((cat) => {
+              const isOpen = openSection === cat.id;
+              return (
+                <div key={cat.id} className={`tms-item tms-item--${cat.id}`}>
+                  <div className="tms-item-top">
+                    <div className="tms-item-copy">
+                      <div className="tms-item-title-row">
+                        <span className="tms-item-title">{cat.title}</span>
+                        {cat.badge && <span className="tms-pill">{cat.badge}</span>}
+                      </div>
+                      <p className="tms-item-desc">{cat.desc}</p>
+                    </div>
+
+                    {cat.locked ? (
+                      <div className="tms-switch" data-on="on" data-locked="on" aria-hidden="true">
+                        <span className="tms-knob" />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={cat.checked}
+                        aria-label={cat.title}
+                        className="tms-switch"
+                        data-on={cat.checked ? 'on' : 'off'}
+                        onClick={cat.onToggle}
+                      >
+                        <span className="tms-knob" />
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    className="tms-det-btn"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleSection(cat.id)}
+                  >
+                    <span>
+                      {isOpen
+                        ? t('cookieModal.hideDetails')
+                        : t('cookieModal.showDetails', { count: cat.cookies.length })}
+                    </span>
+                    {isOpen ? <FiChevronUp /> : <FiChevronDown />}
+                  </button>
+
+                  {isOpen && (
+                    <div className="tms-cookies">
+                      {cat.cookies.map((c) => (
+                        <div key={c._id || c.name} className="tms-cookie">
+                          <div className="tms-cookie-head">
+                            <span className="tms-cookie-name">{c.name}</span>
+                            <span className="tms-cookie-meta">
+                              {c.provider} • {c.duration}
+                            </span>
+                          </div>
+                          <p className="tms-cookie-desc">{getCookieDesc(c)}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="tms-foot">
+            <button type="button" className="tms-btn tms-btn-out" onClick={handleSave}>
+              {t('cookieModal.save')}
+            </button>
+            <button type="button" className="tms-btn tms-btn-pri" onClick={acceptAll}>
+              {t('cookieModal.acceptAll')}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

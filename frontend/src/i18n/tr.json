@@ -1495,5 +1495,21 @@
     "customize": "Özelleştir",
     "essential": "Sadece Zorunlu",
     "accept": "Tümünü Kabul Et"
+  },
+  "cookieModal": {
+    "close": "Kapat",
+    "title": "Çerez ve Gizlilik Tercihleri",
+    "subtitle": "Bireysel onay tercihlerinizi yönetin. Temel işlevleri sağlamak için kesinlikle gerekli teknolojiler her zaman aktiftir.",
+    "essentialTitle": "Kesinlikle Gerekli",
+    "alwaysActive": "Her Zaman Aktif",
+    "essentialDesc": "Kullanıcı kimlik doğrulaması, 2 Faktörlü güvenlik, oturum sürekliliği ve çerez tercihlerinizi hatırlamak için gereklidir. Devre dışı bırakılamaz.",
+    "functionalTitle": "İşlevsel ve Tercihler",
+    "functionalDesc": "Seçtiğiniz dili, Koyu/Açık Mod tema tercihini ve sohbet kenar çubuğu durumunu kaydetmenizi sağlar.",
+    "marketingTitle": "Pazarlama ve İlişkilendirme",
+    "marketingDesc": "Arkadaşların ve iş ortaklarının kayıt sonrasında hak ettikleri komisyon bonuslarını alabilmesi için ortaklık ve davet bağlantılarını izlemek için kullanılır.",
+    "showDetails": "Ayrıntıları göster ({{count}})",
+    "hideDetails": "Ayrıntıları gizle",
+    "save": "Tercihleri Kaydet",
+    "acceptAll": "Tümünü Kabul Et"
   }
 }

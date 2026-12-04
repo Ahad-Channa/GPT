@@ -1444,5 +1444,21 @@
     "customize": "Personalizza",
     "essential": "Solo essenziali",
     "accept": "Accetta tutto"
+  },
+  "cookieModal": {
+    "close": "Chiudi",
+    "title": "Preferenze Cookie e Privacy",
+    "subtitle": "Gestisci le tue preferenze individuali di consenso. Le tecnologie strettamente necessarie restano sempre attive per le funzioni essenziali.",
+    "essentialTitle": "Strettamente essenziali",
+    "alwaysActive": "Sempre attivo",
+    "essentialDesc": "Necessari per autenticazione, sicurezza 2FA, persistenza della sessione e salvataggio delle preferenze cookie. Non possono essere disattivati.",
+    "functionalTitle": "Funzionali e preferenze",
+    "functionalDesc": "Consente di salvare la lingua selezionata, il tema chiaro/scuro e lo stato della barra laterale della chat.",
+    "marketingTitle": "Marketing e attribuzione",
+    "marketingDesc": "Utilizzato per tracciare i link di affiliazione e invito affinché amici e partner ricevano i bonus maturati alla registrazione.",
+    "showDetails": "Mostra dettagli ({{count}})",
+    "hideDetails": "Nascondi dettagli",
+    "save": "Salva preferenze",
+    "acceptAll": "Accetta tutto"
   }
 }

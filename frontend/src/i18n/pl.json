@@ -1444,5 +1444,21 @@
     "customize": "Dostosuj",
     "essential": "Tylko niezbędne",
     "accept": "Zaakceptuj wszystkie"
+  },
+  "cookieModal": {
+    "close": "Zamknij",
+    "title": "Preferencje plików cookie i prywatności",
+    "subtitle": "Zarządzaj swoimi indywidualnymi zgodami. Technologie ściśle niezbędne pozostają zawsze aktywne, aby zapewnić podstawowe funkcje.",
+    "essentialTitle": "Ściśle niezbędne",
+    "alwaysActive": "Zawsze aktywne",
+    "essentialDesc": "Wymagane do logowania, uwierzytelniania 2FA, utrzymania sesji oraz zapamiętania wyborów dotyczących plików cookie. Nie można ich wyłączyć.",
+    "functionalTitle": "Funkcjonalne i preferencje",
+    "functionalDesc": "Umożliwia zapisywanie wybranego języka, preferencji motywu ciemnego/jasnego oraz stanu paska bocznego czatu.",
+    "marketingTitle": "Marketing i atrybucja",
+    "marketingDesc": "Służy do śledzenia linków partnerskich i polecających, aby znajomi i partnerzy otrzymywali należne bonusy po rejestracji.",
+    "showDetails": "Pokaż szczegóły ({{count}})",
+    "hideDetails": "Ukryj szczegóły",
+    "save": "Zapisz preferencje",
+    "acceptAll": "Zaakceptuj wszystko"
   }
 }

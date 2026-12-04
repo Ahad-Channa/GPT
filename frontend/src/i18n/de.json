@@ -1033,5 +1033,21 @@
     "customize": "Einstellungen",
     "essential": "Nur essenzielle",
     "accept": "Alle akzeptieren"
+  },
+  "cookieModal": {
+    "close": "Schließen",
+    "title": "Cookie- & Privatsphäre-Einstellungen",
+    "subtitle": "Hier können Sie festlegen, welche Technologien für die Speicherung von Daten auf Ihrem Gerät verwendet werden dürfen. Technisch notwendige Daten werden stets benötigt.",
+    "essentialTitle": "Technisch notwendig",
+    "alwaysActive": "Immer aktiv",
+    "essentialDesc": "Erforderlich für Benutzeranmeldung, 2-Faktor-Authentifizierung, Sicherheit und Speicherung Ihrer Cookie-Einstellungen. Kann nicht deaktiviert werden.",
+    "functionalTitle": "Funktional & Präferenzen",
+    "functionalDesc": "Ermöglicht das Speichern Ihrer Sprache, Ihres Farbschemas (Dark/Light Mode) und der Chat-Seitenleisten-Einstellung.",
+    "marketingTitle": "Marketing & Empfehlungsprogramm",
+    "marketingDesc": "Dient der korrekten Zuordnung von Empfehlungs- und Affiliatelinks, damit Freunde und Affiliates ihre verdienten Registrierungsboni erhalten.",
+    "showDetails": "Details anzeigen ({{count}})",
+    "hideDetails": "Details ausblenden",
+    "save": "Auswahl speichern",
+    "acceptAll": "Alle akzeptieren"
   }
 }
