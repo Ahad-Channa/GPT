@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -11,17 +11,21 @@ import './CashSpin.css';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const SOUND_KEY = 'tm-spin-sound';
+const REFRESH_MS = 15000;
+const COUNT_UP_MS = 900;
+const GIFT_PATH = 'M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z';
 
 const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 export default function CashSpin() {
   const { t, i18n } = useTranslation();
-  const { currentUser, setMongoUser } = useAuth();
+  const { currentUser, mongoUser, setMongoUser } = useAuth();
   const language = i18n.resolvedLanguage || i18n.language || 'en';
 
   const [status, setStatus] = useState(null);
   const [loadError, setLoadError] = useState(false);
   const [phase, setPhase] = useState('idle'); // idle | spinning | done
+  const [collected, setCollected] = useState(true); // false from the result until "Collect"
   const [prize, setPrize] = useState(null);
   const [error, setError] = useState('');
   const [soundOn, setSoundOn] = useState(() => localStorage.getItem(SOUND_KEY) !== 'off');
@@ -36,6 +40,10 @@ export default function CashSpin() {
   const sound = useRef(null);
   const soundOnRef = useRef(soundOn);
   soundOnRef.current = soundOn;
+  const wonRef = useRef(null);
+  const openRef = useRef(null);
+  const busy = useRef(false); // no background refresh while a spin runs
+  busy.current = phase === 'spinning' || !collected;
 
   const money = useCallback(
     (coins) => new Intl.NumberFormat(language, { style: 'currency', currency: 'USD' }).format(coinsToUsd(coins)),
@@ -58,7 +66,21 @@ export default function CashSpin() {
     }
   }, [currentUser]);
 
-  useEffect(() => { loadStatus(); }, [loadStatus]);
+  // Fresh numbers when the page opens, when the balance changes, when the tab
+  // comes back and every few seconds (held earnings change no balance).
+  const balance = mongoUser?.walletBalance;
+  useEffect(() => { if (!busy.current) loadStatus(); }, [loadStatus, balance]);
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden && !busy.current) loadStatus(); };
+    const interval = setInterval(refresh, REFRESH_MS);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [loadStatus]);
 
   useEffect(() => () => {
     cancelAnimationFrame(frame.current);
@@ -82,7 +104,7 @@ export default function CashSpin() {
     if (!rewards || !stripRef.current || phase !== 'idle') return;
     stripRef.current.innerHTML = buildStrip({ rewards, win: rewards[rewards.length - 1], money, tierName });
     setX(xFor(4));
-  }, [rewards, money, tierName]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rewards?.join(), money, tierName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the shown card centred when the window is resized.
   useEffect(() => {
@@ -160,6 +182,7 @@ export default function CashSpin() {
     sound.current.unlock();
     setError('');
     setPhase('spinning');
+    setCollected(false);
     try {
       const token = await currentUser.getIdToken();
       const res = await fetch(`${API}/spin`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
@@ -171,6 +194,7 @@ export default function CashSpin() {
       console.error('[Cash Spin] spin failed:', err);
       setError(t('spin.error'));
       setPhase('idle');
+      setCollected(true);
       loadStatus();
     }
   };
@@ -180,8 +204,28 @@ export default function CashSpin() {
       setMongoUser((prev) => (prev ? { ...prev, walletBalance: prize.balance } : prev));
     }
     setPrize(null);
+    setCollected(true);
     loadStatus();
+    setTimeout(() => openRef.current?.focus(), 0);
   };
+
+  // The amount in the popup counts up, as in the design.
+  useEffect(() => {
+    if (!prize) return undefined;
+    let id = 0;
+    let start = null;
+    const step = (now) => {
+      if (start === null) start = now;
+      const k = Math.min(1, (now - start) / COUNT_UP_MS);
+      if (wonRef.current) wonRef.current.textContent = money(prize.amount * (1 - (1 - k) ** 3));
+      if (k < 1) id = requestAnimationFrame(step);
+    };
+    id = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(id);
+  }, [prize, money]);
+
+  // Confetti is random: build it once per win, not on every render.
+  const confetti = useMemo(() => (prize ? burstHtml(prize.tier, reducedMotion()) : ''), [prize]);
 
   useEffect(() => {
     if (!prize) return undefined;
@@ -216,14 +260,14 @@ export default function CashSpin() {
           )}
         </div>
 
-        {loadError && <p className="message">{t('spin.unavailable')}</p>}
+        {loadError && !status && <p className="message">{t('spin.unavailable')}</p>}
 
         {status?.enabled && (
           <section className="case" ref={boxRef} data-state={phase} aria-label="Cash Spin">
             <div className="case-top">
               <span className={`status${spins < 1 ? ' empty' : ''}`}>
                 <i />
-                {phase === 'spinning' ? t('spin.opening') : t('spin.yourSpins', { count: spins })}
+                {phase === 'spinning' ? t('spin.opening') : collected ? t('spin.yourSpins', { count: spins }) : t('spin.done')}
               </span>
               <button type="button" className="sound" onClick={toggleSound} aria-pressed={soundOn}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -240,8 +284,9 @@ export default function CashSpin() {
             </div>
 
             <div className="actions">
-              <button type="button" className="open" onClick={openCase} disabled={phase === 'spinning' || Boolean(prize) || spins < 1}>
-                {phase === 'spinning' ? t('spin.opening') : t('spin.open')}
+              <button ref={openRef} type="button" className="open" onClick={openCase} disabled={phase === 'spinning' || !collected || spins < 1}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={GIFT_PATH} /></svg>
+                <span>{phase === 'spinning' ? t('spin.opening') : phase === 'done' ? t('spin.openAgain') : t('spin.open')}</span>
               </button>
               {error && <p className="message">{error}</p>}
               <div className="info">
@@ -260,7 +305,7 @@ export default function CashSpin() {
           {prize.tier === 'jackpot' && <div className="flash" aria-hidden="true" />}
           <div className="prize" data-tier={prize.tier}>
             <div className="rays" />
-            <div className="fx" dangerouslySetInnerHTML={{ __html: burstHtml(prize.tier, reducedMotion()) }} />
+            <div className="fx" dangerouslySetInnerHTML={{ __html: confetti }} />
             <div className="big">
               {prize.tier === 'common'
                 ? <span className="ico" dangerouslySetInnerHTML={{ __html: CASH_ICON }} />
@@ -268,11 +313,11 @@ export default function CashSpin() {
             </div>
             <span className="label">{tierName(prize.tier)}</span>
             <h3>{t('spin.youWon')}</h3>
-            <div className="won">{money(prize.amount)}</div>
+            <div className="won" ref={wonRef}>{money(0)}</div>
             <p>
               {prize.status === 'hold'
                 ? t('spin.onHold', { days: prize.holdDays })
-                : t('spin.added')}
+                : t(prize.tier === 'jackpot' ? 'spin.popSubJackpot' : prize.tier === 'gold' ? 'spin.popSubGold' : 'spin.popSub')}
             </p>
             <button type="button" className="open" onClick={collect} autoFocus>
               {t('spin.collect', { amount: money(prize.amount) })}
