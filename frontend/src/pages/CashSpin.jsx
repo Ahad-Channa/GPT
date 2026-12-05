@@ -97,19 +97,23 @@ export default function CashSpin() {
   };
   const xFor = (index, offset = 0) => reelRef.current.clientWidth / 2 - (index * pitch() + cardWidth() / 2) - offset;
 
+  // Card under the marker while the reel rests: far enough in that a wide reel
+  // has no empty space on its left.
+  const restIndex = () => Math.max(4, Math.ceil(reelRef.current.clientWidth / 2 / pitch()) + 1);
+
   const rewards = status?.rewards;
 
   // First view: a full row of cards.
   useLayoutEffect(() => {
     if (!rewards || !stripRef.current || phase !== 'idle') return;
     stripRef.current.innerHTML = buildStrip({ rewards, win: rewards[rewards.length - 1], money, tierName });
-    setX(xFor(4));
+    setX(xFor(restIndex()));
   }, [rewards?.join(), money, tierName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the shown card centred when the window is resized.
   useEffect(() => {
     const onResize = () => {
-      if (phase !== 'spinning' && stripRef.current?.firstElementChild) setX(xFor(phase === 'done' ? WIN_AT : 4));
+      if (phase !== 'spinning' && stripRef.current?.firstElementChild) setX(xFor(phase === 'done' ? WIN_AT : restIndex()));
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -145,7 +149,7 @@ export default function CashSpin() {
     const jackpot = tier === 'jackpot';
     stripRef.current.innerHTML = buildStrip({ rewards, win: result.amount, money, tierName });
     const step = pitch();
-    const start = xFor(3);
+    const start = xFor(restIndex() - 1);
     // Stop somewhere on the card, not always in the middle.
     const end = xFor(WIN_AT, (Math.random() * 2 - 1) * (cardWidth() / 2 - 12) * 0.85);
     const settle = xFor(WIN_AT);

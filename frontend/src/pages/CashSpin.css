@@ -23,7 +23,8 @@ html.dark .tm-spin{
 /* ===== Page frame (as on the VIP page) ===== */
 .tm-spin-page{width:100%;min-height:100vh;background:#FAFAFA;padding-bottom:64px}
 html.dark .tm-spin.tm-spin-page{background:rgb(12,14,17)}
-.tm-spin .wrap{width:100%;max-width:782px;margin:0 auto;padding:0 12px}
+/* Same width as the Daily Bonus page. */
+.tm-spin .wrap{width:100%;max-width:1328px;margin:0 auto;padding:0 8px}
 .tm-spin .banner{background:rgb(249,247,241);padding:24px 0}
 html.dark .tm-spin .banner{background:rgb(23,26,29)}
 .tm-spin .title-row{margin-bottom:20px}
@@ -39,7 +40,7 @@ html.dark .tm-spin .summary{background:rgb(34,39,48)}
 .tm-spin .max{padding:8px 16px;border-radius:17px;background:rgb(249,247,241);font-size:12px;font-weight:500;text-align:center}
 html.dark .tm-spin .max{background:rgb(23,26,29)}
 .tm-spin .max strong{display:block;font-size:16px;font-weight:600;color:rgb(231,171,24)}
-.tm-spin .bar{width:100%;max-width:240px;height:4px;border-radius:4px;background:rgb(223,225,209);overflow:hidden}
+.tm-spin .bar{width:100%;max-width:480px;height:4px;border-radius:4px;background:rgb(223,225,209);overflow:hidden}
 .tm-spin .bar i{display:block;height:100%;background:rgb(0,162,71)}
 .tm-spin .stage{margin-top:24px}
 @media (min-width:640px){
@@ -47,6 +48,8 @@ html.dark .tm-spin .max{background:rgb(23,26,29)}
   .tm-spin h1{font-size:27px}
   .tm-spin .wrap{padding:0 16px}
 }
+@media (min-width:768px){.tm-spin .wrap{padding:0 32px}}
+@media (min-width:1024px){.tm-spin .wrap{padding:0}}
 
 /* ===== Spin card ===== */
 .tm-spin .case{background:var(--surface);border-radius:24px;box-shadow:var(--shadow), inset 0 0 0 1px var(--line);padding:22px 22px 26px;position:relative;overflow:hidden}

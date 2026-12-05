@@ -449,7 +449,7 @@ const LiveEarningsBar = () => {
                       />
 
                       {/* Username & Amount Container */}
-                      <div className="flex items-center gap-[6px] shrink-0 whitespace-nowrap">
+                      <div className="flex items-baseline gap-[6px] shrink-0 whitespace-nowrap">
                         {/* Username - Exact Spec */}
                         <span
                           style={{
@@ -470,12 +470,13 @@ const LiveEarningsBar = () => {
                         </span>
 
                         {/* Amount & Coin / Currency */}
-                        <div className="flex items-center gap-[3px] shrink-0">
+                        <div className="flex items-baseline gap-[3px] shrink-0">
                           {details.isCoin ? (
                             <>
                               <img
                                 src="/coins/procoinicon.png"
                                 alt="Coin"
+                                className="self-center"
                                 style={{
                                   width: '9px',
                                   height: '10px',
@@ -589,94 +590,41 @@ const LiveEarningsBar = () => {
             transform: 'translateX(-50%)',
           }}
         >
+          {/* Just the step (or book title): the amount is already in the chip. */}
           <div
-            className="flex flex-col"
             style={{
-              width: '214px',
+              width: 'max-content',
+              maxWidth: '214px',
               borderRadius: '16px',
-              padding: '12px 13px 12px 13px',
-              gap: '8px',
+              padding: '8px',
               background: isDarkMode ? 'rgba(12, 14, 17, 1)' : 'rgba(255, 255, 255, 1)',
               boxShadow: isDarkMode ? '0px 10px 25px 0px rgba(0, 0, 0, 0.6)' : '0px 10px 23px 0px rgba(0, 0, 0, 0.15)',
               border: isDarkMode ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(223, 225, 209, 0.8)',
               boxSizing: 'border-box',
-              display: 'flex',
-              flexDirection: 'column',
             }}
           >
-            {/* ── Top Row: Cream / Dark Pill Banner ── */}
             <div
               style={{
-                width: '100%',
-                height: '32px',
-                borderRadius: '100px',
+                minHeight: '32px',
+                borderRadius: '16px',
                 background: isDarkMode ? 'rgba(23, 26, 29, 1)' : 'rgba(249, 247, 241, 1)',
-                padding: '0 12px',
+                padding: '6px 12px',
                 display: 'flex',
+                flexDirection: 'column',
                 alignItems: 'center',
-                justifyContent: 'space-between',
+                justifyContent: 'center',
                 boxSizing: 'border-box',
-                flexShrink: 0,
               }}
             >
               <span
                 style={{
-                  fontFamily: '"Poppins", sans-serif',
-                  fontWeight: 500,
-                  fontSize: '13px',
-                  color: isDarkMode ? '#FFFFFF' : '#000000',
-                  lineHeight: '100%',
-                }}
-              >
-                {hoveredData.details.isWithdrawal ? 'Amount' : 'Earnd'}
-              </span>
-
-              <div className="flex items-center gap-1">
-                {hoveredData.details.isCoin && (
-                  <img
-                    src="/coins/procoinicon.png"
-                    alt="Coin"
-                    style={{
-                      width: '12px',
-                      height: '12px',
-                      objectFit: 'contain',
-                      display: 'block',
-                    }}
-                    onError={(e) => {
-                      e.currentTarget.src = '/coins/Coin.png';
-                    }}
-                  />
-                )}
-                <span
-                  style={{
-                    fontFamily: '"Poppins", sans-serif',
-                    fontWeight: 600,
-                    fontSize: '13px',
-                    lineHeight: '100%',
-                    color: hoveredData.details.isWithdrawal
-                      ? (isDarkMode ? '#059669' : '#027940')
-                      : 'rgba(231, 171, 24, 1)',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {hoveredData.details.amountStr}
-                </span>
-              </div>
-            </div>
-
-            {/* ── Bottom Section: Title & Subtitle ── */}
-            <div className="flex flex-col w-full min-w-0 gap-[3px]">
-              <span
-                style={{
                   fontFamily: '"Bricolage Grotesque", sans-serif',
                   fontWeight: 700,
-                  fontSize: '16px',
-                  lineHeight: '20px',
-                  letterSpacing: '0%',
+                  fontSize: '14px',
+                  lineHeight: '18px',
+                  textAlign: 'center',
                   color: isDarkMode ? '#FFFFFF' : '#000000',
-                  whiteSpace: 'normal',
                   wordBreak: 'break-word',
-                  display: 'block',
                 }}
               >
                 {hoveredData.details.popupTitle}
@@ -686,13 +634,11 @@ const LiveEarningsBar = () => {
                   style={{
                     fontFamily: '"Poppins", sans-serif',
                     fontWeight: 500,
-                    fontSize: '13px',
-                    lineHeight: '18px',
-                    letterSpacing: '0%',
+                    fontSize: '12px',
+                    lineHeight: '16px',
+                    textAlign: 'center',
                     color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : '#000000',
-                    whiteSpace: 'normal',
                     wordBreak: 'break-word',
-                    display: 'block',
                   }}
                 >
                   {hoveredData.details.popupSubtitle}
