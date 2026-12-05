@@ -5,10 +5,11 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const RANGES = [['1d', 'Last 1 day'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['custom', 'Custom']];
 
 const usd = (coins) => `$${(coins / 1000).toFixed(2)}`;
+const average = ({ spinsUsed, wonCoins }) => (spinsUsed ? `$${(wonCoins / spinsUsed / 1000).toFixed(3)}` : '-');
 const users = (n) => `${n} ${n === 1 ? 'user' : 'users'}`;
 
-const Box = ({ label, value, note }) => (
-  <div className="bg-[#121417] border border-white/5 rounded-xl p-4">
+const Box = ({ label, value, note, className = '' }) => (
+  <div className={`bg-[#121417] border border-white/5 rounded-xl p-4 ${className}`}>
     <p className="text-xs text-gray-400">{label}</p>
     <p className="text-xl font-bold text-white mt-1">{value}</p>
     {note && <p className="text-xs text-gray-500 mt-1">{note}</p>}
@@ -103,6 +104,12 @@ export default function CashSpinStats() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Box label="Spins used" value={stats.spinsUsed} />
             <Box label="Total won with spins" value={usd(stats.wonCoins)} note={`Paid ${usd(stats.paidCoins)}, on hold ${usd(stats.holdCoins)}`} />
+            <Box
+              className="sm:col-span-2"
+              label="Average win per spin"
+              value={average(stats)}
+              note={`All time: ${average(stats.allTime)} (${stats.allTime.spinsUsed} spins)`}
+            />
             <Box
               label="Open spins (now)"
               value={stats.current.openSpins}

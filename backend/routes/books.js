@@ -222,14 +222,6 @@ async function requireAdmin(req, res, next) {
 
 
 /* ─────────────────────────────────────────────────────────────────
-   PUBLIC: GET /api/books/debug
-───────────────────────────────────────────────────────────────── */
-router.get('/debug', async (req, res) => {
-  const settings = await Settings.findOne({ _singleton: 'platform_settings' }).lean();
-  res.json({ settings });
-});
-
-/* ─────────────────────────────────────────────────────────────────
    PUBLIC: GET /api/books
 ───────────────────────────────────────────────────────────────── */
 router.get('/', verifyToken, async (req, res) => {

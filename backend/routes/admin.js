@@ -631,7 +631,7 @@ const cashSpinView = (settings) => {
   };
 };
 
-router.get('/cash-spin', requirePrimaryAdmin, async (req, res) => {
+router.get('/cash-spin', requirePermission('manage_cash_spin'), async (req, res) => {
   try {
     res.json({ success: true, cashSpin: cashSpinView(await Settings.getSingleton()) });
   } catch (error) {
@@ -641,7 +641,7 @@ router.get('/cash-spin', requirePrimaryAdmin, async (req, res) => {
 });
 
 // GET /api/admin/cash-spin/stats?range=1d|7d|30d|custom&from=&to=
-router.get('/cash-spin/stats', requirePrimaryAdmin, async (req, res) => {
+router.get('/cash-spin/stats', requirePermission('manage_cash_spin'), async (req, res) => {
   try {
     const range = parseStatsRange(req.query);
     if (range.error) return res.status(400).json({ success: false, error: range.error });
@@ -653,7 +653,7 @@ router.get('/cash-spin/stats', requirePrimaryAdmin, async (req, res) => {
   }
 });
 
-router.put('/cash-spin', requirePrimaryAdmin, async (req, res) => {
+router.put('/cash-spin', requirePermission('manage_cash_spin'), async (req, res) => {
   try {
     const { enabled, weights } = req.body || {};
     if (typeof enabled !== 'boolean') {
@@ -1072,6 +1072,13 @@ router.put('/withdrawals/:id/reject', requirePermission('manage_withdrawals'), a
 // PLATFORM SETTINGS SECTION
 // ----------------------------------------------------
 
+// Cash Spin odds are only for the manage_cash_spin permission (/cash-spin routes),
+// so the general settings never include them.
+const withoutCashSpin = (settings) => {
+  const { cashSpin, ...visible } = settings.toObject ? settings.toObject() : settings;
+  return visible;
+};
+
 // GET platform settings
 router.get('/settings', requirePermission('manage_withdrawals'), async (req, res) => {
   try {
@@ -1117,7 +1124,7 @@ router.get('/settings', requirePermission('manage_withdrawals'), async (req, res
       return pObj;
     });
 
-    const settingsObj = settings.toObject ? settings.toObject() : settings;
+    const settingsObj = withoutCashSpin(settings);
     settingsObj.offerwallProviders = providers;
 
     res.json({ success: true, settings: settingsObj });
@@ -1187,7 +1194,7 @@ router.put('/settings', requirePermission('manage_withdrawals'), async (req, res
       changes: { withdrawalFeePercent, coinsPerUSD, withdrawalMethods, rewardEngine },
     });
 
-    res.json({ success: true, settings });
+    res.json({ success: true, settings: withoutCashSpin(settings) });
   } catch (error) {
     res.status(500).json({ success: false, error: 'Failed to update settings' });
   }

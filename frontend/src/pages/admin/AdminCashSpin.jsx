@@ -16,6 +16,7 @@ export default function AdminCashSpin() {
   const [enabled, setEnabled] = useState(false);
   const [weights, setWeights] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   const apply = (cashSpin) => {
     setData(cashSpin);
@@ -36,9 +37,10 @@ export default function AdminCashSpin() {
 
   useEffect(() => {
     if (!currentUser) return;
-    call().then(apply).catch((error) => toast.error(error.message));
+    call().then(apply).catch((error) => setLoadError(error.message));
   }, [currentUser, call]);
 
+  if (loadError) return <p className="text-sm text-red-500">{loadError}</p>;
   if (!data) return <p className="text-sm text-gray-400">Loading Cash Spin settings...</p>;
 
   const numbers = weights.map((value) => (value.trim() === '' ? NaN : Number(value)));
@@ -62,8 +64,7 @@ export default function AdminCashSpin() {
   };
 
   return (
-    <div className="space-y-6 max-w-2xl">
-    <form onSubmit={save} className="space-y-6">
+    <div className="space-y-6 max-w-2xl xl:max-w-[1400px]">
       <div>
         <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2.5">
           <FiGift className="w-6 h-6 text-[#00D65D]" />
@@ -74,6 +75,9 @@ export default function AdminCashSpin() {
         </p>
       </div>
 
+    {/* Wide screens: settings on the left, statistics on the right. */}
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+    <form onSubmit={save} className="space-y-6">
       <div className="bg-[#1B1E22] border border-white/5 rounded-2xl p-6 space-y-2">
         <label className="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="w-4 h-4 accent-[#00D65D]" />
@@ -135,6 +139,7 @@ export default function AdminCashSpin() {
     </form>
 
     <CashSpinStats />
+    </div>
     </div>
   );
 }

@@ -76,7 +76,7 @@ const AdminLayout = () => {
     // Leaderboard / VIP / Books / Avatars — primary admin only
     ...(isPrimaryAdmin ? [{ to: '/admin/leaderboard', end: false, icon: FaTrophy, label: 'Leaderboard' }] : []),
     ...(isPrimaryAdmin ? [{ to: '/admin/vip', end: false, icon: FiAward, label: 'VIP Ranks' }] : []),
-    ...(isPrimaryAdmin ? [{ to: '/admin/cash-spin', end: false, icon: FiGift, label: 'Cash Spin' }] : []),
+    ...(hasPerm('manage_cash_spin') ? [{ to: '/admin/cash-spin', end: false, icon: FiGift, label: 'Cash Spin' }] : []),
     ...(isPrimaryAdmin ? [{ to: '/admin/books', end: false, icon: FiBook, label: 'Books' }] : []),
     ...(isPrimaryAdmin ? [{ to: '/admin/avatars', end: false, icon: FiUser, label: 'Avatars' }] : []),
 

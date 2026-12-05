@@ -142,3 +142,45 @@ test('open spins include users who never opened the page, and minus balances', (
     { openSpins: 2, usersWithSpins: 1, minusSpins: 1, usersInMinus: 1 }
   );
 });
+
+const fs = require('node:fs');
+const path = require('node:path');
+const User = require('../models/User');
+const { requirePermission } = require('../middlewares/adminMiddleware');
+
+const source = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+
+// Runs the Cash Spin permission check for one staff member.
+const access = async (t, dbUser, email = 'staff@example.com') => {
+  t.mock.method(User, 'findOne', async () => dbUser);
+  let status = 200;
+  const res = { status(code) { status = code; return this; }, json() { return this; } };
+  await requirePermission('manage_cash_spin')({ user: { uid: 'x', email } }, res, () => {});
+  t.mock.restoreAll();
+  return status;
+};
+
+test('only the primary admin or staff with the Cash Spin permission get in', async (t) => {
+  const previous = process.env.PRIMARY_ADMIN_EMAIL;
+  process.env.PRIMARY_ADMIN_EMAIL = 'owner@example.com';
+  t.after(() => { process.env.PRIMARY_ADMIN_EMAIL = previous; });
+  assert.equal(await access(t, { role: 'user', adminPermissions: [] }, 'owner@example.com'), 200);
+  assert.equal(await access(t, { role: 'admin', adminPermissions: ['manage_cash_spin'] }), 200);
+  const others = ['manage_users', 'manage_withdrawals', 'manage_offerwalls', 'manage_admins'];
+  assert.equal(await access(t, { role: 'admin', adminPermissions: others }), 403);
+  assert.equal(await access(t, { role: 'support_agent', adminPermissions: ['manage_cash_spin'] }), 403);
+  assert.equal(await access(t, { role: 'user', adminPermissions: ['manage_cash_spin'] }), 403);
+  // The permission can be stored on a user.
+  const errors = new User({ adminPermissions: ['manage_cash_spin', 'nonsense'] }).validateSync().errors;
+  assert.equal(errors['adminPermissions.0'], undefined);
+  assert.ok(errors['adminPermissions.1']);
+});
+
+test('the odds leave the server only through the Cash Spin admin routes', () => {
+  const admin = source('routes/admin.js');
+  for (const route of ["get('/cash-spin'", "get('/cash-spin/stats'", "put('/cash-spin'"]) {
+    assert.ok(admin.includes(`router.${route}, requirePermission('manage_cash_spin')`), route);
+  }
+  assert.equal((admin.match(/withoutCashSpin\(settings\)/g) || []).length, 2);
+  assert.doesNotMatch(source('routes/books.js'), /'\/debug'/);
+});

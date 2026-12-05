@@ -10,6 +10,7 @@ const AVAILABLE_PERMISSIONS = [
   { value: 'manage_support',     label: 'Support Tickets' },
   { value: 'manage_chat',        label: 'Chat Moderation (Admin Panel)' },
   { value: 'manage_offerwalls',  label: 'Offerwall Config + Promos' },
+  { value: 'manage_cash_spin',   label: 'Cash Spin (odds + statistics)' },
   { value: 'manage_admins',      label: 'Manage Admins (Rare / Dangerous)' },
 ];
 

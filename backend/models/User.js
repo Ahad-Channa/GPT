@@ -42,6 +42,7 @@ const userSchema = new mongoose.Schema(
         'manage_missions',
         'manage_offerwalls',
         'manage_admins',
+        'manage_cash_spin',
       ],
     }],
     // Core Wallet configuration

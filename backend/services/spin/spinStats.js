@@ -66,8 +66,10 @@ const summarizeOpenSpins = (accounts, earnings, now = new Date()) => {
 const getSpinStats = async ({ from, to, startAt, now = new Date(), overrides = {} } = {}) => {
   const db = { SpinAccount, SpinPlay, Transaction, ...overrides };
   const inRange = { createdAt: { $gte: from, $lte: to } };
-  const [plays, payouts, accounts, earnings] = await Promise.all([
-    db.SpinPlay.aggregate([{ $match: inRange }, { $group: { _id: '$rewardCoins', count: { $sum: 1 } } }]),
+  const byReward = { $group: { _id: '$rewardCoins', count: { $sum: 1 } } };
+  const [plays, allPlays, payouts, accounts, earnings] = await Promise.all([
+    db.SpinPlay.aggregate([{ $match: inRange }, byReward]),
+    db.SpinPlay.aggregate([byReward]),
     db.Transaction.aggregate([
       { $match: { transactionType: 'spin_reward', ...inRange } },
       { $group: { _id: '$status', coins: { $sum: '$amount' } } },
@@ -78,11 +80,13 @@ const getSpinStats = async ({ from, to, startAt, now = new Date(), overrides = {
         .select('userId amount status createdAt').lean()
       : [],
   ]);
+  const allTime = summarizePlays(allPlays);
   const coinsWithStatus = (status) => payouts.find((group) => group._id === status)?.coins || 0;
   return {
     from,
     to,
     ...summarizePlays(plays),
+    allTime: { spinsUsed: allTime.spinsUsed, wonCoins: allTime.wonCoins },
     paidCoins: coinsWithStatus('completed'),
     holdCoins: coinsWithStatus('hold'),
     current: summarizeOpenSpins(accounts, earnings, now),
