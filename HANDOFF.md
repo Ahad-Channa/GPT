@@ -501,6 +501,10 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
 - Open questions for Harun: only earnings after switch-on count; an expired unused spin costs nothing on a later chargeback; "near miss" stays as designed.
 - Seen, not changed: hold release notification type `earning_released` is missing in the Notification model enum; header menu overlaps the logo at 1024-1100 px (without the spin too); admin page headings are white on light.
 
+### Cash Spin follow-up (same day)
+- Staging test by the user (before this commit): 3 spins from a simulated 15,000 held reward, one spin credited, release added no spins, chargeback plus 10,000 left 1 spin. The -1 state itself was not seen on screen.
+- Latest `merge-main-test` commit (pushed; staging needs a frontend rebuild): gift icon on the button, counting win amount, the designer's popup texts, "Spin complete" / "Open again", spin count refreshes by itself. Computed styles compared with the designer's `spin.html`: only text and the removed demo parts differ. User wants the design to stay identical to the designer's.
+
 ## Working rules used in this project
 - Commit and push tested work to the working branch (`merge-main-test`) without waiting to be asked (user, 2026-11-26). Never push to `main` without an explicit go-ahead, and ask the user right before each push (2026-12-03). Server deploys are run by the user.
 - Do not touch reward calculation, holds, reversal/idempotency, click identity, or manual-offer logic unless that is the task.
