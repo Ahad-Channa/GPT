@@ -512,6 +512,8 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
 ### Design rule (replaces the earlier "identical to spin.html" rule)
 - Harun, after seeing staging on 2026-12-05: **do not change the header**; Cash Spin is its own page, linked in the profile menu next to VIP Status; fonts and design must be TaskMint's, not the demo's; the current spin count must be visible, also when negative; admin statistics.
 - User's decision: page frame, headings, fonts, colours as on the VIP page (Bricolage Grotesque / Poppins); reel, cards, coin, animation, popup, confetti and sounds stay as in the designer's `spin.html`, with TaskMint fonts.
+- Width (Harun, 2026-12-05): the Cash Spin page is as wide as the Daily Bonus page (1328px), not the narrow VIP banner.
+- Live Feed (Harun, same day, `bc83cc2`): popup shows only the step (multi-step offers) or the book title, without "Earnd" and amount; name and amount share one baseline (older layout, not caused by the spin work). **`bc83cc2` needs a frontend rebuild on staging.**
 - The designer's package is `TaskMint_CashSpin.zip` in the `GPT-main` folder (untracked, do not commit).
 - `Header.jsx` equals `36138bd` except for the added "Cash Spin" menu entries.
 
