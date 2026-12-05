@@ -65,7 +65,7 @@ export default function AdminCashSpin() {
     <div className="space-y-6 max-w-2xl">
     <form onSubmit={save} className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5">
+        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2.5">
           <FiGift className="w-6 h-6 text-[#00D65D]" />
           Cash Spin
         </h1>
