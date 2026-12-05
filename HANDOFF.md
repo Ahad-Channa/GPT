@@ -537,6 +537,14 @@ Average about $0.15 per spin (target 15-20 cents; Harun chose this table). Level
 - Menus: "Cash Spin" right after VIP Status in the desktop profile menu, the mobile profile menu and the mobile "More" popup (third row of tiles). No top bar link. Entries and page are hidden when the spin is off.
 - Statistics: `services/spin/spinStats.js` (read-only), `GET /api/admin/cash-spin/stats?range=1d|7d|30d|custom&from=&to=` (primary admin), `pages/admin/CashSpinStats.jsx` below the settings. In the period: spins used, total won (paid / on hold), how often each amount came up. "Now" (independent of the period): open spins and minus spins with user counts, computed in memory from all earnings because the ledger is only saved when a user opens the page. This reads all earnings since `startAt` on every request; revisit if it gets slow.
 
+### Harun's feedback of 2026-12-05, third round (`3625072`)
+- Subtitle styled like Daily Bonus (12/14px, text colour). Heading already matched.
+- Admin page: settings left, statistics right from 1280px; new box "Average win per spin" (chosen period and all time).
+- **Staff permission `manage_cash_spin`** ("Cash Spin (odds + statistics)", given on the Staff page by the primary admin) now guards all three `/api/admin/cash-spin` routes and the menu. It replaces "primary admin only" above. Whoever holds it can change odds; changes are in the Audit Log. `GET/PUT /api/admin/settings` no longer include `cashSpin`.
+- **Security, found on the way:** `GET /api/books/debug` returned all platform settings without a login. Removed on `merge-main-test`. **It is still on `origin/main` (live)** until the next push to `main`.
+- **Needs on staging:** backend restart and frontend rebuild.
+- Test odds Harun asked for (staging only, set in the admin): $0.01-$5 = 1 each, $10 = 30, $25 = 30, $50 = 30. **Restore afterwards** to the default table above ($0.01 32, $0.02 24, $0.05 17, $0.10 12, $0.20 7, $0.50 4, $0.75 1.6, $1 1.2, $2 0.7, $5 0.3, $10 0.13, $25 0.05, $50 0.02). Test spins are counted in the staging statistics.
+
 ### Deploy on staging
 ```bash
 cd /var/www/taskmint-staging && git status -sb && git fetch origin
@@ -565,7 +573,7 @@ Use a new `--txn` for every new test. The reward may go on hold (Admin > Users >
 Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added no spins; one spin won $0.01 (balance 15,000 to 15,010, not in the feed); chargeback plus a new 10,000 left 1 spin; balance 10. **Not yet seen on staging:** the negative count screen, a win of $1 or more in the feed, a held spin win, German/mobile, changing odds in the admin.
 
 ### Tests in the repo
-- Backend: `cd backend && node --test --test-force-exit` (plain `npm test` does not exit on this PC). Last: 670 / 666 pass / 4 fail: "offerwall reward shows the provider name", "admin form explains the USD fields", "reward calculation and wallet code are untouched", "frontend direct-offer start only opens backend returned URLs". New: `tests/phase48-cash-spin.test.js`.
+- Backend: `cd backend && node --test --test-force-exit` (plain `npm test` does not exit on this PC). Last: 672 / 668 pass / 4 fail: "offerwall reward shows the provider name", "admin form explains the USD fields", "reward calculation and wallet code are untouched", "frontend direct-offer start only opens backend returned URLs". New: `tests/phase48-cash-spin.test.js`.
 - Frontend: `cd frontend && node --test tests/*.test.js` and `npm run build`. Last: 111 / 106 pass / 5 fail: locale registry, logo paths, Add Goal render (English, German), goal label/description state.
 - Database behaviour was also checked on an in-memory MongoDB replica set (parallel requests give one spin, chargeback to -1 and earning it back, held win credited once). That script was temporary and is not in the repo.
 
