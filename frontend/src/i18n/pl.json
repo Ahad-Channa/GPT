@@ -1463,7 +1463,7 @@
     "acceptAll": "Zaakceptuj wszystko"
   },
   "spin": {
-    "eyebrow": "Zarabiaj i kręć",
+    "spinsLabel": "Twoje spiny",
     "sub": "Za każde {{amount}} zarobione na ofertach dostajesz 1 spin. Wygrana trafia na Twoje saldo.",
     "upTo": "Wygraj do",
     "unavailable": "Cash Spin jest teraz niedostępny.",

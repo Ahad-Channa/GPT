@@ -1514,7 +1514,7 @@
     "acceptAll": "Tümünü Kabul Et"
   },
   "spin": {
-    "eyebrow": "Kazan ve çevir",
+    "spinsLabel": "Çevirme hakların",
     "sub": "Tekliflerden kazandığın her {{amount}} için 1 çevirme hakkı alırsın. Kazandığın tutar bakiyene eklenir.",
     "upTo": "Kazanabileceğin en yüksek ödül",
     "unavailable": "Cash Spin şu anda kullanılamıyor.",

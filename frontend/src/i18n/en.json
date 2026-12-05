@@ -1053,7 +1053,7 @@
     "acceptAll": "Accept All"
   },
   "spin": {
-    "eyebrow": "Earn and spin",
+    "spinsLabel": "Your spins",
     "sub": "You get 1 spin for every {{amount}} you earn with offers. The amount you win is added to your balance.",
     "upTo": "Win up to",
     "unavailable": "Cash Spin is not available right now.",

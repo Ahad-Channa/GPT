@@ -11,4 +11,7 @@ const spinPlaySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Admin statistics filter by time.
+spinPlaySchema.index({ createdAt: -1 });
+
 module.exports = mongoose.model('SpinPlay', spinPlaySchema);

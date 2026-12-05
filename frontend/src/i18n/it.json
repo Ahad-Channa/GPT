@@ -1463,7 +1463,7 @@
     "acceptAll": "Accetta tutto"
   },
   "spin": {
-    "eyebrow": "Guadagna e gira",
+    "spinsLabel": "I tuoi giri",
     "sub": "Ricevi 1 giro ogni {{amount}} guadagnati con le offerte. La vincita viene aggiunta al tuo saldo.",
     "upTo": "Vinci fino a",
     "unavailable": "Cash Spin non è disponibile al momento.",

@@ -1052,7 +1052,7 @@
     "acceptAll": "Alle akzeptieren"
   },
   "spin": {
-    "eyebrow": "Verdienen und drehen",
+    "spinsLabel": "Deine Spins",
     "sub": "Für je {{amount}} Verdienst mit Angeboten bekommst du 1 Spin. Dein Gewinn wird deinem Guthaben gutgeschrieben.",
     "upTo": "Gewinne bis zu",
     "unavailable": "Cash Spin ist gerade nicht verfügbar.",

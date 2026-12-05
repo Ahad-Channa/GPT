@@ -1,5 +1,6 @@
-/* Cash Spin: the designer's styles (TaskMint_CashSpin/spin.html), scoped to
-   .tm-spin so they do not touch the rest of the site. Generated once. */
+/* Cash Spin. Page frame, fonts and colours follow TaskMint (like the VIP page);
+   the reel, cards and win popup come from the designer's spin.html. Everything is
+   scoped to .tm-spin so it does not touch the rest of the site. */
 .tm-spin{
   --surface:#FFFFFF; --surface-2:#F3F3F0; --line:rgba(14,15,12,.08); --line-2:rgba(14,15,12,.14);
   --text:#0E0F0C; --muted:#6B7280; --btn:#24324D; --btn-text:#FFFFFF; --marker:#24324D;
@@ -8,8 +9,8 @@
   --gold:#F5B82E; --gold-2:#FFE08A; --gold-3:#B7791F; --gold-glow:rgba(245,184,46,.55);
   --card-w:128px; --card-h:158px; --gap:10px;
   --shadow:0 1px 2px rgba(14,15,12,.04),0 8px 30px rgba(14,15,12,.06);
-  --f-ui:'Manrope',system-ui,sans-serif; --f-head:'Manrope',system-ui,sans-serif;
-  width:100%;max-width:1072px;margin:0 auto;padding:24px 0 64px;color:var(--text);font-family:var(--f-ui);line-height:1.5;box-sizing:border-box;
+  --f-ui:'Poppins',system-ui,sans-serif; --f-head:'Bricolage Grotesque',system-ui,sans-serif;
+  color:var(--text);font-family:var(--f-ui);line-height:1.5;box-sizing:border-box;
 }
 html.dark .tm-spin{
   --surface:#171A1D; --surface-2:#1F2226; --line:rgba(255,255,255,.07); --line-2:rgba(255,255,255,.12);
@@ -19,14 +20,33 @@ html.dark .tm-spin{
 }
 .tm-spin *{box-sizing:border-box}
 .tm-spin button{font-family:inherit;cursor:pointer}
-/* ===== Page head ===== */
-.tm-spin .head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:28px;flex-wrap:wrap}
-.tm-spin .eyebrow{display:inline-flex;align-items:center;gap:8px;font-family:var(--f-ui);font-size:13px;font-weight:500;color:var(--muted);margin-bottom:10px}
-.tm-spin .eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px rgba(245,184,46,.18)}
-.tm-spin h1{font-family:var(--f-head);font-weight:300;font-size:clamp(36px,4.6vw,56px);line-height:1.02;letter-spacing:-.045em;margin:0}
-.tm-spin .sub{margin:10px 0 0;color:var(--muted);font-size:17px;max-width:34em}
-.tm-spin .max{font-family:var(--f-ui);font-size:13px;color:var(--muted);text-align:right}
-.tm-spin .max strong{display:block;font-family:var(--f-head);font-weight:300;letter-spacing:-.03em;font-size:30px;line-height:1.1;color:var(--text)}
+/* ===== Page frame (as on the VIP page) ===== */
+.tm-spin-page{width:100%;min-height:100vh;background:#FAFAFA;padding-bottom:64px}
+html.dark .tm-spin.tm-spin-page{background:rgb(12,14,17)}
+.tm-spin .wrap{width:100%;max-width:782px;margin:0 auto;padding:0 12px}
+.tm-spin .banner{background:rgb(249,247,241);padding:24px 0}
+html.dark .tm-spin .banner{background:rgb(23,26,29)}
+.tm-spin .title-row{margin-bottom:20px}
+.tm-spin h1{font-family:var(--f-head);font-weight:700;font-size:22px;line-height:1.2;letter-spacing:-.02em;margin:0;text-transform:none;color:var(--text)}
+.tm-spin .sub{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}
+.tm-spin .summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;border-radius:24px;background:#FFFFFF;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+html.dark .tm-spin .summary{background:rgb(34,39,48)}
+.tm-spin .count{display:flex;align-items:center;gap:14px}
+.tm-spin .summary .count .coin{width:64px;height:64px;background-size:1536px 64px;flex:none}
+.tm-spin .count-label{display:block;font-size:13px;font-weight:500;line-height:16px}
+.tm-spin .count strong{display:block;font-family:var(--f-head);font-weight:700;font-size:38px;line-height:1.15;letter-spacing:-.02em}
+.tm-spin .count strong.negative{color:#E11D48}
+.tm-spin .max{padding:8px 16px;border-radius:17px;background:rgb(249,247,241);font-size:12px;font-weight:500;text-align:center}
+html.dark .tm-spin .max{background:rgb(23,26,29)}
+.tm-spin .max strong{display:block;font-size:16px;font-weight:600;color:rgb(231,171,24)}
+.tm-spin .bar{width:100%;max-width:240px;height:4px;border-radius:4px;background:rgb(223,225,209);overflow:hidden}
+.tm-spin .bar i{display:block;height:100%;background:rgb(0,162,71)}
+.tm-spin .stage{margin-top:24px}
+@media (min-width:640px){
+  .tm-spin .banner{padding:40px 0}
+  .tm-spin h1{font-size:27px}
+  .tm-spin .wrap{padding:0 16px}
+}
 
 /* ===== Spin card ===== */
 .tm-spin .case{background:var(--surface);border-radius:24px;box-shadow:var(--shadow), inset 0 0 0 1px var(--line);padding:22px 22px 26px;position:relative;overflow:hidden}
@@ -160,7 +180,8 @@ html.dark .tm-spin .glow{box-shadow:inset 0 0 30px rgba(245,184,46,.5)}
   .tm-spin .case{padding:16px 12px 20px;border-radius:20px}
   .tm-spin .card .amt{font-size:18px} .tm-spin .ico,.tm-spin .coin{width:38px;height:38px} .tm-spin .coin{background-size:912px 38px}
   @keyframes coinTurn{to{background-position:-912px 0}}
-  .tm-spin .max{text-align:left}
+  .tm-spin .summary{padding:14px}
+  .tm-spin .max{width:100%}
   .tm-spin .open{width:100%}
 }
 @media (prefers-reduced-motion:reduce){
@@ -168,8 +189,10 @@ html.dark .tm-spin .glow{box-shadow:inset 0 0 30px rgba(245,184,46,.5)}
 }
 
 /* ===== Added for the live page ===== */
+.tm-spin .prize .won{font-weight:700;letter-spacing:-.02em}
+.tm-spin .prize h3{text-transform:none}
 .tm-spin .status.empty i{background:var(--common);box-shadow:none}
-.tm-spin .info{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:13.5px;color:var(--muted)}
+.tm-spin .info{flex:1 1 220px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 .tm-spin .info p{margin:0}
 .tm-spin .info .debt,.tm-spin .message{color:#E11D48;font-weight:600}
 .tm-spin.tm-spin-pop{position:fixed;inset:0;z-index:100050;max-width:none;margin:0;padding:20px;display:grid;place-items:center;background:rgba(8,10,14,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:tmSpinFade .3s ease-out}

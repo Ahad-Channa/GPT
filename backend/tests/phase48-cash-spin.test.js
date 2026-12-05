@@ -109,3 +109,36 @@ test('spin wins can be held and released but are not offer earnings', () => {
   assert.ok(EARNING_HOLD_RELEASE_TYPES.includes('spin_reward'));
   assert.equal(REAL_OFFER_EARNING_TYPES.includes('spin_reward'), false);
 });
+
+const { parseStatsRange, summarizeOpenSpins, summarizePlays } = require('../services/spin/spinStats');
+
+test('statistics ranges: last 1/7/30 days or custom dates', () => {
+  assert.equal(parseStatsRange({ range: '1d' }, NOW).from.getTime(), NOW.getTime() - DAY);
+  assert.equal(parseStatsRange({ range: '30d' }, NOW).from.getTime(), NOW.getTime() - 30 * DAY);
+  const custom = parseStatsRange({ range: 'custom', from: '2026-12-01T00:00:00Z', to: '2026-12-02T23:59:59Z' }, NOW);
+  assert.equal(custom.to.toISOString(), '2026-12-02T23:59:59.000Z');
+  assert.ok(parseStatsRange({ range: 'custom' }, NOW).error);
+  assert.ok(parseStatsRange({ range: 'custom', from: '2026-12-03', to: '2026-12-01' }, NOW).error);
+  assert.ok(parseStatsRange({ range: '999d' }, NOW).error);
+  assert.ok(parseStatsRange({ range: 'toString' }, NOW).error);
+});
+
+test('statistics count spins, winnings and how often each amount came up', () => {
+  const result = summarizePlays([{ _id: 10, count: 3 }, { _id: 5000, count: 1 }]);
+  assert.equal(result.spinsUsed, 4);
+  assert.equal(result.wonCoins, 5030);
+  assert.equal(result.rewards.length, 13);
+  assert.deepEqual(result.rewards[0], { coins: 10, count: 3, totalCoins: 30, share: 75 });
+  assert.equal(result.rewards[1].count, 0);
+  assert.equal(summarizePlays([]).rewards[0].share, 0);
+});
+
+test('open spins include users who never opened the page, and minus balances', () => {
+  const row = (userId, id, amount, status) => ({ userId, ...tx(id, amount, status) });
+  // u1 never opened the page: 2 spins. u2 used the only spin, then a chargeback.
+  const used = { userId: 'u2', counted: [{ txId: 'b', amount: 5000 }], lots: [], debt: 0 };
+  assert.deepEqual(
+    summarizeOpenSpins([used], [row('u1', 'a', 10000), row('u2', 'b', 5000, 'reversed')], NOW),
+    { openSpins: 2, usersWithSpins: 1, minusSpins: 1, usersInMinus: 1 }
+  );
+});

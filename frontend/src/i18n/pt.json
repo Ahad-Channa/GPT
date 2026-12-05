@@ -1053,7 +1053,7 @@
     "acceptAll": "Aceitar tudo"
   },
   "spin": {
-    "eyebrow": "Ganhe e gire",
+    "spinsLabel": "Seus giros",
     "sub": "Você recebe 1 giro a cada {{amount}} ganhos com ofertas. O valor ganho é adicionado ao seu saldo.",
     "upTo": "Ganhe até",
     "unavailable": "O Cash Spin não está disponível no momento.",

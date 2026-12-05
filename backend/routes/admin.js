@@ -21,6 +21,7 @@ const adminFirebase = require('../config/firebase');
 const { verifyToken } = require('../middlewares/authMiddleware');
 const { requireAdmin, requirePrimaryAdmin, requirePermission } = require('../middlewares/adminMiddleware');
 const { SPIN_REWARDS, averageSpinCoins, resolveSpinConfig, validateSpinWeights } = require('../utils/cashSpin');
+const { getSpinStats, parseStatsRange } = require('../services/spin/spinStats');
 const notify = require('../utils/notify');
 const { buildChargebackNotification } = require('../services/notifications/offerRewardMessage');
 const { notifyAdmins } = require('../utils/adminNotify');
@@ -636,6 +637,19 @@ router.get('/cash-spin', requirePrimaryAdmin, async (req, res) => {
   } catch (error) {
     console.error('[GET /api/admin/cash-spin] Error:', error);
     res.status(500).json({ success: false, error: 'Failed to load Cash Spin settings' });
+  }
+});
+
+// GET /api/admin/cash-spin/stats?range=1d|7d|30d|custom&from=&to=
+router.get('/cash-spin/stats', requirePrimaryAdmin, async (req, res) => {
+  try {
+    const range = parseStatsRange(req.query);
+    if (range.error) return res.status(400).json({ success: false, error: range.error });
+    const { startAt } = resolveSpinConfig(await Settings.getSingleton());
+    res.json({ success: true, stats: await getSpinStats({ ...range, startAt }) });
+  } catch (error) {
+    console.error('[GET /api/admin/cash-spin/stats] Error:', error);
+    res.status(500).json({ success: false, error: 'Failed to load Cash Spin statistics' });
   }
 });
 

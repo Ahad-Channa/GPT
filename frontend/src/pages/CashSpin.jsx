@@ -247,56 +247,71 @@ export default function CashSpin() {
     : '';
 
   return (
-    <DashboardLayout>
-      <div className="tm-spin">
-        <div className="head">
-          <div>
-            <div className="eyebrow"><i />{t('spin.eyebrow')}</div>
-            <h1>Cash Spin</h1>
-            <p className="sub">{t('spin.sub', { amount: money(status?.coinsPerSpin || 5000) })}</p>
+    <DashboardLayout hideStartEarning fullWidth>
+      <div className="tm-spin tm-spin-page">
+        {/* Same frame as the VIP page: title and status card on a banner. */}
+        <div className="banner">
+          <div className="wrap">
+            <div className="title-row">
+              <h1>Cash Spin</h1>
+              <p className="sub">{t('spin.sub', { amount: money(status?.coinsPerSpin || 5000) })}</p>
+            </div>
+
+            {loadError && !status && <p className="message">{t('spin.unavailable')}</p>}
+
+            {status?.enabled && (
+              <div className="summary">
+                <div className="count">
+                  <span className="coin" aria-hidden="true" />
+                  <div>
+                    <span className="count-label">{t('spin.spinsLabel')}</span>
+                    <strong className={spins < 0 ? 'negative' : ''}>{spins}</strong>
+                  </div>
+                </div>
+                <div className="info">
+                  {spins < 0 && <p className="debt">{t('spin.debt')}</p>}
+                  <p>{t('spin.progress', { amount: money(status.coinsPerSpin - status.progressCoins) })}</p>
+                  <div className="bar" aria-hidden="true"><i style={{ width: `${(status.progressCoins / status.coinsPerSpin) * 100}%` }} /></div>
+                  {expiryDate && <p>{t('spin.expiring', { count: status.expiringNext, date: expiryDate })}</p>}
+                  <p>{t('spin.expiryRule')}</p>
+                </div>
+                <div className="max">{t('spin.upTo')}<strong>{money(rewards[rewards.length - 1])}</strong></div>
+              </div>
+            )}
           </div>
-          {rewards && (
-            <div className="max">{t('spin.upTo')}<strong>{money(rewards[rewards.length - 1])}</strong></div>
-          )}
         </div>
 
-        {loadError && !status && <p className="message">{t('spin.unavailable')}</p>}
-
         {status?.enabled && (
-          <section className="case" ref={boxRef} data-state={phase} aria-label="Cash Spin">
-            <div className="case-top">
-              <span className={`status${spins < 1 ? ' empty' : ''}`}>
-                <i />
-                {phase === 'spinning' ? t('spin.opening') : collected ? t('spin.yourSpins', { count: spins }) : t('spin.done')}
-              </span>
-              <button type="button" className="sound" onClick={toggleSound} aria-pressed={soundOn}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M11 5 6 9H2v6h4l5 4V5z" />
-                  <path d={soundOn ? 'M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14' : 'm22 9-6 6M16 9l6 6'} />
-                </svg>
-                {t('spin.sound')}
-              </button>
-            </div>
-
-            <div className={`reel${phase === 'done' ? ' done' : ''}`} ref={reelRef}>
-              <div className="strip" ref={stripRef} />
-              <div className="marker" ref={markerRef}><b className="t" /><b className="btm" /></div>
-            </div>
-
-            <div className="actions">
-              <button ref={openRef} type="button" className="open" onClick={openCase} disabled={phase === 'spinning' || !collected || spins < 1}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={GIFT_PATH} /></svg>
-                <span>{phase === 'spinning' ? t('spin.opening') : phase === 'done' ? t('spin.openAgain') : t('spin.open')}</span>
-              </button>
-              {error && <p className="message">{error}</p>}
-              <div className="info">
-                {spins < 0 && <p className="debt">{t('spin.debt')}</p>}
-                <p>{t('spin.progress', { amount: money(status.coinsPerSpin - status.progressCoins) })}</p>
-                {expiryDate && <p>{t('spin.expiring', { count: status.expiringNext, date: expiryDate })}</p>}
-                <p>{t('spin.expiryRule')}</p>
+          <div className="wrap stage">
+            <section className="case" ref={boxRef} data-state={phase} aria-label="Cash Spin">
+              <div className="case-top">
+                <span className={`status${spins < 1 ? ' empty' : ''}`}>
+                  <i />
+                  {phase === 'spinning' ? t('spin.opening') : collected ? t('spin.yourSpins', { count: spins }) : t('spin.done')}
+                </span>
+                <button type="button" className="sound" onClick={toggleSound} aria-pressed={soundOn}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M11 5 6 9H2v6h4l5 4V5z" />
+                    <path d={soundOn ? 'M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14' : 'm22 9-6 6M16 9l6 6'} />
+                  </svg>
+                  {t('spin.sound')}
+                </button>
               </div>
-            </div>
-          </section>
+
+              <div className={`reel${phase === 'done' ? ' done' : ''}`} ref={reelRef}>
+                <div className="strip" ref={stripRef} />
+                <div className="marker" ref={markerRef}><b className="t" /><b className="btm" /></div>
+              </div>
+
+              <div className="actions">
+                <button ref={openRef} type="button" className="open" onClick={openCase} disabled={phase === 'spinning' || !collected || spins < 1}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={GIFT_PATH} /></svg>
+                  <span>{phase === 'spinning' ? t('spin.opening') : phase === 'done' ? t('spin.openAgain') : t('spin.open')}</span>
+                </button>
+                {error && <p className="message">{error}</p>}
+              </div>
+            </section>
+          </div>
         )}
       </div>
 

@@ -1052,7 +1052,7 @@
     "acceptAll": "Tout accepter"
   },
   "spin": {
-    "eyebrow": "Gagnez et tournez",
+    "spinsLabel": "Vos spins",
     "sub": "Vous recevez 1 spin pour chaque tranche de {{amount}} gagnée avec des offres. Votre gain est ajouté à votre solde.",
     "upTo": "Gagnez jusqu’à",
     "unavailable": "Cash Spin n’est pas disponible pour le moment.",
