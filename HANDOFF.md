@@ -496,8 +496,8 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
 ### Status
 - Agreed with Harun: **the spin only**. Pack opening and the collection album are a later, separately agreed part.
 - Code is on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-test`), pushed. **Not on `main`, not on taskmint.me.** The user tests on staging first; `main` only when the user says it is OK.
-- Commits: `5914c7a` (old Featured Offers and Goodpicks placeholders removed, one offerwall popup header; not part of the spin), `6aa8dfb` (Live Feed bonus popups removed again), `5f0c056` (Cash Spin), `2031a4b` (design match, live spin count).
-- Staging deploy of `5f0c056` was done and tested by the user. **`2031a4b` still needs a frontend rebuild on staging** unless `git log --oneline -1` there already shows it.
+- Commits: `5914c7a` (old Featured Offers and Goodpicks placeholders removed, one offerwall popup header; not part of the spin), `6aa8dfb` (Live Feed bonus popups removed again), `5f0c056` (Cash Spin), `2031a4b` (design match, live spin count), `c47db38` (Harun's feedback: header restored, TaskMint design, admin statistics).
+- Staging deploy of `5f0c056` was done and tested by the user. **`c47db38` still needs a staging deploy with backend restart and frontend rebuild.**
 
 ### Product rules (Harun)
 - 1 spin for every $5 (5000 coins) of **offer** earnings (`offer_reward`, `custom_offer_reward`, `direct_offer_reward`). No daily spin, no limit, amounts accumulate ($2 + $3 = 1 spin). Held earnings count immediately. Admin balance adjustments and bonuses do not count.
@@ -509,11 +509,11 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
 - 10 languages (en, de, fr, es, it, pl, pt, ru, tr, ur).
 - The server alone decides the result; reel cards are random each time.
 
-### Design rule
-- The page must look **identical** to the designer's `spin.html` (user, 2026-12-05). Package: `TaskMint_CashSpin.zip` in the `GPT-main` folder (untracked, do not commit): `spin.html`, `DEVELOPER_GUIDE.md`, `assets/coin_spin.webp`.
-- Deliberate differences only, all because of Harun's rules: eyebrow/subtitle text (no "daily free case"), "Your spins: N" instead of "Free spin ready", no demo buttons / "Spin again (demo)" / `?win=`, no reward list, three info lines under the button (next spin, expiry, 30 days), site header and footer.
-- Not copied: the header balance "bump" animation of the design's preview header.
-- Checked by loading both pages in headless Edge with the same seeded `Math.random` and comparing computed styles and screenshots (1440 light/dark, 390). Only text and the removed demo parts differed.
+### Design rule (replaces the earlier "identical to spin.html" rule)
+- Harun, after seeing staging on 2026-12-05: **do not change the header**; Cash Spin is its own page, linked in the profile menu next to VIP Status; fonts and design must be TaskMint's, not the demo's; the current spin count must be visible, also when negative; admin statistics.
+- User's decision: page frame, headings, fonts, colours as on the VIP page (Bricolage Grotesque / Poppins); reel, cards, coin, animation, popup, confetti and sounds stay as in the designer's `spin.html`, with TaskMint fonts.
+- The designer's package is `TaskMint_CashSpin.zip` in the `GPT-main` folder (untracked, do not commit).
+- `Header.jsx` equals `36138bd` except for the added "Cash Spin" menu entries.
 
 ### Reward table (default odds, admin can change)
 | Reward | $0.01 | $0.02 | $0.05 | $0.10 | $0.20 | $0.50 | $0.75 | $1 | $2 | $5 | $10 | $25 | $50 |
@@ -532,7 +532,8 @@ Average about $0.15 per spin (target 15-20 cents; Harun chose this table). Level
 - **Off by default.** `startAt` is set at the first switch-on and kept afterwards; only earnings from then on give spins.
 - Frontend: `pages/CashSpin.jsx`, `pages/CashSpin.css` (generated once from the design, scoped under `.tm-spin`; edit with care), `utils/spinReel.js` (cards, near miss, confetti, sounds), `hooks/useCashSpinEnabled.js`, route `/dashboard/cash-spin`, `public/assets/spin/coin_spin.webp`. Texts in `i18n/*.json` under `spin` (translations written by the agent, not checked by native speakers). Labels for `spin_reward` in `earningDisplay.js`, `TransactionHistory.jsx`, `Profile.jsx`, `Landing.jsx`, `AdminUsers.jsx`.
 - The spin count refreshes on balance change, on window focus and every 15 s (never during a spin).
-- Header: "Cash Spin" link in the top bar from 1280 px (Russian from 1440 px), below that in the profile menu; menu gap tighter while the spin is on; extra tile in the mobile "More" popup. Links and page are hidden when the spin is off.
+- Menus: "Cash Spin" right after VIP Status in the desktop profile menu, the mobile profile menu and the mobile "More" popup (third row of tiles). No top bar link. Entries and page are hidden when the spin is off.
+- Statistics: `services/spin/spinStats.js` (read-only), `GET /api/admin/cash-spin/stats?range=1d|7d|30d|custom&from=&to=` (primary admin), `pages/admin/CashSpinStats.jsx` below the settings. In the period: spins used, total won (paid / on hold), how often each amount came up. "Now" (independent of the period): open spins and minus spins with user counts, computed in memory from all earnings because the ledger is only saved when a user opens the page. This reads all earnings since `startAt` on every request; revisit if it gets slow.
 
 ### Deploy on staging
 ```bash
@@ -557,11 +558,12 @@ node scripts/simulate-lootably-webhook.js --yes --user USER_ID --event rejected 
 ```
 Use a new `--txn` for every new test. The reward may go on hold (Admin > Users > Activity > "Release now"); releasing must not add spins.
 3. Check: spin, Collect, balance, History "Cash Spin", Live Feed only from $1, negative count after using spins and charging back, German and mobile.
+4. Header unchanged with the spin on and off; Cash Spin in all three menus; Admin > Cash Spin > Statistics for each range.
 
 Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added no spins; one spin won $0.01 (balance 15,000 to 15,010, not in the feed); chargeback plus a new 10,000 left 1 spin; balance 10. **Not yet seen on staging:** the negative count screen, a win of $1 or more in the feed, a held spin win, German/mobile, changing odds in the admin.
 
 ### Tests in the repo
-- Backend: `cd backend && node --test --test-force-exit` (plain `npm test` does not exit on this PC). Last: 667 / 663 pass / 4 fail: "offerwall reward shows the provider name", "admin form explains the USD fields", "reward calculation and wallet code are untouched", "frontend direct-offer start only opens backend returned URLs". New: `tests/phase48-cash-spin.test.js`.
+- Backend: `cd backend && node --test --test-force-exit` (plain `npm test` does not exit on this PC). Last: 670 / 666 pass / 4 fail: "offerwall reward shows the provider name", "admin form explains the USD fields", "reward calculation and wallet code are untouched", "frontend direct-offer start only opens backend returned URLs". New: `tests/phase48-cash-spin.test.js`.
 - Frontend: `cd frontend && node --test tests/*.test.js` and `npm run build`. Last: 111 / 106 pass / 5 fail: locale registry, logo paths, Add Goal render (English, German), goal label/description state.
 - Database behaviour was also checked on an in-memory MongoDB replica set (parallel requests give one spin, chargeback to -1 and earning it back, held win credited once). That script was temporary and is not in the repo.
 
@@ -571,7 +573,7 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 
 ## Working rules used in this project
 - The user writes Roman Urdu; answer in Roman Urdu. Messages for Harun: German, informal "du", short, ready to paste, **no opening greeting** (user, 2026-12-05).
-- Never change design unless told (Harun). Designer pages are copied exactly; name every deliberate difference.
+- Never change design unless told (Harun), the header least of all. New pages use TaskMint's own design and fonts, not a demo's; name every deliberate difference.
 - New features: test on staging (`merge-main-test`) first; `main` only when the user says it is OK.
 - Check a feature in a browser before reporting it; say clearly when a fake login or fake data was used.
 - This PC: Node is at `C:\Program Files\nodejs` (not on PATH); git works in Git Bash; no git identity is configured (commit with `git -c user.name=... -c user.email=...` as in earlier commits); pushing `merge-main-test` worked on 2026-12-05 with `GIT_TERMINAL_PROMPT=0 git push origin merge-main-test`.
