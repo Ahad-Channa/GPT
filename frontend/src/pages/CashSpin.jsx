@@ -270,7 +270,8 @@ export default function CashSpin() {
                 </div>
                 <div className="info">
                   {spins < 0 && <p className="debt">{t('spin.debt')}</p>}
-                  <p>{t('spin.progress', { amount: money(status.coinsPerSpin - status.progressCoins) })}</p>
+                  {/* Rounded up to a whole cent: 2 missing coins must not read as $0.00. */}
+                  <p>{t('spin.progress', { amount: money(Math.ceil((status.coinsPerSpin - status.progressCoins) / 10) * 10) })}</p>
                   <div className="bar" aria-hidden="true"><i style={{ width: `${(status.progressCoins / status.coinsPerSpin) * 100}%` }} /></div>
                   {expiryDate && <p>{t('spin.expiring', { count: status.expiringNext, date: expiryDate })}</p>}
                   <p>{t('spin.expiryRule')}</p>
