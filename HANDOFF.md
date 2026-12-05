@@ -542,8 +542,14 @@ Average about $0.15 per spin (target 15-20 cents; Harun chose this table). Level
 - Admin page: settings left, statistics right from 1280px; new box "Average win per spin" (chosen period and all time).
 - **Staff permission `manage_cash_spin`** ("Cash Spin (odds + statistics)", given on the Staff page by the primary admin) now guards all three `/api/admin/cash-spin` routes and the menu. It replaces "primary admin only" above. Whoever holds it can change odds; changes are in the Audit Log. `GET/PUT /api/admin/settings` no longer include `cashSpin`.
 - **Security, found on the way:** `GET /api/books/debug` returned all platform settings without a login. Removed on `merge-main-test`. **It is still on `origin/main` (live)** until the next push to `main`.
-- **Needs on staging:** backend restart and frontend rebuild.
+- Deployed on staging by the user (`3625072`).
 - Test odds Harun asked for (staging only, set in the admin): $0.01-$5 = 1 each, $10 = 30, $25 = 30, $50 = 30. **Restore afterwards** to the default table above ($0.01 32, $0.02 24, $0.05 17, $0.10 12, $0.20 7, $0.50 4, $0.75 1.6, $1 1.2, $2 0.7, $5 0.3, $10 0.13, $25 0.05, $50 0.02). Test spins are counted in the staging statistics.
+
+### After the third round (2026-12-05/06)
+- Harun tested on staging: everything works ("klappt alles").
+- **Test odds: restore not confirmed.** Check Admin > Cash Spin on staging: "Average per spin" must show $0.151 (the test odds show $25.596). Must be checked before going live.
+- Harun: the site cannot go live while pack opening is missing.
+- Harun asked for a new feature, "Goodsurveys": own survey offerwall like Goodpicks (design reused), surveys fetched from survey providers by API, including every survey offerwall integrated later. **Not agreed, no code.** A German reply limiting the scope was drafted; not known whether it was sent.
 
 ### Deploy on staging
 ```bash
@@ -579,6 +585,8 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 
 ### Open
 - Harun to confirm: only earnings after switch-on count; an expired unused spin costs nothing on a later chargeback; "near miss" stays.
+- `GET /api/books/debug` is still open on live; a separate small fix to `main` was offered to the user, no decision yet.
+- Restore the staging test odds (see above).
 - Seen, not changed: `earning_released` is missing in the Notification model enum (hold release notification fails); header menu overlaps the logo at 1024-1100 px also without the spin; admin page headings are white on light.
 
 ## Working rules used in this project
