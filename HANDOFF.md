@@ -495,7 +495,7 @@ All on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-te
 
 ### Status
 - Agreed with Harun: **the spin only**. Pack opening and the collection album are a later, separately agreed part.
-- Code is on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-test`), pushed. **Not on `main`, not on taskmint.me.** The user tests on staging first; `main` only when the user says it is OK.
+- Code is on `merge-main-test` (worktree `C:\Users\farru\Documents\GitHub\GPT-merge-test`), pushed. **Live since 2026-12-06** (see "Go-live of Cash Spin" below). New work is still tested on staging first; `main` only when the user says it is OK.
 - Commits: `5914c7a` (old Featured Offers and Goodpicks placeholders removed, one offerwall popup header; not part of the spin), `6aa8dfb` (Live Feed bonus popups removed again), `5f0c056` (Cash Spin), `2031a4b` (design match, live spin count), `c47db38` (Harun's feedback: header restored, TaskMint design, admin statistics).
 - Staging deploy of `5f0c056` was done and tested by the user. `c47db38` was deployed and checked by the user on 2026-12-05 (menu, page, statistics with 2 spins). **`0f063ef` (admin heading white in dark mode) and `9b8f95a` (never "$0.00 more" to the next spin) need a frontend rebuild on staging unless done.** Harun on 2026-12-05: bar looked full (cause: 69,998 coins, 2 short of the next spin; count was right); no sound on his iPhone (sound works on PC; silent switch suspected, not confirmed); asked whether spins expire one by one (yes).
 
@@ -551,6 +551,14 @@ Average about $0.15 per spin (target 15-20 cents; Harun chose this table). Level
 - Harun: the site cannot go live while pack opening is missing.
 - Harun asked for a new feature, "Goodsurveys": own survey offerwall like Goodpicks (design reused), surveys fetched from survey providers by API, including every survey offerwall integrated later. **Not agreed, no code.** A German reply limiting the scope was drafted; not known whether it was sent.
 
+### Go-live of Cash Spin (2026-12-06)
+- On the user's go-ahead, `main` was fast-forwarded `36138bd` -> `3625072` (9 commits). Rollback: `36138bd`.
+- Live auto-deploy confirmed on the server: commit `3625072`, "Deploy complete", `gpt-backend` online (restart count 289 -> 290), `GET /api/books/debug` 404 (security hole closed on live), `GET /api/spin/config` 401.
+- **The spin is off on live** until switched on in the live admin. Do not switch it on before Harun says so. Live odds are separate from staging; check "Average per spin" shows $0.151 before switching on.
+- Not yet confirmed: browser check on live (login, Earn page, Admin > Cash Spin).
+- Seen in the live backend error log, not changed: CORS refusals for origin `https://217.160.51.219:443` (requests via the bare IP) and "[FraudCheck] Failed to save fraud log: userId is required". `npm install` reports 27 vulnerabilities.
+- Pack opening: rules are being collected (1 pack per $5, 3 cards, 100 cards in 3 rarity levels, duplicates allowed, one-time $250 for the full set held like other large amounts, about $8-9k of earnings on average to complete, packs never expire, admin settings and statistics). Design files expected in 1-2 weeks. No code yet.
+
 ### Deploy on staging
 ```bash
 cd /var/www/taskmint-staging && git status -sb && git fetch origin
@@ -585,7 +593,6 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 
 ### Open
 - Harun to confirm: only earnings after switch-on count; an expired unused spin costs nothing on a later chargeback; "near miss" stays.
-- `GET /api/books/debug` is still open on live; a separate small fix to `main` was offered to the user, no decision yet.
 - Restore the staging test odds (see above).
 - Seen, not changed: `earning_released` is missing in the Notification model enum (hold release notification fails); header menu overlaps the logo at 1024-1100 px also without the spin; admin page headings are white on light.
 
