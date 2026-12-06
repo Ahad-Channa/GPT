@@ -557,6 +557,8 @@ Average about $0.15 per spin (target 15-20 cents; Harun chose this table). Level
 - **The spin is off on live** until switched on in the live admin. Do not switch it on before Harun says so. Live odds are separate from staging; check "Average per spin" shows $0.151 before switching on.
 - Not yet confirmed: browser check on live (login, Earn page, Admin > Cash Spin).
 - Seen in the live backend error log, not changed: CORS refusals for origin `https://217.160.51.219:443` (requests via the bare IP) and "[FraudCheck] Failed to save fraud log: userId is required". `npm install` reports 27 vulnerabilities.
+- Harun offered to have two survey offerwalls added the same night; **postponed**: they will be integrated together with the pack opening work (he will send names, access and postback docs then). His other developer continues on `main` meanwhile and must `git pull` first and never force push. After that developer's work, bring the new `main` into `merge-main-test` before starting the packs.
+- Offerwall popup header (`5914c7a`, one header for all offerwall popups) is part of what went live.
 - Pack opening: rules are being collected (1 pack per $5, 3 cards, 100 cards in 3 rarity levels, duplicates allowed, one-time $250 for the full set held like other large amounts, about $8-9k of earnings on average to complete, packs never expire, admin settings and statistics). Design files expected in 1-2 weeks. No code yet.
 
 ### Deploy on staging
