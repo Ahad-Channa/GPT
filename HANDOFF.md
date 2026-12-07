@@ -608,6 +608,8 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 - Staging (2026-12-07, user): deployed, env set, dashboard Test Callback 200 with security passed, provider switched ON, wall opens in the popup with rewards in coins (surveys locked until the user does the Profiler). User reported the steps done; the simulated credit/chargeback output was not shown to the agent.
 - Open: logo file from Harun; Harun tests on staging; go-live only with the user's OK: live `.env` (4 variables, callback `https://api.taskmint.me/api/offerwalls/postback/theoremreach`), dashboard callback URL to live (one URL per app, staging then stops receiving), push to `main`, switch ON in live admin, "Request to go live" in the dashboard.
 - A German status message for Harun (test it on staging, logo question, live only after the OK) was drafted in chat; no reply yet.
+- `c8f85b5` (2026-12-07): Harun asked for the TheoremReach logo: `public/coins/theoremreach.svg` (their wordmark, navy text) and `theoremreach-white.svg` (dark mode cards), checked in headless Edge. Staging needs a frontend rebuild.
+- Next wall: CPX Research (Harun, 2026-12-07; he sends the login code). No CPX work yet; old CPX leftovers in the code: route without adapter, hardcoded app id in `providerUrl.js`.
 
 ## Working rules used in this project
 - The user writes Roman Urdu; answer in Roman Urdu. Messages for Harun: German, informal "du", short, ready to paste, **no opening greeting** (user, 2026-12-05).
