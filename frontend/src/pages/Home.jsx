@@ -625,7 +625,7 @@ const Home = () => {
 
         {/* ─── Lower Main Content Area (With Spacing) ─────────────────────── */}
         <div className="w-full pt-8 sm:pt-10 lg:pt-14 pb-8 sm:pb-12 lg:pb-16">
-          <div className="w-full max-w-[1328px] mx-auto px-4 md:px-8 lg:px-0 flex flex-col gap-[28px] lg:gap-[40px]">
+          <div className="w-full max-w-[1328px] mx-auto px-4 md:px-8 lg:px-0 flex flex-col gap-8 sm:gap-10 lg:gap-14">
 
             {/* Section 2: Gaming or App Offers */}
             {(filter === 'all' || filter === 'gaming') && (
@@ -633,9 +633,6 @@ const Home = () => {
                 ref={gamingRef}
                 variants={item}
                 className="flex flex-col shrink-0 w-full max-w-[1328px] gap-[20px]"
-                style={{
-                  minHeight: '337px',
-                }}
               >
                 {/* Header with icon and typography (only when filter === 'all') */}
                 {filter === 'all' && (
