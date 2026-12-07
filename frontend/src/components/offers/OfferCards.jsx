@@ -125,7 +125,17 @@ export const ProviderCard = ({ provider, onClick }) => {
         <div
           className="flex items-center justify-center w-[160px] h-[38px]"
         >
-          <FiMonitor className="text-3xl text-indigo-400" />
+          {/* No logo file for this wall yet: show its name. */}
+          {provider.label ? (
+            <span
+              style={{ fontFamily: '"Bricolage Grotesque", sans-serif', fontWeight: 700, color: isDarkMode ? '#FFFFFF' : '#0E0F0C' }}
+              className="text-[16px] md:text-[20px] whitespace-nowrap"
+            >
+              {provider.label}
+            </span>
+          ) : (
+            <FiMonitor className="text-3xl text-indigo-400" />
+          )}
         </div>
       )}
     </motion.div>

@@ -23,10 +23,10 @@ const providerOrderUrl = pathToFileURL(path.join(repoRoot, 'frontend/src/utils/p
 
 const DUMMY_IDS = ['cpx', 'torox', 'primeearn', 'ayet', 'adtowall', 'revu', 'adgem', 'adscend'];
 
-test('Settings defaults contain only Goodpicks and Lootably (design-only offerwalls removed)', () => {
+test('Settings defaults contain only integrated walls (design-only offerwalls removed)', () => {
   const settings = new Settings();
   const ids = settings.offerwallProviders.map((p) => p.id);
-  assert.deepEqual(ids, ['goodpicks', 'lootably']);
+  assert.deepEqual(ids, ['goodpicks', 'lootably', 'theoremreach']);
   assert.equal(new Set(ids).size, ids.length, 'no duplicate provider ids');
 });
 

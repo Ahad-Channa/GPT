@@ -30,7 +30,7 @@ const { convertProviderUnitsToCoins } = require('../utils/offerwallConversion');
 
 // Every legacy provider route. A route can move money ONLY through an enabled,
 // verified adapter (services/offerwalls/adapters.js); otherwise it fails closed.
-const LEGACY_PROVIDER_IDS = ['cpx', 'adgem', 'lootably', 'torox', 'primeearn', 'ayet', 'adtowall', 'revu'];
+const LEGACY_PROVIDER_IDS = ['cpx', 'adgem', 'lootably', 'torox', 'primeearn', 'ayet', 'adtowall', 'revu', 'theoremreach'];
 
 const isSafePostbackScalar = (value, maxLength = 128) =>
   typeof value === 'string' && value.trim().length > 0 && value.trim().length <= maxLength;

@@ -16,6 +16,7 @@ export const DEFAULT_PROVIDER_ORDER = {
   adgem: 7,
   ayet: 8,
   adscend: 9,
+  theoremreach: 10,
 };
 
 // Providers that are NOT part of the backend registry and must still render even

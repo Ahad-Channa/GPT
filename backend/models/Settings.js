@@ -148,6 +148,7 @@ const settingsSchema = new mongoose.Schema(
       default: [
         { id: 'goodpicks', label: 'Goodpicks', enabled: true, conversionRatio: 100, secretConfigured: false, order: 0, category: 'gaming' },
         { id: 'lootably', label: 'Lootably', enabled: true, conversionRatio: 100, secretConfigured: false, order: 1, category: 'mixed', placementId: process.env.LOOTABLY_PLACEMENT_ID || '', iframeUrl: process.env.LOOTABLY_IFRAME_URL || '', offerwallUrl: process.env.LOOTABLY_OFFERWALL_URL || '' },
+        { id: 'theoremreach', label: 'TheoremReach', enabled: false, conversionRatio: 100, secretConfigured: false, order: 2, category: 'surveys' },
       ]
     },
     // Block D — Leaderboard Configuration
@@ -220,6 +221,7 @@ settingsSchema.statics.getSingleton = async function () {
     const stdProviders = [
       { id: 'goodpicks', label: 'Goodpicks', enabled: true, conversionRatio: 100, secretConfigured: false, order: 0, category: 'gaming' },
       { id: 'lootably', label: 'Lootably', enabled: true, conversionRatio: 100, secretConfigured: false, order: 1, category: 'mixed', placementId: process.env.LOOTABLY_PLACEMENT_ID || '', iframeUrl: process.env.LOOTABLY_IFRAME_URL || '', offerwallUrl: process.env.LOOTABLY_OFFERWALL_URL || '' },
+      { id: 'theoremreach', label: 'TheoremReach', enabled: false, conversionRatio: 100, secretConfigured: false, order: 2, category: 'surveys' },
     ];
     let modified = false;
     for (const p of stdProviders) {

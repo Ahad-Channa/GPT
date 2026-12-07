@@ -26,6 +26,15 @@ export const getConversionControl = (providerId) => {
       note: 'Lootably credits its currencyReward directly as TaskMint coins. The ratio on this page is not used. No conversion ratio is applied to Lootably. Set the placement’s Pre-Split Currency Conversion Rate and Currency Split to User (%) in Lootably so currencyReward is a whole number of TaskMint coins.',
     };
   }
+  if (providerId === 'theoremreach') {
+    return {
+      mode: 'direct_coins',
+      showRatioInput: false,
+      showFormula: false,
+      title: 'TheoremReach reward currency',
+      note: 'TheoremReach sends the reward directly in TaskMint coins. The ratio on this page is not used. Set the Exchange Rate (coins per $1) in the TheoremReach app settings.',
+    };
+  }
   if (providerId === 'goodpicks') {
     return {
       mode: 'not_used',

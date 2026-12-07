@@ -2,6 +2,7 @@ const crypto = require('crypto');
 
 const { getClientIp } = require('../../utils/geo');
 const { getAllowlistMode, parseLootablyWebhook, verifyLootablyWebhook } = require('./lootablyWebhook');
+const { isTheoremReachConfigured, parseTheoremReachCallback, verifyTheoremReachCallback } = require('./theoremReach');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Legacy offerwall provider adapters (fail-closed registry).
@@ -29,6 +30,8 @@ const { getAllowlistMode, parseLootablyWebhook, verifyLootablyWebhook } = requir
 const DISABLED_ROUTE_RESPONSES = {
   lootably: { status: 200, body: '0' },
   ayet: { status: 503, body: '0' },
+  // TheoremReach sends a callback again until it gets a 200.
+  theoremreach: { status: 503, body: '0' },
 };
 const DEFAULT_DISABLED_RESPONSE = { status: 410, body: '0' };
 
@@ -223,6 +226,21 @@ const buildAdapters = () => ({
       transactionIdStableAcrossEvents: true,
       rejectedAfterApprovalMeansReversal: true,
       currencyRewardIsTaskMintCoins: true,
+    },
+  },
+  // Signed GET callback; reward is already in TaskMint coins (app exchange rate).
+  theoremreach: {
+    id: 'theoremreach',
+    verify: verifyTheoremReachCallback,
+    parse: parseTheoremReachCallback,
+    isConfigured: isTheoremReachConfigured,
+    legacyIdMatchesNew: false,
+    legacyIdMatchesNewAllowed: false,
+    confirmations: {
+      hashFormatDocumented: true,
+      transactionIdStable: true,
+      reversalDocumented: true,
+      rewardIsTaskMintCoins: true,
     },
   },
   primeearn: {

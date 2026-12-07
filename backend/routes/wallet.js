@@ -7,6 +7,7 @@ const Settings = require('../models/Settings');
 const PromoCode = require('../models/PromoCode');
 const Avatar = require('../models/Avatar');
 const { verifyToken } = require('../middlewares/authMiddleware');
+const { buildTheoremReachWallUrl } = require('../services/offerwalls/theoremReach');
 const { fraudCheck } = require('../middlewares/fraudCheck');
 const notify = require('../utils/notify');
 const { emitWalletUpdate } = require('../utils/walletEvents');
@@ -87,6 +88,10 @@ router.get('/settings', verifyToken, async (req, res) => {
   try {
     const settings = await Settings.getSingleton();
     const ltcRateUSD = await getLitecoinRate();
+    // TheoremReach's wall link is signed per user, so it is built here.
+    const wallUser = settings.offerwallProviders.some((p) => p.id === 'theoremreach' && p.enabled)
+      ? await User.findOne({ firebaseUid: req.user.uid }).select('_id')
+      : null;
     const offerwalls = settings.offerwallProviders
       .filter((p) => p.enabled)
       .map((provider) => {
@@ -95,6 +100,9 @@ router.get('/settings', verifyToken, async (req, res) => {
           pObj.placementId = pObj.placementId || process.env.LOOTABLY_PLACEMENT_ID || '';
           pObj.iframeUrl = pObj.iframeUrl || process.env.LOOTABLY_IFRAME_URL || '';
           pObj.offerwallUrl = pObj.offerwallUrl || process.env.LOOTABLY_OFFERWALL_URL || '';
+        }
+        if (pObj.id === 'theoremreach') {
+          pObj.iframeUrl = buildTheoremReachWallUrl(wallUser?._id);
         }
         // Internal hold policy is admin-only; never expose it publicly.
         delete pObj.holdEnabled;

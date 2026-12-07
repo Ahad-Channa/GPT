@@ -1098,6 +1098,7 @@ router.get('/settings', requirePermission('manage_withdrawals'), async (req, res
         ayet: 'AYET_SECRET',
         adtowall: 'ADTOWALL_SECRET',
         revu: 'REVU_SECRET',
+        theoremreach: 'THEOREMREACH_SECRET_KEY',
       };
       pObj.secretConfigured = !!process.env[envSecretMap[p.id]];
       if (p.id === 'lootably') {
@@ -1286,6 +1287,7 @@ router.get('/offerwall-providers', requirePermission('manage_offerwalls'), async
       ayet: 'AYET_SECRET',
       adtowall: 'ADTOWALL_SECRET',
       revu: 'REVU_SECRET',
+      theoremreach: 'THEOREMREACH_SECRET_KEY',
     };
 
     const providers = settings.offerwallProviders.map((provider) => {
