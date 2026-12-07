@@ -598,6 +598,15 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 - Restore the staging test odds (see above).
 - Seen, not changed: `earning_released` is missing in the Notification model enum (hold release notification fails); header menu overlaps the logo at 1024-1100 px also without the spin; admin page headings are white on light.
 
+## TheoremReach survey wall (2026-12-07, Harun: "jetzt schon", 70 %)
+- Developer's `840972d` is on `main` (landing.css, and it deletes 4 files in `docs/`); `merge-main-test` was on it.
+- Built on `merge-main-test`: `services/offerwalls/theoremReach.js` (signature checked against the dashboard's published example), adapter in `adapters.js`, route `GET /api/offerwalls/postback/theoremreach`, signed wall link per user in `routes/wallet.js` `/settings`, provider `theoremreach` (default OFF, category surveys), logo-less card shows the name. Script `backend/scripts/simulate-theoremreach-callback.js`. Test `phase51-theoremreach.test.js`.
+- Env (backend/.env): `THEOREMREACH_API_KEY`, `THEOREMREACH_SECRET_KEY`, `THEOREMREACH_CALLBACK_URL` (exactly the dashboard callback URL), `OFFERWALL_ADAPTER_THEOREMREACH_ENABLED=true`.
+- Dashboard app "TaskMint" (App ID 26190, login contact@taskmint.me): exchange rate 700, Coin/Coins, Server-side, Include Reversals = Enabled, callback URL staging `https://taskmint.itskode.com/api/offerwalls/postback/theoremreach`; for live `https://api.taskmint.me/api/offerwalls/postback/theoremreach`.
+- A reversal takes back the whole original reward of that `tx_id`.
+- Tests: backend 679 / 675 pass / 4 fail, frontend 111 / 106 / 5 (known), build ok. Not checked in a browser, not deployed yet. `main` untouched.
+- Open: staging deploy + env + dashboard settings, dashboard Test Callback, simulation credit/reversal, open the wall; logo file from Harun; "Request to go live"; push to `main` only with the user's OK.
+
 ## Working rules used in this project
 - The user writes Roman Urdu; answer in Roman Urdu. Messages for Harun: German, informal "du", short, ready to paste, **no opening greeting** (user, 2026-12-05).
 - Never change design unless told (Harun), the header least of all. New pages use TaskMint's own design and fonts, not a demo's; name every deliberate difference.
