@@ -604,9 +604,10 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 - Env (backend/.env): `THEOREMREACH_API_KEY`, `THEOREMREACH_SECRET_KEY`, `THEOREMREACH_CALLBACK_URL` (exactly the dashboard callback URL), `OFFERWALL_ADAPTER_THEOREMREACH_ENABLED=true`.
 - Dashboard app "TaskMint" (App ID 26190, login contact@taskmint.me): exchange rate 700, Coin/Coins, Server-side, Include Reversals = Enabled, callback URL staging `https://taskmint.itskode.com/api/offerwalls/postback/theoremreach`; for live `https://api.taskmint.me/api/offerwalls/postback/theoremreach`.
 - A reversal takes back the whole original reward of that `tx_id`.
-- Tests: backend 679 / 675 pass / 4 fail, frontend 111 / 106 / 5 (known), build ok. Not checked in a browser, not deployed yet. `main` untouched.
+- Tests: backend 679 / 675 pass / 4 fail, frontend 111 / 106 / 5 (known), build ok. Deployed on staging afterwards (next line). `main` untouched.
 - Staging (2026-12-07, user): deployed, env set, dashboard Test Callback 200 with security passed, provider switched ON, wall opens in the popup with rewards in coins (surveys locked until the user does the Profiler). User reported the steps done; the simulated credit/chargeback output was not shown to the agent.
 - Open: logo file from Harun; Harun tests on staging; go-live only with the user's OK: live `.env` (4 variables, callback `https://api.taskmint.me/api/offerwalls/postback/theoremreach`), dashboard callback URL to live (one URL per app, staging then stops receiving), push to `main`, switch ON in live admin, "Request to go live" in the dashboard.
+- A German status message for Harun (test it on staging, logo question, live only after the OK) was drafted in chat; no reply yet.
 
 ## Working rules used in this project
 - The user writes Roman Urdu; answer in Roman Urdu. Messages for Harun: German, informal "du", short, ready to paste, **no opening greeting** (user, 2026-12-05).
