@@ -44,6 +44,7 @@ export const getProviderLogo = (id, isDarkMode = false) => {
     lootably: '/coins/lootBlack.png',
     loot: '/coins/lootBlack.png',
     lp: '/coins/lootBlack.png',
+    theoremreach: '/coins/theoremreach-white.svg',
   };
 
   if (isDarkMode && blackLogos[lowerId]) {
@@ -58,6 +59,7 @@ export const getProviderLogo = (id, isDarkMode = false) => {
     gp: '/coins/image copy 6.png',
     lootably: '/coins/LP.png',
     lp: '/coins/LP.png',
+    theoremreach: '/coins/theoremreach.svg',
     primeearn: '/coins/PS.png',
     'prime-earn': '/coins/PS.png',
     'prime surveys': '/coins/PS.png',

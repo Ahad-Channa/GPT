@@ -27,7 +27,8 @@ export const OfferwallModal = ({ provider, userId, token, onClose }) => {
   }
 
   const url = buildProviderUrl(provider, userId);
-  const darkLogo = isDarkMode ? getProviderLogo(provider.id, true) : null;
+  // The header stays light in dark mode, so TheoremReach keeps its dark-text logo here.
+  const darkLogo = isDarkMode && provider.id !== 'theoremreach' ? getProviderLogo(provider.id, true) : null;
   const fallbackLogo = getProviderLogo(provider.id, false);
   const logoUrl = darkLogo || provider.imageUrl || fallbackLogo;
 
