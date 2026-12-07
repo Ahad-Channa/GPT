@@ -610,6 +610,7 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 - A German status message for Harun (test it on staging, logo question, live only after the OK) was drafted in chat; no reply yet.
 - `c8f85b5` (2026-12-07): Harun asked for the TheoremReach logo: `public/coins/theoremreach.svg` (their wordmark, navy text) and `theoremreach-white.svg` (dark mode cards), checked in headless Edge. Staging needs a frontend rebuild.
 - Next wall: CPX Research (Harun, 2026-12-07; he sends the login code). No CPX work yet; old CPX leftovers in the code: route without adapter, hardcoded app id in `providerUrl.js`.
+- Waiting on the user: staging frontend rebuild for `c8f85b5`; CPX login with Harun's code, then screenshots of the CPX integration/postback settings (secret hidden). A German answer for Harun ("fully integrated and tested?": test callback ok, credit/chargeback simulated, no real survey completed yet, TheoremReach approval still needed) was drafted in chat.
 
 ## Working rules used in this project
 - The user writes Roman Urdu; answer in Roman Urdu. Messages for Harun: German, informal "du", short, ready to paste, **no opening greeting** (user, 2026-12-05).
