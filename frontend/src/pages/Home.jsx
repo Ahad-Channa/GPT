@@ -90,7 +90,6 @@ const homeCache = {
   customOffers: null,
   directOffers: null,
   tasksDone: null,
-  globalStats: null,
 };
 
 const Home = () => {
@@ -101,7 +100,6 @@ const Home = () => {
   const displayName = mongoUser?.displayName || 'User';
   const balance = mongoUser?.walletBalance?.toFixed(2) ?? '0.00';
   const [tasksDone, setTasksDone] = useState(() => homeCache.tasksDone || '...');
-  const [globalStats, setGlobalStats] = useState(() => homeCache.globalStats || { totalUsers: 0, totalPaidOut: 0, show: false });
   const [chatOpen, setChatOpen] = useState(() => localStorage.getItem('chatOpen') === 'true');
 
   useEffect(() => {
@@ -208,14 +206,12 @@ const Home = () => {
       try {
         const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-        const fetchPublicStats = fetch(`${API}/public/stats`).then(r => r.json()).catch(() => null);
         const fetchDashboardStats = token ? fetch(`${API}/wallet/dashboard-stats`, { headers }).then(r => r.json()).catch(() => null) : Promise.resolve(null);
         const fetchWalletSettings = token ? fetch(`${API}/wallet/settings`, { headers }).then(r => r.json()).catch(() => null) : Promise.resolve(null);
         const fetchCustomOffers = token ? fetch(`${API}/custom-offers`, { headers }).then(r => r.json()).catch(() => null) : Promise.resolve(null);
         const fetchDirectOffers = token ? fetch(`${API}/direct-offers?placement=featured`, { headers }).then(r => r.json()).catch(() => null) : Promise.resolve(null);
 
-        const [publicStatsData, dashStatsData, settingsData, customData, directData] = await Promise.all([
-          fetchPublicStats,
+        const [dashStatsData, settingsData, customData, directData] = await Promise.all([
           fetchDashboardStats,
           fetchWalletSettings,
           fetchCustomOffers,
@@ -223,16 +219,6 @@ const Home = () => {
         ]);
 
         if (!isMounted) return;
-
-        if (publicStatsData?.success) {
-          const gs = {
-            totalUsers: publicStatsData.totalUsers,
-            totalPaidOut: publicStatsData.totalPaidOut,
-            show: publicStatsData.showGlobalStats,
-          };
-          homeCache.globalStats = gs;
-          setGlobalStats(gs);
-        }
 
         if (dashStatsData?.success) {
           const td = dashStatsData.totalTasksCompleted?.toString() || '0';
@@ -398,102 +384,7 @@ const Home = () => {
           className="w-full transition-colors duration-300"
           style={{ background: isDarkMode ? 'rgba(23, 26, 29, 1)' : 'rgba(249, 247, 241, 1)' }}
         >
-          <div className="w-full max-w-[1328px] mx-auto px-4 md:px-8 lg:px-0 space-y-3 lg:space-y-6 pb-6 lg:pb-10">
-
-            {/* ─── Platform Stats (Top Count Pill) ───────────────────────────── */}
-            <motion.div
-              variants={item}
-              className="flex items-center justify-center w-full mx-auto -mt-[8px] mb-8 md:mb-4 lg:mb-8 px-2 sm:px-4"
-            >
-              <div
-                className="flex items-center justify-center w-auto max-w-full px-3.5 sm:px-8 lg:px-12 py-2 sm:py-4 lg:pt-3.5 lg:pb-3 gap-3 sm:gap-8 lg:gap-10 rounded-b-[40px] sm:rounded-b-[70px] lg:rounded-b-[65px] transition-all"
-                style={{
-                  width: 'auto',
-                  background: isDarkMode ? 'rgba(12, 14, 17, 1)' : 'rgba(255, 255, 255, 1)',
-                  boxShadow: isDarkMode ? '0px 10px 30px -5px rgba(0, 0, 0, 0.4)' : '0px 10px 30px -5px rgba(0, 0, 0, 0.06)',
-                }}
-              >
-                {/* Total Users */}
-                <div className="flex items-center gap-1.5 sm:gap-3.5 shrink-0">
-                  <img
-                    src="/coins/total user.png"
-                    alt="Users"
-                    className="w-[26px] h-[26px] sm:w-[38px] sm:h-[38px] lg:w-[50px] lg:h-[50px] object-contain flex-shrink-0 -translate-y-[2px] sm:-translate-y-[5px] lg:translate-y-0"
-                  />
-                  <div className="flex flex-col justify-center min-w-0">
-                    <span
-                      className="uppercase text-[9.5px] sm:text-[12px] lg:text-[13px] leading-[13px] sm:leading-[18px] lg:leading-[20px] transition-colors duration-300"
-                      style={{
-                        fontFamily: '"Poppins", sans-serif',
-                        fontWeight: 500,
-                        color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(14, 15, 12, 1)',
-                        opacity: 1,
-                        transform: 'rotate(0deg)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {t('earn.totalUsers')}
-                    </span>
-                    <span
-                      className={`text-[15px] sm:text-[22px] lg:text-[32px] font-bold leading-tight whitespace-nowrap transition-colors duration-300 ${
-                        isDarkMode ? 'text-white' : 'text-[#0E0F0C]'
-                      }`}
-                      style={{
-                        fontFamily: '"Bricolage Grotesque", sans-serif',
-                        fontWeight: 700,
-                        letterSpacing: '-0.02em',
-                        whiteSpace: 'nowrap',
-                        width: 'auto',
-                      }}
-                    >
-                      {(globalStats.totalUsers ?? 0).toLocaleString('de-DE')}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Total Paid */}
-                <div className="flex items-center gap-1.5 sm:gap-3.5 shrink-0">
-                  <img
-                    src="/coins/total paid.png"
-                    alt="Paid"
-                    className="w-[26px] h-[26px] sm:w-[38px] sm:h-[38px] lg:w-[50px] lg:h-[50px] object-contain flex-shrink-0 translate-y-[1px] lg:translate-y-0"
-                  />
-                  <div className="flex flex-col justify-center min-w-0">
-                    <span
-                      className="uppercase text-[9.5px] sm:text-[12px] lg:text-[13px] leading-[13px] sm:leading-[18px] lg:leading-[20px] transition-colors duration-300"
-                      style={{
-                        fontFamily: '"Poppins", sans-serif',
-                        fontWeight: 500,
-                        color: isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'rgba(14, 15, 12, 1)',
-                        opacity: 1,
-                        transform: 'rotate(0deg)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {t('earn.totalPaid')}
-                    </span>
-                    <span
-                      className={`text-[15px] sm:text-[22px] lg:text-[32px] font-bold leading-tight whitespace-nowrap transition-colors duration-300 ${
-                        isDarkMode ? 'text-white' : 'text-[#0E0F0C]'
-                      }`}
-                      style={{
-                        fontFamily: '"Bricolage Grotesque", sans-serif',
-                        fontWeight: 700,
-                        letterSpacing: '-0.02em',
-                        whiteSpace: 'nowrap',
-                        width: 'auto',
-                      }}
-                    >
-                      ${(globalStats.totalPaidOut ?? 0).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
+          <div className="w-full max-w-[1328px] mx-auto px-4 md:px-8 lg:px-0 space-y-3 lg:space-y-6 pt-5 lg:pt-8 pb-6 lg:pb-10">
 
             {/* Header Row: Title & Subtitle on left, Filter Tabs on right (Always Visible) */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 md:gap-4 w-full">

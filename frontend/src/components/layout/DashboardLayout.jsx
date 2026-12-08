@@ -39,7 +39,7 @@ const DashboardLayout = ({ children, showLiveBar = true, fullWidth = false }) =>
 
   return (
     <div
-      className={`relative min-h-[100dvh] overflow-x-hidden flex flex-col selection:bg-[#24324D] selection:text-white transition-colors duration-300 ${
+      className={`relative min-h-[100dvh] overflow-x-hidden lg:overflow-x-clip flex flex-col selection:bg-[#24324D] selection:text-white transition-colors duration-300 ${
         isDarkMode ? 'bg-[rgba(12,14,17,1)] text-white' : 'bg-[#FAFAFA] text-gray-900'
       }`}
       style={{
@@ -49,9 +49,9 @@ const DashboardLayout = ({ children, showLiveBar = true, fullWidth = false }) =>
       {/* Ambient Background Glows */}
       {/* <div className="ambient-bg" aria-hidden="true" /> */}
 
-      {/* FIXED TOP HEADER + LIVE FEED BAR ON MOBILE (< 1024px) / NORMAL ON DESKTOP */}
+      {/* HEADER + LIVE FEED BAR STAY AT THE TOP: fixed on mobile (< 1024px), sticky on desktop */}
       <div
-        className={`fixed top-0 left-0 right-0 z-30 lg:static lg:bg-transparent lg:z-auto transition-colors duration-300 ${
+        className={`fixed top-0 left-0 right-0 z-30 lg:sticky transition-colors duration-300 ${
           isDarkMode ? 'bg-[rgba(12,14,17,1)]' : 'bg-[#FAFAFA]'
         }`}
       >
