@@ -638,6 +638,13 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 - Not on `main`.
 - 2026-12-09, staging: the user reports both simulations (credit and chargeback with test user `6ac1540db2a7be8f606fc843`) done; the output was not shown to the agent. The dashboard's test button needs CPX's account manager ("test mode must be enabled"), so a call from CPX's real servers is still untested. Payment details are missing in the CPX account (Harun's job).
 
+## Earn page: counter removed, header and Live Feed stay on top (2026-12-09, `d5573db`)
+- Harun asked: remove the Total Users / Total Paid counter from the Earn page (landing page keeps it), no big gap there, and keep header + Live Feed at the top on desktop like on mobile.
+- `pages/Home.jsx`: counter block and its `/public/stats` call removed; `pt-5 lg:pt-8` above "Featured Offers".
+- `components/layout/DashboardLayout.jsx`: header/feed wrapper is `lg:sticky` (mobile stays `fixed`); the root uses `lg:overflow-x-clip` because `overflow-x: hidden` stops sticky from working. Applies to every dashboard page.
+- Checked in headless Edge with a fake login (1920/1440/1024/390 px, scrolled, dark mode, profile dropdown, the other dashboard pages). The Live Feed had no real entries there, so its popups were not clicked. Frontend tests 111 / 106 / 5 (known), build ok. Backend unchanged.
+- On `merge-main-test`, not on `main`. Staging needs only a frontend rebuild.
+
 ## Working rules used in this project
 - The user writes Roman Urdu; answer in Roman Urdu. Messages for Harun: German, informal "du", short, ready to paste, **no opening greeting** (user, 2026-12-05).
 - Never change design unless told (Harun), the header least of all. New pages use TaskMint's own design and fonts, not a demo's; name every deliberate difference.
