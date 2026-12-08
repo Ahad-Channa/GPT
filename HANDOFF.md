@@ -636,6 +636,7 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 - Staging postback URL (dashboard "Main Postback URL"): `https://taskmint.itskode.com/api/offerwalls/postback/cpx?status={status}&trans_id={trans_id}&user_id={user_id}&amount_local={amount_local}&amount_usd={amount_usd}&type={type}&hash={secure_hash}`. Live later: same with `https://api.taskmint.me`. Expert postback fields stay empty.
 - Waiting on the user: **set a new Security Hash** in the CPX app (the old one was visible in a screenshot) and put it in staging and local `.env` (and live at go-live); Currency Factor 700 (it was 1000 in the screenshot, bonus factor 700); deploy staging; enable CPX there; test with the dashboard's "test Postback" button using a staging test user (it may credit real coins), check Admin -> Postback Logs. Whether staging sees CPX's real address through Nginx is not yet verified.
 - Not on `main`.
+- 2026-12-09, staging: the user reports both simulations (credit and chargeback with test user `6ac1540db2a7be8f606fc843`) done; the output was not shown to the agent. The dashboard's test button needs CPX's account manager ("test mode must be enabled"), so a call from CPX's real servers is still untested. Payment details are missing in the CPX account (Harun's job).
 
 ## Working rules used in this project
 - The user writes Roman Urdu; answer in Roman Urdu. Messages for Harun: German, informal "du", short, ready to paste, **no opening greeting** (user, 2026-12-05).
