@@ -612,6 +612,13 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 - Next wall: CPX Research (Harun, 2026-12-07; he sends the login code). No CPX work yet; old CPX leftovers in the code: route without adapter, hardcoded app id in `providerUrl.js`.
 - Waiting on the user: staging frontend rebuild for `c8f85b5`; CPX login with Harun's code, then screenshots of the CPX integration/postback settings (secret hidden). A German answer for Harun ("fully integrated and tested?": test callback ok, credit/chargeback simulated, no real survey completed yet, TheoremReach approval still needed) was drafted in chat.
 
+## CPX Research survey wall (2026-12-08)
+- From home (night of 2026-12-07/08): `26c740f` on `merge-main-test` closes the large gap between Gaming offers and Surveys on Home (client request).
+- The user logged in to publisher.cpx-research.com and put `CPX_APP_ID` (32283), `CPX_HASH_KEY`, `OFFERWALL_ADAPTER_CPX_ENABLED=true` in the staging and local `.env` (local file has the first two twice, same values).
+- Done (`25885c1` and the popup logo fix): server-signed wall link (`services/offerwalls/cpx.js`, `secure_hash = md5(userId-key)`, set in `/api/wallet/settings`), hardcoded link removed, provider `cpx` default OFF in Surveys, removed from the dummy-cleanup list. Existing logos used. Test `phase52-cpx.test.js`. Backend 682 / 678 pass / 4 fail, frontend 111 / 106 / 5 (known), build ok.
+- **NOT done: postback crediting.** There is no `cpx` adapter, so `/api/offerwalls/postback/cpx` refuses callbacks; do not switch CPX on for users yet. Public docs describe no postback. Needed: screenshot of the dashboard "Postback Settings" (parameters, hash formula, server IPs, test tool; secret hidden). If the hash does not cover amount and user, require CPX's IP allowlist.
+- Then: adapter, simulate script, dashboard currency Coins 700 per $1, staging test.
+
 ## Working rules used in this project
 - The user writes Roman Urdu; answer in Roman Urdu. Messages for Harun: German, informal "du", short, ready to paste, **no opening greeting** (user, 2026-12-05).
 - Never change design unless told (Harun), the header least of all. New pages use TaskMint's own design and fonts, not a demo's; name every deliberate difference.
