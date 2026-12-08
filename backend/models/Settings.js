@@ -142,13 +142,14 @@ const settingsSchema = new mongoose.Schema(
         }
       ],
       // Only offerwalls that are really integrated. The 8 design-only walls
-      // (cpx, torox, primeearn, ayet, adtowall, revu, adgem, adscend) were removed
+      // (torox, primeearn, ayet, adtowall, revu, adgem, adscend; CPX came back as a real one) were removed
       // on Harun's request (2026-11-28); add a real one back here and in
       // getSingleton's stdProviders when it is integrated.
       default: [
         { id: 'goodpicks', label: 'Goodpicks', enabled: true, conversionRatio: 100, secretConfigured: false, order: 0, category: 'gaming' },
         { id: 'lootably', label: 'Lootably', enabled: true, conversionRatio: 100, secretConfigured: false, order: 1, category: 'mixed', placementId: process.env.LOOTABLY_PLACEMENT_ID || '', iframeUrl: process.env.LOOTABLY_IFRAME_URL || '', offerwallUrl: process.env.LOOTABLY_OFFERWALL_URL || '' },
         { id: 'theoremreach', label: 'TheoremReach', enabled: false, conversionRatio: 100, secretConfigured: false, order: 2, category: 'surveys' },
+        { id: 'cpx', label: 'CPX Research', enabled: false, conversionRatio: 100, secretConfigured: false, order: 3, category: 'surveys' },
       ]
     },
     // Block D — Leaderboard Configuration
@@ -222,6 +223,7 @@ settingsSchema.statics.getSingleton = async function () {
       { id: 'goodpicks', label: 'Goodpicks', enabled: true, conversionRatio: 100, secretConfigured: false, order: 0, category: 'gaming' },
       { id: 'lootably', label: 'Lootably', enabled: true, conversionRatio: 100, secretConfigured: false, order: 1, category: 'mixed', placementId: process.env.LOOTABLY_PLACEMENT_ID || '', iframeUrl: process.env.LOOTABLY_IFRAME_URL || '', offerwallUrl: process.env.LOOTABLY_OFFERWALL_URL || '' },
       { id: 'theoremreach', label: 'TheoremReach', enabled: false, conversionRatio: 100, secretConfigured: false, order: 2, category: 'surveys' },
+      { id: 'cpx', label: 'CPX Research', enabled: false, conversionRatio: 100, secretConfigured: false, order: 3, category: 'surveys' },
     ];
     let modified = false;
     for (const p of stdProviders) {

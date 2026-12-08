@@ -3,7 +3,6 @@
 // Preserves current output for normal valid configs. For malformed/duplicate
 // query-parameter edge cases it normalizes so only one effective `sid` (and one
 // effective `placementID`) remains.
-const CPX_APP_ID = '32283';
 // Lootably's official embed URL (publisher dashboard -> placement -> General ->
 // Integration Link). The older desktop-wall.lootably.com host showed "Internal
 // error while trying to load offers" when scrolling, so it is mapped to this one.
@@ -54,10 +53,6 @@ const ensureSingleParam = (url, paramName, value) => {
 
 export const buildProviderUrl = (provider, userId) => {
   switch (provider && provider.id) {
-    case 'cpx':
-      return userId
-        ? `https://offers.cpx-research.com/index.php?app_id=${CPX_APP_ID}&ext_user_id=${userId}`
-        : null;
     case 'lootably': {
       const configuredUrl = fillUserMacros(
         provider.iframeUrl || provider.offerwallUrl || provider.placementUrl || provider.url,

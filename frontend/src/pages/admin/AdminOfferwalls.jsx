@@ -61,7 +61,7 @@ const OFFERWALL_URL_PROVIDERS = new Set(['lootably']);
 const PLACEMENT_ID_PROVIDERS = new Set(['lootably']);
 
 const providerFieldNote = (providerId, field) => {
-  if (providerId === 'cpx') return 'CPX URL is hardcoded; not editable.';
+  if (providerId === 'cpx') return 'The CPX link is signed on the server (CPX_APP_ID, CPX_HASH_KEY).';
   if (providerId === 'goodpicks') return 'Goodpicks is a branded Direct Offers area; no URL config.';
   if (field === 'offerwallUrl' || field === 'placementId') return 'Used by Lootably only.';
   return 'Not configurable for this provider.';

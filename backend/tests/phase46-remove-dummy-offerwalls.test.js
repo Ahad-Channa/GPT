@@ -11,7 +11,7 @@ const {
 const ALL = [
   { id: 'goodpicks', label: 'Goodpicks', enabled: true },
   { id: 'lootably', label: 'Lootably', enabled: true },
-  ...['primeearn', 'torox', 'revu', 'adtowall', 'cpx', 'adgem', 'ayet', 'adscend'].map((id) => ({ id, label: id, enabled: false })),
+  ...['primeearn', 'torox', 'revu', 'adtowall', 'adgem', 'ayet', 'adscend'].map((id) => ({ id, label: id, enabled: false })),
 ];
 
 const fakeCollection = (doc) => {
@@ -23,13 +23,13 @@ const fakeCollection = (doc) => {
   };
 };
 
-test('only the 8 dummy ids are targeted; Goodpicks and Lootably are never in the list', () => {
-  assert.deepEqual([...DUMMY_OFFERWALL_IDS].sort(), ['adgem', 'adscend', 'adtowall', 'ayet', 'cpx', 'primeearn', 'revu', 'torox']);
+test('only the 7 dummy ids are targeted (CPX is a real wall now); Goodpicks and Lootably are never in the list', () => {
+  assert.deepEqual([...DUMMY_OFFERWALL_IDS].sort(), ['adgem', 'adscend', 'adtowall', 'ayet', 'primeearn', 'revu', 'torox']);
   assert.equal(DUMMY_OFFERWALL_IDS.includes('goodpicks'), false);
   assert.equal(DUMMY_OFFERWALL_IDS.includes('lootably'), false);
   const { keep, remove } = planRemoval(ALL);
   assert.deepEqual(keep.map((p) => p.id), ['goodpicks', 'lootably']);
-  assert.equal(remove.length, 8);
+  assert.equal(remove.length, 7);
 });
 
 test('dry run is the default and writes nothing', async () => {

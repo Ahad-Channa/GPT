@@ -17,7 +17,7 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
 const mongoose = require('mongoose');
 
-const DUMMY_OFFERWALL_IDS = Object.freeze(['cpx', 'torox', 'primeearn', 'ayet', 'adtowall', 'revu', 'adgem', 'adscend']);
+const DUMMY_OFFERWALL_IDS = Object.freeze(['torox', 'primeearn', 'ayet', 'adtowall', 'revu', 'adgem', 'adscend']);
 const SETTINGS_FILTER = { _singleton: 'platform_settings' };
 
 // Pure planning step (also used by the tests): what stays, what goes.

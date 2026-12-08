@@ -85,12 +85,11 @@ test('no secret/token parameters ever appear in the generated URL', async () => 
   }
 });
 
-test('CPX and generic providers are unchanged', async () => {
+test('CPX uses the server-signed link; generic providers are unchanged', async () => {
   const { buildProviderUrl } = await loadProviderUrl();
-  assert.equal(
-    buildProviderUrl({ id: 'cpx' }, 'user-1'),
-    'https://offers.cpx-research.com/index.php?app_id=32283&ext_user_id=user-1'
-  );
+  const signed = 'https://offers.cpx-research.com/index.php?app_id=1&ext_user_id=user-1&secure_hash=abc';
+  assert.equal(buildProviderUrl({ id: 'cpx', iframeUrl: signed }, 'user-1'), signed);
+  assert.equal(buildProviderUrl({ id: 'cpx' }, 'user-1'), null);
   assert.equal(
     buildProviderUrl({ id: 'torox', iframeUrl: 'https://torox.example/wall?uid={USER_ID}' }, 'user-1'),
     'https://torox.example/wall?uid=user-1'

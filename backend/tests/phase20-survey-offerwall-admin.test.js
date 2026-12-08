@@ -21,12 +21,12 @@ const providerOrderUrl = pathToFileURL(path.join(repoRoot, 'frontend/src/utils/p
 
 // ─── Only really integrated offerwalls exist (dummy walls removed 2026-11-28) ──
 
-const DUMMY_IDS = ['cpx', 'torox', 'primeearn', 'ayet', 'adtowall', 'revu', 'adgem', 'adscend'];
+const DUMMY_IDS = ['torox', 'primeearn', 'ayet', 'adtowall', 'revu', 'adgem', 'adscend'];
 
 test('Settings defaults contain only integrated walls (design-only offerwalls removed)', () => {
   const settings = new Settings();
   const ids = settings.offerwallProviders.map((p) => p.id);
-  assert.deepEqual(ids, ['goodpicks', 'lootably', 'theoremreach']);
+  assert.deepEqual(ids, ['goodpicks', 'lootably', 'theoremreach', 'cpx']);
   assert.equal(new Set(ids).size, ids.length, 'no duplicate provider ids');
 });
 

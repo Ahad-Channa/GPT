@@ -70,8 +70,8 @@ test('Settings defaults give Goodpicks order 0 (first) for old config', () => {
   assert.equal(settings.offerwallProviders[0].id, 'goodpicks');
   assert.equal(settings.offerwallProviders[0].order, 0);
   const orders = settings.offerwallProviders.map((p) => p.order);
-  // Integrated walls only: Goodpicks, Lootably, TheoremReach (off until switched on).
-  assert.deepEqual(orders, [0, 1, 2]);
+  // Integrated walls only: Goodpicks, Lootably, TheoremReach, CPX (the last two off until switched on).
+  assert.deepEqual(orders, [0, 1, 2, 3]);
 });
 
 // ─── Backend: routes consume the shared order ─────────────────────────────────
