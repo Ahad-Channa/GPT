@@ -1,6 +1,40 @@
 # TaskMint: project handoff (for a new Claude chat or a new developer)
 
-Read this first, then continue. **Last updated 2026-12-05: for the newest work read "Session of 2026-12-05", "Cash Spin" and "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
+Read this first, then continue. **Last updated 2026-12-09 (evening): start with "START HERE (2026-12-10)" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
+
+## START HERE (2026-12-10)
+
+### Branches
+- Code: `merge-main-test` = `d5573db` (pushed). Worktree `GPT-merge-test`. This is what staging runs.
+- `main` = `840972d` (= live). Everything after it (TheoremReach, CPX, Earn page gap and counter, sticky header) is **not live**.
+- This file lives on `delivery-postback-clean` (`GPT-main` folder).
+
+### To do, in order
+1. **Staging deploy of `d5573db`** (frontend only; not yet reported as done):
+   `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test` then `cd frontend && npm run build && pm2 restart taskmint-ssl-frontend`
+   Then check: no counter on the Earn page, header and Live Feed stay on top when scrolling on PC, and hover + click a Live Feed entry (its popup was not tested).
+2. After that check, send Harun the short German note: counter removed from the Earn page, header and Live Feed now stay on top on PC too.
+3. **CPX popup was a white screen on staging** (Brave browser). No test result yet: try Brave Shields off, Chrome, F12 console. If still white, look at the iframe `sandbox` in `OfferwallModal.jsx` (only Lootably has none). Keep CPX off on live until solved.
+4. **Harun asked to put the work on the website ("push es")**: the user has not yet said to push `main`. Ask before any push to `main`. Going live also needs: the 4 TheoremReach and 3 CPX variables in the live `.env`, dashboard callback URLs changed to `https://api.taskmint.me`, enabling in the live admin, and TheoremReach "Request to go live".
+5. Still unconfirmed: CPX test mode (account manager), a call from CPX's real servers, CPX payment details (Harun), a new CPX Security Hash, Currency Factor 700, restoring the staging Cash Spin test odds ("Average per spin" must show $0.151), a browser check of live after the spin go-live.
+6. Harun said they have access to a gaming offerwall; no details yet.
+
+### Harun's last question (2026-12-09)
+"Be honest, how do you find the pack opening design, is it good gamification for my platform?" A German reply was drafted (not known whether sent): design is good and fits as gamification; weak point is that a full album needs about $8-9k of earnings, so small milestones (e.g. at 25 / 50 cards) would help; milestones would be **extra, not part of the agreed work**; the user wants Harun to know it is a lot of work, including the backend.
+
+### Pack opening + album: agreed rules (no code yet)
+Show a plan before building; the user has not asked for the plan yet.
+- 1 pack per $5 of offer earnings, unlimited, packs never expire. The same $5 counts at the same time for daily bonus, leaderboard, VIP, spin and pack.
+- Chargeback removes packs (balance can go negative); already opened cards stay. If a chargeback arrives while the $250 is on hold, admin can review and reject it.
+- 3 cards per pack. 100 cards: 50 common, 30 rare, 20 super. Duplicates always possible, no guaranteed new card.
+- One-time $250 for the full album, held like other large amounts.
+- Average completion at about $8-9k of earnings. The demo odds (50/30/20) are not the real values: they give every card 1% and complete after about $865. The super-rare share must be about 1.5% (verify by simulation).
+- Admin: adjustable odds and statistics. Probabilities are visible to users.
+- Design like the spin: TaskMint header and fonts (not the demo's Manrope), designer's pack, cards and Rive animation.
+- Draws happen on the server only; reuse the Cash Spin ledger approach.
+- A card as profile picture is the **only** way to get a profile picture. Remove the existing avatars and the whole Avatar Shop (profile button, routes, admin page). Without a card the initial letter stays. No Google account pictures. No coin refunds (Harun: no real users).
+- Code to change for that: `models/Avatar.js`, "AVATAR SHOP" in `routes/wallet.js`, `PUT /profile` in `routes/auth.js`, `/avatars` routes in `routes/admin.js`, `User.unlockedAvatars` / `avatarObtainedDates`, `pages/admin/AdminAvatars.jsx`, `pages/Profile.jsx`.
+- Design package: `TaskMint_PackOpening_Step2.zip` in the `GPT-main` folder (untracked, do not commit; on another computer it has to be copied or fetched again). Demo: timirna.github.io/taskmint-demo/collection/pack.html and album.html. `tm-collection.js` is demo logic with localStorage; its server functions must be replaced.
 
 ## Project
 - TaskMint: rewards/offerwall site. Frontend `frontend/` (React + Vite), backend `backend/` (Node/Express + MongoDB).
