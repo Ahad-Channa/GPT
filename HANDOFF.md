@@ -629,6 +629,14 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 - Waiting on the user: (1) after deploy, Admin -> Offerwalls -> CPX on (staging only), open it under Earn -> Surveys, do not complete a survey (no coins would arrive); check the old `cpx` entry shows under Surveys. (2) Screenshot of dashboard app 32283 -> Postback Settings with the secure hash hidden; set currency Coins, 700 per $1. (3) Remove the duplicate `CPX_APP_ID` / `CPX_HASH_KEY` lines in local `backend/.env`.
 - Next code step after the screenshot: `cpx` adapter in `adapters.js`, disabled response, `offerwallConversion.js` note, phase26 adapter list, `scripts/simulate-cpx-postback.js`, tests, then give the exact staging postback URL. The expected parameters (status 1/2, `trans_id`, md5 hash) are unconfirmed; do not code them from assumption.
 
+### CPX postback built (2026-12-09, `1101d34`; supersedes "NOT done" above)
+- Spec from the dashboard's Postback Settings: `status` 1 completed / 2 canceled, `trans_id`, `user_id`, `amount_local`, `type`, `hash = md5(trans_id-appSecureHash)`; CPX sends only from `157.90.97.92` and `2a01:4f8:d0a:30ff::2`.
+- `cpx` adapter (`services/offerwalls/cpx.js`, `adapters.js`): hash AND source address are both required (the hash covers neither user nor amount). Optional `CPX_POSTBACK_ALLOWED_IPS` replaces the two addresses. Reward = `amount_local` in coins; one credit per `trans_id`; status 2 reverses; other status is refused. Script `scripts/simulate-cpx-postback.js` (run on the server only).
+- Tests: backend 685 / 681 pass / 4 fail (known), frontend 111 / 106 / 5 (known), build ok. Also checked over real HTTP on an in-memory MongoDB: foreign and spoofed addresses refused, credit, repeat, chargeback, no re-credit.
+- Staging postback URL (dashboard "Main Postback URL"): `https://taskmint.itskode.com/api/offerwalls/postback/cpx?status={status}&trans_id={trans_id}&user_id={user_id}&amount_local={amount_local}&amount_usd={amount_usd}&type={type}&hash={secure_hash}`. Live later: same with `https://api.taskmint.me`. Expert postback fields stay empty.
+- Waiting on the user: **set a new Security Hash** in the CPX app (the old one was visible in a screenshot) and put it in staging and local `.env` (and live at go-live); Currency Factor 700 (it was 1000 in the screenshot, bonus factor 700); deploy staging; enable CPX there; test with the dashboard's "test Postback" button using a staging test user (it may credit real coins), check Admin -> Postback Logs. Whether staging sees CPX's real address through Nginx is not yet verified.
+- Not on `main`.
+
 ## Working rules used in this project
 - The user writes Roman Urdu; answer in Roman Urdu. Messages for Harun: German, informal "du", short, ready to paste, **no opening greeting** (user, 2026-12-05).
 - Never change design unless told (Harun), the header least of all. New pages use TaskMint's own design and fonts, not a demo's; name every deliberate difference.
