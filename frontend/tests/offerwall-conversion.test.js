@@ -28,7 +28,7 @@ test('Goodpicks: ratio control removed; rewards are configured in coins per offe
 });
 
 test('other providers: labelled provider-specific multiplier, with unverified status and no assumed unit', () => {
-  for (const id of ['primeearn', 'ayet', 'cpx', 'adgem', 'torox', 'adtowall', 'revu', 'adscend']) {
+  for (const id of ['primeearn', 'ayet', 'adgem', 'torox', 'adtowall', 'revu', 'adscend']) {
     const control = getConversionControl(id);
     assert.equal(control.mode, 'multiplier', id);
     assert.equal(control.showRatioInput, true, id);

@@ -8,7 +8,6 @@
 const INTEGRATION_STATUS = {
   primeearn: 'Callback adapter exists but is disabled until its reward field and signature are verified.',
   ayet: 'Callback adapter exists but is disabled until its security hash and reversals are verified.',
-  cpx: 'No verified callback adapter yet; this provider cannot credit coins through this setting.',
   adgem: 'No verified callback adapter yet; this provider cannot credit coins through this setting.',
   torox: 'No verified callback adapter yet; this provider cannot credit coins through this setting.',
   adtowall: 'No verified callback adapter yet; this provider cannot credit coins through this setting.',
@@ -33,6 +32,15 @@ export const getConversionControl = (providerId) => {
       showFormula: false,
       title: 'TheoremReach reward currency',
       note: 'TheoremReach sends the reward directly in TaskMint coins. The ratio on this page is not used. Set the Exchange Rate (coins per $1) in the TheoremReach app settings.',
+    };
+  }
+  if (providerId === 'cpx') {
+    return {
+      mode: 'direct_coins',
+      showRatioInput: false,
+      showFormula: false,
+      title: 'CPX Research reward currency',
+      note: 'CPX sends the reward directly in TaskMint coins. The ratio on this page is not used. Set the Currency Factor (coins per $1) in the CPX app under Reward Settings.',
     };
   }
   if (providerId === 'goodpicks') {

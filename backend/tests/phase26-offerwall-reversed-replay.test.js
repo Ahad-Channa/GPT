@@ -342,7 +342,7 @@ const rewards = (world) => world.txs.filter((tx) => tx.transactionType === 'offe
 // ── Defaults: everything disabled, legacy matching off ──────────────────────
 test('every adapter is disabled by default and cannot be enabled by an env flag alone', () => {
   const registry = buildAdapters();
-  assert.deepEqual(Object.keys(registry).sort(), ['ayet', 'lootably', 'primeearn', 'theoremreach']);
+  assert.deepEqual(Object.keys(registry).sort(), ['ayet', 'cpx', 'lootably', 'primeearn', 'theoremreach']);
   for (const adapter of Object.values(registry)) {
     assert.equal(adapter.legacyIdMatchesNew, false);
     assert.equal(isAdapterEnabled(adapter, { [`OFFERWALL_ADAPTER_${adapter.id.toUpperCase()}_ENABLED`]: 'true' }), false);

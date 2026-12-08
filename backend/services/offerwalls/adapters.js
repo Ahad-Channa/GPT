@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const { getClientIp } = require('../../utils/geo');
 const { getAllowlistMode, parseLootablyWebhook, verifyLootablyWebhook } = require('./lootablyWebhook');
 const { isTheoremReachConfigured, parseTheoremReachCallback, verifyTheoremReachCallback } = require('./theoremReach');
+const { isCpxConfigured, parseCpxPostback, verifyCpxPostback } = require('./cpx');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Legacy offerwall provider adapters (fail-closed registry).
@@ -238,6 +239,23 @@ const buildAdapters = () => ({
     legacyIdMatchesNewAllowed: false,
     confirmations: {
       hashFormatDocumented: true,
+      transactionIdStable: true,
+      reversalDocumented: true,
+      rewardIsTaskMintCoins: true,
+    },
+  },
+  // GET postback from CPX's own servers only; reward is already in TaskMint coins
+  // (the app's Currency Factor).
+  cpx: {
+    id: 'cpx',
+    verify: verifyCpxPostback,
+    parse: parseCpxPostback,
+    isConfigured: isCpxConfigured,
+    legacyIdMatchesNew: false,
+    legacyIdMatchesNewAllowed: false,
+    confirmations: {
+      hashFormatDocumented: true,
+      sourceIpsDocumented: true,
       transactionIdStable: true,
       reversalDocumented: true,
       rewardIsTaskMintCoins: true,

@@ -31,3 +31,42 @@ test('CPX is registered switched off under Surveys and is not a removable dummy'
   const { DUMMY_OFFERWALL_IDS } = require('../scripts/remove-dummy-offerwalls');
   assert.ok(!DUMMY_OFFERWALL_IDS.includes('cpx'));
 });
+
+const { cpxSecureHash, parseCpxPostback, verifyCpxPostback } = require('../services/offerwalls/cpx');
+const { resolveEnabledAdapter } = require('../services/offerwalls/adapters');
+
+const request = (query = {}, ip = '157.90.97.92') => ({
+  query: { status: '1', trans_id: 't1', user_id: 'u1', amount_local: '700.00', hash: cpxSecureHash('t1', 'hash-key'), ...query },
+  ip,
+  app: { get: () => 1 },
+  socket: { remoteAddress: ip },
+});
+
+test('a CPX postback needs the right hash AND a CPX server address', () => {
+  assert.equal(verifyCpxPostback(request(), { env }).passed, true);
+  assert.equal(verifyCpxPostback(request({}, '::ffff:157.90.97.92'), { env }).passed, true);
+  assert.equal(verifyCpxPostback(request({}, '2a01:04f8:0d0a:30ff:0:0:0:2'), { env }).passed, true);
+  assert.equal(verifyCpxPostback(request({}, '203.0.113.9'), { env }).passed, false);
+  assert.equal(verifyCpxPostback(request({ hash: cpxSecureHash('t2', 'hash-key') }), { env }).passed, false);
+  assert.equal(verifyCpxPostback(request({ hash: undefined }), { env }).passed, false);
+  assert.equal(verifyCpxPostback(request({ user_id: ['a', 'b'] }), { env }).passed, false);
+  assert.equal(verifyCpxPostback(request(), { env: { ...env, CPX_POSTBACK_ALLOWED_IPS: '<ips here>' } }).passed, false);
+});
+
+test('CPX status 1 credits coins, status 2 reverses, anything else moves nothing', () => {
+  const credit = parseCpxPostback(request());
+  assert.deepEqual([credit.kind, credit.platformCoins, credit.baseId], ['credit', 700, 't1']);
+  assert.equal(parseCpxPostback(request({ status: '2' })).kind, 'reversal');
+  assert.equal(parseCpxPostback(request({ amount_local: '0.40' })).kind, 'ignore');
+  assert.equal(parseCpxPostback(request({ status: '3' })).ok, false);
+  assert.equal(parseCpxPostback(request({ amount_local: '-5' })).ok, false);
+  assert.equal(parseCpxPostback(request({ user_id: '' })).ok, false);
+  assert.equal(parseCpxPostback(request({ type: 'out' })).offerTitle, 'Screen-out Bonus');
+});
+
+test('the CPX adapter stays off without the env switch and the hash key', () => {
+  const on = { ...env, OFFERWALL_ADAPTER_CPX_ENABLED: 'true' };
+  assert.equal(resolveEnabledAdapter('cpx', { env: on }).id, 'cpx');
+  assert.equal(resolveEnabledAdapter('cpx', { env }), null);
+  assert.equal(resolveEnabledAdapter('cpx', { env: { OFFERWALL_ADAPTER_CPX_ENABLED: 'true' } }), null);
+});
