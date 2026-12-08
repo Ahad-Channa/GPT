@@ -619,6 +619,12 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 - **NOT done: postback crediting.** There is no `cpx` adapter, so `/api/offerwalls/postback/cpx` refuses callbacks; do not switch CPX on for users yet. Public docs describe no postback. Needed: screenshot of the dashboard "Postback Settings" (parameters, hash formula, server IPs, test tool; secret hidden). If the hash does not cover amount and user, require CPX's IP allowlist.
 - Then: adapter, simulate script, dashboard currency Coins 700 per $1, staging test.
 
+### CPX: where it stands (end of 2026-12-08 update)
+- Branches: `merge-main-test` = `13724a0` (pushed). `origin/main` = `840972d`, untouched; nothing goes to main until Harun says so.
+- The user was given the staging deploy commands (pull to `13724a0`, restart `taskmint-staging-backend`, rebuild frontend, restart `taskmint-ssl-frontend`). **Not yet confirmed as run.** This build also carries the TheoremReach logo and the Home gap fix.
+- Waiting on the user: (1) after deploy, Admin -> Offerwalls -> CPX on (staging only), open it under Earn -> Surveys, do not complete a survey (no coins would arrive); check the old `cpx` entry shows under Surveys. (2) Screenshot of dashboard app 32283 -> Postback Settings with the secure hash hidden; set currency Coins, 700 per $1. (3) Remove the duplicate `CPX_APP_ID` / `CPX_HASH_KEY` lines in local `backend/.env`.
+- Next code step after the screenshot: `cpx` adapter in `adapters.js`, disabled response, `offerwallConversion.js` note, phase26 adapter list, `scripts/simulate-cpx-postback.js`, tests, then give the exact staging postback URL. The expected parameters (status 1/2, `trans_id`, md5 hash) are unconfirmed; do not code them from assumption.
+
 ## Working rules used in this project
 - The user writes Roman Urdu; answer in Roman Urdu. Messages for Harun: German, informal "du", short, ready to paste, **no opening greeting** (user, 2026-12-05).
 - Never change design unless told (Harun), the header least of all. New pages use TaskMint's own design and fonts, not a demo's; name every deliberate difference.
