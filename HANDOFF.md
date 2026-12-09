@@ -9,6 +9,9 @@ Read this first, then continue. **Last updated 2026-12-09 (evening): start with 
 - `main` = `840972d` (= live). Everything after it (TheoremReach, CPX, Earn page gap and counter, sticky header) is **not live**.
 - This file lives on `delivery-postback-clean` (`GPT-main` folder).
 
+### NEW (2026-12-09): pack opening + album
+Built on `merge-main-test` (`d9b2251` backend, `e5e6994` pages + admin), not deployed, not on `main`. Read "PACK OPENING + ALBUM: decisions and build plan" and "PACK OPENING + ALBUM: BUILT" (both just above "## Project"). Next: staging deploy and test by the user, then part 3 (card as profile picture, remove the Avatar Shop), and Harun's answers on `startAt` and the role question.
+
 ### To do, in order
 1. **Staging deploy of `d5573db`** (frontend only; not yet reported as done):
    `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test` then `cd frontend && npm run build && pm2 restart taskmint-ssl-frontend`
@@ -768,6 +771,7 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 - On `merge-main-test`, not on `main`. Staging needs only a frontend rebuild.
 
 ## Working rules used in this project
+- **Keep this file updated continuously (user, 2026-12-09):** add every key item (Harun's messages, decisions, commits, test totals, deploy results, open questions, risks) in the same turn it happens, commit and push to `delivery-postback-clean`; never skip an item.
 - The user writes Roman Urdu; answer in Roman Urdu. Messages for Harun: German, informal "du", short, ready to paste, **no opening greeting** (user, 2026-12-05).
 - Never change design unless told (Harun), the header least of all. New pages use TaskMint's own design and fonts, not a demo's; name every deliberate difference.
 - New features: test on staging (`merge-main-test`) first; `main` only when the user says it is OK.
