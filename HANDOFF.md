@@ -36,6 +36,55 @@ Show a plan before building; the user has not asked for the plan yet.
 - Code to change for that: `models/Avatar.js`, "AVATAR SHOP" in `routes/wallet.js`, `PUT /profile` in `routes/auth.js`, `/avatars` routes in `routes/admin.js`, `User.unlockedAvatars` / `avatarObtainedDates`, `pages/admin/AdminAvatars.jsx`, `pages/Profile.jsx`.
 - Design package: `TaskMint_PackOpening_Step2.zip` in the `GPT-main` folder (untracked, do not commit; on another computer it has to be copied or fetched again). Demo: timirna.github.io/taskmint-demo/collection/pack.html and album.html. `tm-collection.js` is demo logic with localStorage; its server functions must be replaced.
 
+### PACK OPENING + ALBUM: decisions and build plan (2026-12-09, Harun said "ok gut ja mach das so bitte"; READ THIS before building; it supersedes the odds line above)
+Harun's go: after the odds and cost discussion below he wrote "ok gut ja mach das so bitte" and sent the design zip (the same `TaskMint_PackOpening_Step2.zip`, now at `GPT\TaskMint_PackOpening_Step2.zip` on this PC, untracked, do not commit). **No code written yet** (only the zip was opened and a plan shown). The user said earlier the work cannot be finished "tomorrow"; they work in an office job and will build it as fast as possible, also from the office.
+
+**Harun's messages in this discussion (translated, nothing left out)**
+1. Wants the chance lowered a bit: the user must not finish too fast; "$250 is a lot" and on top come all the other bonuses a user gets; this is his reason to stay long term and do the tasks. Maybe $400 instead of $250: "we will see". "Do all of this first, then it can still be adjusted. It would be great if you could finish it tomorrow too." He uses the litecoins for something else tonight and will pay the user tomorrow after the cooldown at "Salona" ends (payment matter between Harun and the user; no work content).
+2. "It is also important that the feature comes like Cash Spin as an extra page, i.e. 2 pages: one to open packs and one for the album."
+3. After the user's German reply (amount adjustable in admin; asked whether $ comes from user's wallet coins): Harun: "At the start you said you would make the amount changeable in admin and in the end you ask whether it should be changeable" (the question was superfluous: it is adjustable). "The $5 the user earns through offerwalls, Goodpicks etc. 1000 coins are 1 dollar." "Are the percentages enough so that on average it is only completed at about $8k revenue?" "Rare 30% is a lot, isn't it, every third card would be rare?"
+4. After the answer (below): "ok gut ja mach das so bitte" + the zip.
+5. Then: "in the end I have to set it once and leave it like that. I cannot change it again and again later, that would be unfair to the players. And please make an admin role so that only whoever has a role can see it at all, to protect against fraud."
+6. Then (final): "it should be changeable later, in case there is a mistake. I should be able to change it at any time, very important; I will only change it when necessary for some reason." **So: NO lock.** (The agent had proposed freezing odds after the first opened pack; Harun rejected it.)
+
+**What we told Harun (German, sent by the user)**
+- Odds and the album prize are adjustable in admin at any time. Every change goes to the Audit Log; every opened pack stores the odds it was opened with (like `SpinPlay` stores the weights), so it can be reconstructed later. Area visible only to staff with a permission.
+- On the "admin role": the Cash Spin permission pattern (`manage_cash_spin`, given on the Staff page by the primary admin, hides the menu and guards the routes) is reused for packs, e.g. `manage_collection`. If Harun means a **new role system or separate dashboards per role**, that is a separate functionality, not part of the game: to be discussed and priced separately. (Harun has not yet said which he meant; the user's view: a new role/dashboard is different work.)
+
+**Rules (confirmed by Harun's answers)**
+- "$5" = **$5 of the user's own earnings from offers** (offerwalls, Goodpicks, custom/direct offers), 1000 coins = $1, i.e. 5000 coins. Same counting as Cash Spin (`offer_reward`, `custom_offer_reward`, `direct_offer_reward`; held counts immediately; admin balance adjustments and bonuses do not count). 1 pack per $5, unlimited, packs never expire, amounts accumulate ($2 + $3 = 1 pack).
+- Reversal / chargeback removes packs (can go negative, earn back); opened cards stay; money already won is not taken back. If a chargeback comes while the album prize is on hold, admin can review and reject it.
+- 3 cards per pack, duplicates always possible, **no** guaranteed new card, duplicates do not add progress. 100 cards: 50 common, 30 rare, 20 super rare; 10 worlds of 10 cards (neon, mint, ocean, space, jungle, arcade, street, samurai, frost, gold). Card ids look like `001_neon_fox`.
+- Full album: one-time prize, **default $250, admin-adjustable (Harun may go to $400)**, held like other large amounts (hold decision as for spin wins), paid in coins (1000 = $1), a bonus (does not raise `totalEarned`, VIP, leaderboard).
+- Card as profile picture is the only way to get a profile picture (see "Pack opening + album: agreed rules" above for the Avatar Shop removal list). Not part of Harun's 2026-12-09 chat; agreed earlier.
+- Odds visible to users (earlier agreement; the spin shows none). Admin: odds, prize, statistics, **"average cost to complete"** (like "Average per spin" on the spin; the agent added this idea, Harun has not objected).
+- Server-side random only (`crypto.randomInt`), idempotent, logged; off by default; `startAt` at first switch-on like the spin (the agent proposed "only earnings after switch-on count"; **Harun and the user have not answered this yet**, ask before relying on it, otherwise follow the spin).
+
+**Odds: the numbers (agent's calculation, exact "coupon collector" expectation, 100 cards, 3 cards = $5, so $1.667 per card)**
+- Completion cost is driven almost only by the Super Rare share; Rare barely matters.
+| Common / Rare / Super | average earnings to complete |
+|---|---|
+| 69.16 / 29.64 / 1.20 (earlier odds from Harun) | about $10,000 |
+| 68.5 / 30 / 1.5 | about $8,000 |
+| 79 / 19.5 / 1.5 | about $8,000 |
+| 70 / 29 / 1.0 | about $12,000 |
+| 70 / 29.6 / 0.4 | about $30,000 |
+- Demo odds 50/30/20 are NOT real (every card 1%, complete after about $865). Real distribution varies: some users finish much sooner (earlier simulation: fastest 10% under about $6,200, fastest about $2,800, median about $9,400).
+- **Agreed start values: 78.5 / 20 / 1.5** (suggested by the agent after Harun said 30% rare is too many; Harun answered "ok gut ja mach das so"). Average about $8,000 as Harun wants. Per-card chance: common 78.5/50, rare 20/30, super 1.5/20 percent. All adjustable in admin; the admin page shows the live average cost so a change can be judged.
+
+**Design package (zip, 16 MB)**
+- `cards.json` (worlds with colours and svg icons, cards with id/world/rarity, demo odds 50/30/20), `cards.js`, `pack.html`, `album.html`, `tm.css`, `tm-collection.js` (demo layer, localStorage; replace the functions marked SERVER: `getOwned`, `openPack`, `getPackInfo`, `getAvatar/setAvatar`), `card_back.svg`, `assets/logo.svg`, `TaskMint_PackOpening.riv` (Rive animation), `img/440/*.webp` (5.6 MB) and `img/720/*.webp` (11 MB), 100 each. The demo reveals the best card last (sorted by rarity). Demo URLs: timirna.github.io/taskmint-demo/collection/pack.html and album.html.
+- Design rule as for the spin: TaskMint header untouched (Harun: never change the header), TaskMint fonts (Bricolage Grotesque / Poppins) and page frame like the VIP / Cash Spin page, the designer's pack, cards, Rive animation and album layout; two separate pages ("Pack" and "Album"), linked in the profile menu next to Cash Spin; hidden when off; 10 languages (en, de, fr, es, it, pl, pt, ru, tr, ur), texts under a new i18n key; images in `frontend/public`.
+
+**Build plan (agent's plan, shown to the user; the user's "kar do" is still needed before starting; recommended order)**
+1. Backend: pack ledger (reuse `spinLedger.js` ideas: counted earnings, unused packs, debt; **no expiry**), `PackAccount`, card ownership per user (counts per card id), `PackOpen` log (cards, odds used), atomic open in `runAtomic` with version check (double click gets `busy`), album prize once per user (unique guard, hold decision, `Transaction` type e.g. `collection_reward`, add to `BONUS_HOLDABLE_TYPES`), `Settings.collection = { enabled, startAt, odds, prize }` with validation (3 odds, total 100, 2 decimals, prize > 0), routes `GET /api/collection/config|status|cards`, `POST /api/collection/open`, `PUT` avatar later; Live Feed only for the album prize. Admin: `GET/PUT /api/admin/collection`, stats route, permission `manage_collection` on the Staff page, Audit Log entries.
+2. Frontend: `Pack.jsx` and `Album.jsx` (+ css scoped like `.tm-spin`), Rive file, hooks like `useCashSpinEnabled`, menu entries (desktop profile menu, mobile profile menu, mobile "More"), admin page with odds, prize, average-cost box and statistics, i18n.
+3. Avatar part last: card as profile picture, remove old avatars and the Avatar Shop (files: `models/Avatar.js`, "AVATAR SHOP" in `routes/wallet.js`, `PUT /profile` in `routes/auth.js`, `/avatars` in `routes/admin.js`, `User.unlockedAvatars/avatarObtainedDates`, `pages/admin/AdminAvatars.jsx`, `pages/Profile.jsx`; avatar is also read by chat, leaderboard, live feed, public profile, support, `UserAvatar.jsx`, `utils/earningFeed.js`, `routes/leaderboard.js`).
+4. Tests (backend + frontend + build), browser check with fake data, staging deploy commands for the user, HANDOFF update. **Nothing on `main`.**
+- Honest estimate given to the user: bigger than the spin (the spin was about 1,300 lines); parts 1+2 a few days of work, part 3 separate. Cannot be ready "tomorrow".
+- Open questions still unanswered: (a) should the work start with packs + album first and the avatar part afterwards (agent's suggestion); (b) `startAt` rule above; (c) whether Harun wants only the Cash Spin-style staff permission or a larger role system.
+- Cash Spin test odds on staging still to restore ($0.151 average), TheoremReach/CPX go-live items and the CPX test mode items stay as listed in START HERE.
+
 ## Project
 - TaskMint: rewards/offerwall site. Frontend `frontend/` (React + Vite), backend `backend/` (Node/Express + MongoDB).
 - Working branch: `delivery-postback-clean` (do not switch or create branches without asking).
