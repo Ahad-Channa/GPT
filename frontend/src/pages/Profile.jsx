@@ -1355,6 +1355,7 @@ const TX_TYPE_KEY = {
   direct_offer_reward: 'profile.txDirectOffer',
   daily_bonus: 'profile.txDailyBonus',
   spin_reward: 'profile.txCashSpin',
+  collection_reward: 'collection.albumTitle',
   promo_code: 'profile.txPromoCode',
   referral_reward: 'profile.txReferral',
   withdrawal: 'profile.txWithdrawal',

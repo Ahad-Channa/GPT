@@ -15,6 +15,8 @@ import Earn from './pages/Earn';
 import Leaderboard from './pages/Leaderboard';
 import DailyBonus from './pages/DailyBonus';
 import CashSpin from './pages/CashSpin';
+import CollectionPack from './pages/CollectionPack';
+import CollectionAlbum from './pages/CollectionAlbum';
 import PublicProfile from './pages/PublicProfile';
 import Chat from './pages/Chat';
 import AdminLayout from './pages/admin/AdminLayout';
@@ -47,6 +49,7 @@ import AdminFaqs from './pages/admin/AdminFaqs';
 import AdminCookies from './pages/admin/AdminCookies';
 import AdminSupportEmail from './pages/admin/AdminSupportEmail';
 import AdminCashSpin from './pages/admin/AdminCashSpin';
+import AdminCollection from './pages/admin/AdminCollection';
 import LegalPage from './pages/LegalPage';
 import FaqPage from './pages/FaqPage';
 import NotificationPanel from './components/NotificationPanel';
@@ -260,6 +263,22 @@ function App() {
           }
         />
         <Route
+          path="/dashboard/packs"
+          element={
+            <PrivateRoute>
+              <CollectionPack />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/dashboard/album"
+          element={
+            <PrivateRoute>
+              <CollectionAlbum />
+            </PrivateRoute>
+          }
+        />
+        <Route
           path="/user/:id"
           element={
             <PrivateRoute>
@@ -326,6 +345,7 @@ function App() {
           <Route path="logs" element={<AdminLogs />} />
           <Route path="settings" element={<AdminSettings />} />
           <Route path="cash-spin" element={<AdminCashSpin />} />
+          <Route path="collection" element={<AdminCollection />} />
           <Route path="legal-pages" element={<AdminLegalPages />} />
           <Route path="faqs" element={<AdminFaqs />} />
           <Route path="cookies" element={<AdminCookies />} />

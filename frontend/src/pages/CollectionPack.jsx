@@ -1,0 +1,540 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import DashboardLayout from '../components/layout/DashboardLayout';
+import { useAuth } from '../contexts/AuthContext';
+import {
+  CARD_BY_ID, RARITIES, WORLD_BY_ID, cardImage, collectionRequest, formatCoins,
+} from '../utils/collection.jsx';
+import './CollectionGenerated.css';
+import './Collection.css';
+
+const REFRESH_MS = 15000;
+// Length of the designer's reveal timelines (Rive) and the flip moment of a Super Rare card.
+const REVEAL_MS = { common: 1000, rare: 1700, super: 2700 };
+const IMPACT_MS = { super: 1370 };
+const LOGO_URL = '/collection/logo.svg';
+const LOGO_BOX = [880, 1204];
+const RARITY_COLOR = { common: 'var(--common)', rare: 'var(--rare)', super: 'linear-gradient(90deg,#C9961F,#F2C14E)' };
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+// ONE logo file drives the pack and the card backs: drawn centred and scaled
+// to fit a fixed box, then handed to Rive as a picture.
+async function loadLogo(rive) {
+  try {
+    const res = await fetch(LOGO_URL);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    let aw = 0;
+    let ah = 0;
+    const match = (await blob.text()).match(/viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/);
+    if (match) { aw = +match[1]; ah = +match[2]; }
+    const url = URL.createObjectURL(blob);
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    aw = aw || img.naturalWidth || LOGO_BOX[0];
+    ah = ah || img.naturalHeight || LOGO_BOX[1];
+    const [W, H] = LOGO_BOX;
+    const scale = Math.min(W / aw, H / ah);
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    canvas.getContext('2d').drawImage(img, (W - aw * scale) / 2, (H - ah * scale) / 2, aw * scale, ah * scale);
+    URL.revokeObjectURL(url);
+    const png = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    return await rive.decodeImage(new Uint8Array(await png.arrayBuffer()));
+  } catch (error) {
+    console.warn('[Pack] logo could not be loaded', error);
+    return null;
+  }
+}
+
+export default function CollectionPack() {
+  const { t, i18n } = useTranslation();
+  const { currentUser, setMongoUser } = useAuth();
+  const language = i18n.resolvedLanguage || i18n.language || 'en';
+
+  const [status, setStatus] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const [cards, setCards] = useState([]);          // the cards of the pack being opened
+  const [opened, setOpened] = useState(() => new Set()); // indexes of revealed cards (HTML stage)
+  const [stageFx, setStageFx] = useState({ charge: false, torn: false, dealt: false });
+  const [stageMode, setStageMode] = useState('');  // '' (loading) | has-rive | fallback
+  const [hint, setHint] = useState(null);          // null = "press Open pack"
+  const [hintVisible, setHintVisible] = useState(true);
+  const [skipVisible, setSkipVisible] = useState(false);
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [gold, setGold] = useState(false);
+  const [prize, setPrize] = useState(null);
+  const [error, setError] = useState('');
+
+  const canvasRef = useRef(null);
+  const riv = useRef({ lib: null, vm: null, ready: false, failed: false, init: null, done: [], dealt: false });
+  const run = useRef(0);
+  const skipped = useRef(false);
+  const revealed = useRef(0);
+  const cardsRef = useRef([]);
+  const busyRef = useRef(false);
+  const doneRef = useRef(false);
+  busyRef.current = busy;
+
+  const money = useCallback((coins) => formatCoins(coins, language), [language]);
+  const rarityName = useCallback((rarity) => t(`collection.${rarity}`), [t]);
+
+  const loadStatus = useCallback(async () => {
+    if (!currentUser) return;
+    try {
+      const data = await collectionRequest(currentUser, '/status');
+      setStatus(data);
+      setLoadError(false);
+    } catch (err) {
+      console.error('[Pack] status failed:', err);
+      setLoadError(true);
+    }
+  }, [currentUser]);
+
+  // Fresh numbers when the page opens, when the tab comes back and every few seconds.
+  useEffect(() => { loadStatus(); }, [loadStatus]);
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden && !busyRef.current && !doneRef.current) loadStatus(); };
+    const interval = setInterval(refresh, REFRESH_MS);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [loadStatus]);
+
+  // ---------- Rive layer (TaskMint_PackOpening.riv). If it cannot load, the HTML stage is used ----------
+  // ViewModel "PackVM": open, reset (triggers) and card1..card3 -> "CardVM": image, rarity, reveal, reset.
+  useEffect(() => {
+    if (!status?.enabled) return undefined;
+    let cancelled = false;
+    let instance = null;
+    let resizeObserver = null;
+    const state = riv.current;
+
+    state.init = (async () => {
+      let lib;
+      try {
+        lib = await import('@rive-app/canvas');
+        lib.RuntimeLoader.setWasmUrl('/collection/rive.wasm');
+      } catch (err) {
+        console.warn('[Pack] Rive could not be loaded', err);
+        return false;
+      }
+      state.lib = lib;
+      const logo = loadLogo(lib);
+      const canvas = canvasRef.current;
+      if (!canvas || cancelled) return false;
+      return new Promise((resolve) => {
+        let finished = false;
+        const end = (ok) => { if (!finished) { finished = true; resolve(ok); } };
+        const fit = () => {
+          if (canvas.clientWidth && instance) {
+            instance.resizeDrawingSurfaceToCanvas(Math.min(3, Math.max(2, window.devicePixelRatio || 1)));
+          }
+        };
+        instance = new lib.Rive({
+          src: '/collection/TaskMint_PackOpening.riv',
+          canvas,
+          artboard: 'PackOpening',
+          stateMachine: 'PackSM',
+          autoplay: true,
+          autoBind: true,
+          // The card placeholder picture is not inside the .riv: the real card pictures come from the site.
+          assetLoader: (asset) => {
+            if (asset.isImage && asset.name === 'card_placeholder') return true;
+            if (asset.isImage && asset.name === 'tm_logo') {
+              logo.then((img) => { if (img) { asset.setRenderImage(img); img.unref?.(); } });
+              return true;
+            }
+            return false;
+          },
+          layout: new lib.Layout({ fit: lib.Fit.Contain, alignment: lib.Alignment.Center }),
+          onLoad() {
+            fit();
+            state.vm = instance.viewModelInstance;
+            logo.then(() => end(Boolean(state.vm)));
+          },
+          onLoadError() { end(false); },
+        });
+        resizeObserver = new ResizeObserver(fit);
+        resizeObserver.observe(canvas);
+        setTimeout(() => end(false), 8000); // slow network: show the HTML version instead of an empty stage
+      });
+    })().then((ok) => {
+      state.ready = ok;
+      state.failed = !ok;
+      if (!cancelled) setStageMode(ok ? 'has-rive' : 'fallback');
+      return ok;
+    });
+
+    return () => {
+      cancelled = true;
+      resizeObserver?.disconnect();
+      instance?.cleanup?.();
+      state.vm = null;
+      state.ready = false;
+    };
+  }, [status?.enabled]);
+
+  // ---------- opening a pack ----------
+  const live = (id) => id === run.current && !skipped.current;
+
+  const finish = useCallback(() => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    setHintVisible(false);
+    setSkipVisible(false);
+    setDone(true);
+    setBusy(false);
+  }, []);
+
+  const countReveal = useCallback(() => {
+    revealed.current += 1;
+    if (revealed.current === 3) finish();
+  }, [finish]);
+
+  const revealHtml = useCallback(async (index, runId) => {
+    const card = cardsRef.current[index];
+    if (!card) return;
+    setOpened((prev) => {
+      if (prev.has(index) || prev.has(`busy${index}`)) return prev;
+      return new Set(prev).add(`busy${index}`);
+    });
+    if (card.rarity !== 'common') await wait(card.rarity === 'super' ? 1200 : 600);
+    if (!live(runId)) return;
+    setOpened((prev) => new Set(prev).add(index));
+    await wait(card.rarity === 'super' ? 550 : 300);
+    if (!live(runId)) return;
+    if (card.rarity === 'super') setGold(true);
+    countReveal();
+  }, [countReveal]);
+
+  const revealRive = useCallback(async (index) => {
+    const state = riv.current;
+    if (state.done[index]) return;
+    state.done[index] = 1;
+    const runId = run.current;
+    const { rarity } = cardsRef.current[index];
+    state.vm.trigger(`card${index + 1}/reveal`).trigger();
+    if (rarity === 'super') setTimeout(() => live(runId) && setGold(true), IMPACT_MS.super);
+    await wait(REVEAL_MS[rarity]);
+    if (!live(runId)) return;
+    countReveal();
+  }, [countReveal]);
+
+  const openWithRive = useCallback(async () => {
+    const state = riv.current;
+    const { vm } = state;
+    const runId = run.current;
+    state.done = [];
+    state.dealt = false;
+    const images = await Promise.all(cardsRef.current.map(async (card) => {
+      const buffer = await (await fetch(cardImage(card.id, 720))).arrayBuffer();
+      return state.lib.decodeImage(new Uint8Array(buffer));
+    }));
+    cardsRef.current.forEach((card, i) => {
+      const prefix = `card${i + 1}`;
+      vm.image(`${prefix}/image`).value = images[i];
+      vm.enum(`${prefix}/rarity`).value = card.rarity;
+      images[i].unref?.();
+    });
+    setHintVisible(false);
+    setSkipVisible(true);
+    vm.trigger('open').trigger(); // shake, tear, flash, deal (about 1.9 s)
+    await wait(1900);
+    if (!live(runId)) return;
+    state.dealt = true;
+    setHint('tap');
+    setHintVisible(true);
+    await wait(900);
+    for (let i = 0; i < 3; i += 1) {
+      if (!live(runId)) return;
+      if (!state.done[i]) { await revealRive(i); await wait(350); }
+    }
+  }, [revealRive]);
+
+  const openWithHtml = useCallback(async () => {
+    const runId = run.current;
+    // Preload the 3 pictures before the tear, so nothing pops in late.
+    await Promise.all(cardsRef.current.map((card) => new Promise((resolve) => {
+      const img = new Image();
+      img.onload = resolve;
+      img.onerror = resolve;
+      img.src = cardImage(card.id, 720);
+    })));
+    setSkipVisible(true);
+    setHintVisible(false);
+    setStageFx({ charge: true, torn: false, dealt: false });
+    await wait(reducedMotion() ? 0 : 700);
+    if (!live(runId)) return;
+    setStageFx({ charge: false, torn: true, dealt: false });
+    await wait(reducedMotion() ? 0 : 650);
+    if (!live(runId)) return;
+    setStageFx({ charge: false, torn: true, dealt: true });
+    setHint('tap');
+    setHintVisible(true);
+    await wait(1000);
+    for (let i = 0; i < 3; i += 1) {
+      if (!live(runId)) return;
+      await revealHtml(i, runId);
+      await wait(650);
+    }
+  }, [revealHtml]);
+
+  const openPack = useCallback(async () => {
+    if (busyRef.current || !currentUser) return;
+    setBusy(true);
+    setError('');
+    let data;
+    try {
+      data = await collectionRequest(currentUser, '/open', { method: 'POST' });
+    } catch (err) {
+      setBusy(false);
+      setError(err.code === 'no_packs' ? t('collection.noPacks') : t('collection.error'));
+      loadStatus();
+      return;
+    }
+    cardsRef.current = data.cards;
+    setCards(data.cards);
+    setOpened(new Set());
+    setGold(false);
+    setPrize(data.prize);
+    setStatus((prev) => (prev ? {
+      ...prev,
+      packs: data.packs,
+      progressCoins: data.progressCoins,
+      uniqueOwned: data.uniqueOwned,
+      albumCompleted: prev.albumCompleted || Boolean(data.prize),
+    } : prev));
+    if (data.prize) setMongoUser((prev) => (prev ? { ...prev, walletBalance: data.prize.balance } : prev));
+    revealed.current = 0;
+    run.current += 1;
+    skipped.current = false;
+    doneRef.current = false;
+
+    await riv.current.init; // wait for Rive (or its fallback) before animating
+    if (riv.current.ready) {
+      try {
+        await openWithRive();
+        return;
+      } catch (err) {
+        console.warn('[Pack] Rive failed, using the HTML stage', err);
+        riv.current.ready = false;
+        riv.current.failed = true;
+        setStageMode('fallback');
+      }
+    }
+    await openWithHtml();
+  }, [currentUser, loadStatus, openWithHtml, openWithRive, setMongoUser, t]);
+
+  // Skip: jump straight to all three cards revealed.
+  const skip = useCallback(() => {
+    if (!busyRef.current || skipped.current || !cardsRef.current.length) return;
+    skipped.current = true;
+    setSkipVisible(false);
+    const state = riv.current;
+    if (state.ready && state.vm && stageMode === 'has-rive') {
+      state.vm.trigger('skip').trigger();
+      [1, 2, 3].forEach((i) => state.vm.trigger(`card${i}/skip`).trigger());
+      state.done = [1, 1, 1];
+      state.dealt = true;
+    } else {
+      setStageFx({ charge: false, torn: true, dealt: true });
+      setOpened(new Set([0, 1, 2]));
+    }
+    if (cardsRef.current.some((card) => card.rarity === 'super')) setGold(true);
+    revealed.current = 3;
+    finish();
+  }, [finish, stageMode]);
+
+  const resetStage = useCallback(() => {
+    const state = riv.current;
+    if (state.ready && state.vm) {
+      state.vm.trigger('reset').trigger();
+      [1, 2, 3].forEach((i) => state.vm.trigger(`card${i}/reset`).trigger());
+      state.done = [];
+      state.dealt = false;
+    }
+    run.current += 1;
+    skipped.current = false;
+    doneRef.current = false;
+    setBusy(false);
+    setSkipVisible(false);
+    setStageFx({ charge: false, torn: false, dealt: false });
+    setCards([]);
+    setOpened(new Set());
+    setDone(false);
+    setGold(false);
+    setPrize(null);
+    setHint(null);
+    setHintVisible(true);
+  }, []);
+
+  const openAnother = () => {
+    resetStage();
+    requestAnimationFrame(() => requestAnimationFrame(openPack));
+  };
+
+  const onCanvasClick = (event) => {
+    const state = riv.current;
+    if (!state.ready || !state.dealt) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width;
+    revealRive(x < 0.355 ? 0 : x < 0.645 ? 1 : 2);
+  };
+
+  const packs = status?.packs ?? 0;
+  const progress = status ? (status.progressCoins / status.coinsPerPack) * 100 : 0;
+  const stageClass = ['stage', stageMode, stageFx.charge && 'charge', stageFx.torn && 'torn', stageFx.dealt && 'dealt']
+    .filter(Boolean).join(' ');
+  const hintText = hint === 'tap' ? t('collection.tapToReveal') : t('collection.pressOpen');
+  const prizeText = useMemo(() => (status ? money(status.prizeCoins) : ''), [status, money]);
+
+  if (status && status.enabled === false) return <Navigate to="/dashboard/earn" replace />;
+
+  return (
+    <DashboardLayout>
+      <div className="tm-col tm-col-page">
+        <div className="banner">
+          <div className="wrap">
+            <div className="title-row">
+              <div>
+                <h1>{t('collection.packTitle')}</h1>
+                <p className="sub">{t('collection.packSub')}</p>
+              </div>
+              {status?.enabled && (
+                <Link className="reward" to="/dashboard/album" aria-label={t('collection.rewardAria', { amount: prizeText })}>
+                  <span className="reward-ic">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg>
+                  </span>
+                  <span className="reward-tx"><b>{t('collection.rewardTitle', { amount: prizeText })}</b><span>{t('collection.rewardSub')}</span></span>
+                  <span className="reward-pr">{status.uniqueOwned} / {status.totalCards}</span>
+                </Link>
+              )}
+            </div>
+            {loadError && !status && <p className="message">{t('collection.unavailable')}</p>}
+          </div>
+        </div>
+
+        {status?.enabled && (
+          <div className="wrap content">
+            <div className="tm-wrap">
+              <div className="pk">
+                <div className={stageClass} id="stage" aria-live="polite" aria-busy={stageMode === ''}>
+                  <div className="glow" style={gold ? { background: 'radial-gradient(circle,rgba(242,193,78,.32),transparent 65%)' } : undefined} />
+                  <canvas className="rive" ref={canvasRef} width="1080" height="1350" onClick={onCanvasClick} />
+                  <button type="button" className="skip" hidden={!skipVisible} onClick={skip} aria-label={t('collection.skipAria')}>
+                    {t('collection.skip')}
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M5 5l7 7-7 7M13 5l7 7-7 7" /></svg>
+                  </button>
+                  <div className="html-stage">
+                    <div className="pack-wrap">
+                      <div className="pack">
+                        <div className="half body"><div className="pack-logo" /><div className="sub">{t('collection.threeCards')}</div></div>
+                        <div className="half top" /><div className="seam" /><div className="shine" />
+                      </div>
+                    </div>
+                    <div className="row">
+                      {cards.map((card, i) => {
+                        const world = WORLD_BY_ID[CARD_BY_ID[card.id].world];
+                        return (
+                          <div
+                            key={`${card.id}-${i}`}
+                            className={`slot ${card.rarity}${opened.has(i) ? ' open' : ''}${opened.has(`busy${i}`) && !opened.has(i) && card.rarity !== 'common' ? ` hint-${card.rarity}` : ''}`}
+                            role="button"
+                            aria-label={t('collection.revealCard')}
+                            onClick={() => revealHtml(i, run.current)}
+                          >
+                            <div className="fx" />
+                            <div className="flip">
+                              <div className="face back" />
+                              <div className="face front"><img src={cardImage(card.id, 720)} alt={`${world.name} ${rarityName(card.rarity)}`} /></div>
+                            </div>
+                            <span className={`tag ${card.rarity}`}>{rarityName(card.rarity)}</span>
+                            {card.isNew && <span className="new">{t('collection.new')}</span>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="flash" />
+                    <div className="hint" style={{ opacity: hintVisible ? 1 : 0 }}>{hintText}</div>
+                  </div>
+                </div>
+
+                <aside className={`side${done ? ' done' : ''}`}>
+                  <div className="panel buy">
+                    <h3>{t('collection.packName')}</h3>
+                    <p>{t('collection.packDesc')}</p>
+                    <div className="pack-count">
+                      <strong className={packs < 0 ? 'negative' : ''}>{packs}</strong>
+                      <span>{t('collection.yourPacks')}</span>
+                    </div>
+                    {packs < 0 && <p className="note">{t('collection.debt')}</p>}
+                    <div className="pack-bar" aria-hidden="true"><i style={{ width: `${progress}%` }} /></div>
+                    {/* Rounded up to a whole cent: 2 missing coins must not read as $0.00. */}
+                    <p className="earn">{t('collection.progress', { amount: money(Math.ceil((status.coinsPerPack - status.progressCoins) / 10) * 10) })}</p>
+                    <p className="note">{t('collection.rule', { amount: money(status.coinsPerPack) })}</p>
+                    <button type="button" className="tm-btn gold" onClick={openPack} disabled={busy || packs < 1} style={done ? { display: 'none' } : undefined}>
+                      {busy ? t('collection.opening') : t('collection.openPack')}
+                    </button>
+                    <div className="after">
+                      <button type="button" className="tm-btn gold" onClick={openAnother} disabled={packs < 1}>{t('collection.openAnother')}</button>
+                      <Link className="tm-btn ghost" to="/dashboard/album">{t('collection.goToAlbum')}</Link>
+                    </div>
+                    {error && <p className="message">{error}</p>}
+                  </div>
+
+                  {done && prize && (
+                    <div className="panel">
+                      <p className="prize-note">
+                        <b>{t('collection.albumDone', { amount: money(prize.amount) })}</b>
+                        <br />
+                        {prize.status === 'hold' ? t('collection.onHold', { days: prize.holdDays }) : t('collection.albumPaid')}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="panel got">
+                    <h3>{t('collection.youGot')}</h3>
+                    <ul>
+                      {cards.map((card, i) => (
+                        <li key={`${card.id}-${i}`}>
+                          <img src={cardImage(card.id, 440)} alt="" />
+                          <div>
+                            <span className={`r-chip r-${card.rarity}`}>{rarityName(card.rarity)}</span>
+                            <div className="w">{WORLD_BY_ID[CARD_BY_ID[card.id].world].name}</div>
+                          </div>
+                          {card.isNew ? <span className="n">{t('collection.new').toUpperCase()}</span> : <span className="n" />}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <details className="panel odds" open={typeof window !== 'undefined' && !window.matchMedia('(max-width:900px)').matches}>
+                    <summary>{t('collection.odds')} <span className="chev">▾</span></summary>
+                    <div>
+                      {RARITIES.map((rarity) => (
+                        <div className="odd" key={rarity}>
+                          <span className={`r-chip r-${rarity}`}>{rarityName(rarity)}</span>
+                          <b>{status.odds[rarity]}%</b>
+                          <span className="bar"><i style={{ width: `${status.odds[rarity]}%`, background: RARITY_COLOR[rarity] }} /></span>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                </aside>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </DashboardLayout>
+  );
+}

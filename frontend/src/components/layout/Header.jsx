@@ -6,7 +6,7 @@ import { getLevelFromEarned } from '../../utils/vipLevels';
 import VipBadge from '../VipBadge';
 import { useNotifications } from '../../contexts/NotificationContext';
 import { useDailyBonus } from '../../contexts/DailyBonusContext';
-import { FiLogOut, FiUser, FiSettings, FiZap, FiChevronDown, FiCreditCard, FiLock, FiClock, FiBell, FiUsers, FiGift, FiDollarSign, FiMessageSquare, FiTarget, FiStar, FiMenu, FiX } from 'react-icons/fi';
+import { FiLogOut, FiUser, FiSettings, FiZap, FiChevronDown, FiCreditCard, FiLock, FiClock, FiBell, FiUsers, FiGift, FiDollarSign, FiMessageSquare, FiTarget, FiStar, FiMenu, FiX, FiPackage, FiGrid } from 'react-icons/fi';
 import { FaTrophy } from 'react-icons/fa6';
 import CoinDisplay from '../CoinDisplay';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -16,6 +16,7 @@ import FitText from '../FitText';
 import LanguageToggle from '../LanguageToggle';
 import UserAvatar from '../UserAvatar';
 import useCashSpinEnabled from '../../hooks/useCashSpinEnabled';
+import useCollectionEnabled from '../../hooks/useCollectionEnabled';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -320,6 +321,7 @@ const DailyBonusChip = () => {
 
 const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
   const spinEnabled = useCashSpinEnabled();
+  const collectionEnabled = useCollectionEnabled();
   const { t, i18n } = useTranslation();
   const { isDarkMode } = useTheme();
   const isGerman = i18n.language?.startsWith('de');
@@ -766,6 +768,52 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
                         }}
                       >
                         Cash Spin
+                      </span>
+                    </button>
+
+                    <div style={{ width: '100%', height: '1px', background: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)', flexShrink: 0 }} />
+                      </>
+                    )}
+                    {collectionEnabled && (
+                      <>
+                    {/* Cash Spin */}
+                    <button
+                      onClick={() => { setIsMobileDropdownOpen(false); navigate('/dashboard/packs'); }}
+                      className="text-left hover:opacity-75 transition-opacity flex items-center shrink-0 cursor-pointer w-full bg-transparent border-0 p-0"
+                    >
+                      <span
+                        style={{
+                          fontFamily: '"Bricolage Grotesque", sans-serif',
+                          fontWeight: 700,
+                          fontSize: '15px',
+                          lineHeight: '16px',
+                          color: isDarkMode ? '#FFFFFF' : '#000000',
+                        }}
+                      >
+                        {t('collection.menuPacks')}
+                      </span>
+                    </button>
+
+                    <div style={{ width: '100%', height: '1px', background: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)', flexShrink: 0 }} />
+                      </>
+                    )}
+                    {collectionEnabled && (
+                      <>
+                    {/* Cash Spin */}
+                    <button
+                      onClick={() => { setIsMobileDropdownOpen(false); navigate('/dashboard/album'); }}
+                      className="text-left hover:opacity-75 transition-opacity flex items-center shrink-0 cursor-pointer w-full bg-transparent border-0 p-0"
+                    >
+                      <span
+                        style={{
+                          fontFamily: '"Bricolage Grotesque", sans-serif',
+                          fontWeight: 700,
+                          fontSize: '15px',
+                          lineHeight: '16px',
+                          color: isDarkMode ? '#FFFFFF' : '#000000',
+                        }}
+                      >
+                        {t('collection.menuAlbum')}
                       </span>
                     </button>
 
@@ -1299,6 +1347,68 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
                   <div style={{ width: '100%', height: '1px', background: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)', flexShrink: 0 }} />
                     </>
                   )}
+                  {collectionEnabled && (
+                    <>
+                  {/* Cash Spin */}
+                  <button
+                    onClick={() => { setIsDropdownOpen(false); navigate('/dashboard/packs'); }}
+                    className="text-left hover:opacity-75 transition-opacity flex items-center shrink-0 cursor-pointer w-full"
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      opacity: 1,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: '"Bricolage Grotesque", sans-serif',
+                        fontWeight: 700,
+                        fontStyle: 'normal',
+                        fontSize: '15px',
+                        lineHeight: '16px',
+                        letterSpacing: '0%',
+                        color: isDarkMode ? '#FFFFFF' : '#000000',
+                      }}
+                    >
+                      {t('collection.menuPacks')}
+                    </span>
+                  </button>
+
+                  <div style={{ width: '100%', height: '1px', background: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)', flexShrink: 0 }} />
+                    </>
+                  )}
+                  {collectionEnabled && (
+                    <>
+                  {/* Cash Spin */}
+                  <button
+                    onClick={() => { setIsDropdownOpen(false); navigate('/dashboard/album'); }}
+                    className="text-left hover:opacity-75 transition-opacity flex items-center shrink-0 cursor-pointer w-full"
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      opacity: 1,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: '"Bricolage Grotesque", sans-serif',
+                        fontWeight: 700,
+                        fontStyle: 'normal',
+                        fontSize: '15px',
+                        lineHeight: '16px',
+                        letterSpacing: '0%',
+                        color: isDarkMode ? '#FFFFFF' : '#000000',
+                      }}
+                    >
+                      {t('collection.menuAlbum')}
+                    </span>
+                  </button>
+
+                  <div style={{ width: '100%', height: '1px', background: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)', flexShrink: 0 }} />
+                    </>
+                  )}
 
                   {/* Admin Panel */}
                   {isAdmin && (
@@ -1676,8 +1786,8 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
                   className="bg-white flex items-center justify-center"
                   style={{
                     width: '267px',
-                    // A third row of tiles when Cash Spin is on.
-                    height: spinEnabled ? '329px' : '224px',
+                    // A third row of tiles when Cash Spin or the card collection is on.
+                    height: spinEnabled || collectionEnabled ? '329px' : '224px',
                     borderRadius: '30px',
                     boxShadow: '0px 12px 40px rgba(0,0,0,0.14)',
                     border: '1px solid #EFECE4',
@@ -1691,7 +1801,7 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
                     className="grid grid-cols-3 justify-items-center items-center"
                     style={{
                       width: '234px',
-                      height: spinEnabled ? '291px' : '186px',
+                      height: spinEnabled || collectionEnabled ? '291px' : '186px',
                       rowGap: '24px',
                       columnGap: '24px',
                       opacity: 1,
@@ -1954,6 +2064,114 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
                         }}
                       >
                         Cash Spin
+                      </span>
+                    </button>
+                    )}
+                    {collectionEnabled && (
+                    <button
+                      onClick={() => { setMobileMoreOpen(false); navigate('/dashboard/packs'); }}
+                      className="flex flex-col items-center justify-center cursor-pointer border-0 bg-transparent group p-0 shrink-0"
+                      style={{
+                        width: '62px',
+                        height: '81px',
+                        gap: '11px',
+                        opacity: 1,
+                        transform: 'rotate(0deg)',
+                      }}
+                    >
+                      <div
+                        className="group-active:scale-95 transition-transform flex items-center justify-center shrink-0"
+                        style={{
+                          width: '62px',
+                          height: '62px',
+                          gap: '10px',
+                          opacity: 1,
+                          transform: 'rotate(0deg)',
+                          borderRadius: '60px',
+                          padding: '19px',
+                          background: 'rgba(247, 245, 238, 1)',
+                          boxSizing: 'border-box',
+                        }}
+                      >
+                        <FiPackage
+                          className="shrink-0"
+                          style={{ width: '24px', height: '24px', color: location.pathname === '/dashboard/packs' ? 'rgba(36, 50, 77, 1)' : 'rgba(134, 134, 134, 1)' }}
+                        />
+                      </div>
+                      <span
+                        style={{
+                          height: '8px',
+                          fontFamily: 'Poppins, sans-serif',
+                          fontWeight: 500,
+                          fontStyle: 'normal',
+                          fontSize: isPl ? '10.5px' : '12px',
+                          lineHeight: '20px',
+                          letterSpacing: isPl ? '-0.02em' : '0%',
+                          textAlign: 'center',
+                          color: location.pathname === '/dashboard/packs' ? 'rgba(36, 50, 77, 1)' : 'rgba(134, 134, 134, 1)',
+                          opacity: 1,
+                          transform: 'rotate(0deg)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {t('collection.menuPacks')}
+                      </span>
+                    </button>
+                    )}
+                    {collectionEnabled && (
+                    <button
+                      onClick={() => { setMobileMoreOpen(false); navigate('/dashboard/album'); }}
+                      className="flex flex-col items-center justify-center cursor-pointer border-0 bg-transparent group p-0 shrink-0"
+                      style={{
+                        width: '62px',
+                        height: '81px',
+                        gap: '11px',
+                        opacity: 1,
+                        transform: 'rotate(0deg)',
+                      }}
+                    >
+                      <div
+                        className="group-active:scale-95 transition-transform flex items-center justify-center shrink-0"
+                        style={{
+                          width: '62px',
+                          height: '62px',
+                          gap: '10px',
+                          opacity: 1,
+                          transform: 'rotate(0deg)',
+                          borderRadius: '60px',
+                          padding: '19px',
+                          background: 'rgba(247, 245, 238, 1)',
+                          boxSizing: 'border-box',
+                        }}
+                      >
+                        <FiGrid
+                          className="shrink-0"
+                          style={{ width: '24px', height: '24px', color: location.pathname === '/dashboard/album' ? 'rgba(36, 50, 77, 1)' : 'rgba(134, 134, 134, 1)' }}
+                        />
+                      </div>
+                      <span
+                        style={{
+                          height: '8px',
+                          fontFamily: 'Poppins, sans-serif',
+                          fontWeight: 500,
+                          fontStyle: 'normal',
+                          fontSize: isPl ? '10.5px' : '12px',
+                          lineHeight: '20px',
+                          letterSpacing: isPl ? '-0.02em' : '0%',
+                          textAlign: 'center',
+                          color: location.pathname === '/dashboard/album' ? 'rgba(36, 50, 77, 1)' : 'rgba(134, 134, 134, 1)',
+                          opacity: 1,
+                          transform: 'rotate(0deg)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {t('collection.menuAlbum')}
                       </span>
                     </button>
                     )}

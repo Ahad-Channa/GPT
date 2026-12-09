@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const locales = fs.readdirSync(path.join(root, 'src/i18n')).filter((name) => name.endsWith('.json'));
+
+// Every text key the Pack and Album pages use must exist in every language.
+const usedKeys = () => {
+  const keys = new Set();
+  for (const file of ['src/pages/CollectionPack.jsx', 'src/pages/CollectionAlbum.jsx']) {
+    for (const match of read(file).matchAll(/\bt\(\s*['"`]collection\.([A-Za-z_]+)/g)) keys.add(match[1]);
+  }
+  // Keys built from a variable.
+  ['common', 'rare', 'super', 'show_all', 'show_owned', 'show_missing', 'menuPacks', 'menuAlbum'].forEach((key) => keys.add(key));
+  // `show_${value}` and `${rarity}` are built from a variable and listed above.
+  return [...keys].filter((key) => !key.endsWith('_'));
+};
+
+test('every collection text exists in all languages', () => {
+  const keys = usedKeys();
+  assert.ok(keys.length > 40);
+  for (const locale of locales) {
+    const collection = JSON.parse(read(`src/i18n/${locale}`)).collection;
+    assert.ok(collection, `${locale} has no collection texts`);
+    for (const key of keys) assert.ok(collection[key], `${locale}: collection.${key} is missing`);
+  }
+});
+
+test('the Pack and Album pages and their menu links are wired', () => {
+  const app = read('src/App.jsx');
+  assert.match(app, /path="\/dashboard\/packs"/);
+  assert.match(app, /path="\/dashboard\/album"/);
+  assert.match(app, /path="collection" element=\{<AdminCollection \/>\}/);
+  const header = read('src/components/layout/Header.jsx');
+  assert.equal((header.match(/navigate\('\/dashboard\/packs'\)/g) || []).length, 3);
+  assert.equal((header.match(/navigate\('\/dashboard\/album'\)/g) || []).length, 3);
+  assert.equal((header.match(/\{collectionEnabled && \(/g) || []).length, 6);
+});
+
+test('the admin section is only for staff with the collection permission', () => {
+  assert.match(read('src/pages/admin/AdminLayout.jsx'), /hasPerm\('manage_collection'\)[^\n]*\/admin\/collection/);
+  assert.match(read('src/pages/admin/AdminStaff.jsx'), /value: 'manage_collection'/);
+});
+
+test('the pages never decide anything themselves: the server draws the cards', () => {
+  const pack = read('src/pages/CollectionPack.jsx');
+  assert.match(pack, /collectionRequest\(currentUser, '\/open', \{ method: 'POST' \}\)/);
+  assert.doesNotMatch(pack, /Math\.random/);
+  assert.doesNotMatch(read('src/pages/CollectionAlbum.jsx'), /Math\.random/);
+});
+
+test('the design files are in place and the Rive runtime is served by the site, not a CDN', () => {
+  for (const file of ['TaskMint_PackOpening.riv', 'rive.wasm', 'card_back.svg', 'logo.svg']) {
+    assert.ok(fs.existsSync(path.join(root, 'public/collection', file)), file);
+  }
+  assert.equal(fs.readdirSync(path.join(root, 'public/collection/img/440')).length, 100);
+  assert.equal(fs.readdirSync(path.join(root, 'public/collection/img/720')).length, 100);
+  assert.match(read('src/pages/CollectionPack.jsx'), /setWasmUrl\('\/collection\/rive\.wasm'\)/);
+});

@@ -195,6 +195,7 @@ const UserDetailModal = ({ user, onClose, currentUser }) => {
       offer_reward: '#4F46E5',
       daily_bonus: '#D97706',
       spin_reward: '#B7791F',
+      collection_reward: '#B7791F',
       promo_code: '#059669',
       referral_reward: '#0284C7',
       withdrawal: '#DC2626',
