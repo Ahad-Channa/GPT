@@ -25,6 +25,7 @@ const transactionSchema = new mongoose.Schema(
         'vip_reward',          // VIP Reward
         'mission_reward',      // Mission Reward
         'spin_reward',         // Cash Spin win
+        'collection_reward',   // Card album prize
       ],
       required: true,
     },

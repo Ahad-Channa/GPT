@@ -21,6 +21,11 @@ const adminFirebase = require('../config/firebase');
 const { verifyToken } = require('../middlewares/authMiddleware');
 const { requireAdmin, requirePrimaryAdmin, requirePermission } = require('../middlewares/adminMiddleware');
 const { SPIN_REWARDS, averageSpinCoins, resolveSpinConfig, validateSpinWeights } = require('../utils/cashSpin');
+const {
+  RARITIES, TOTAL_CARDS, averageCostToCompleteCoins, resolveCollectionConfig,
+  validateCollectionOdds, validatePrizeCoins,
+} = require('../utils/collection');
+const { getCollectionStats } = require('../services/collection/collectionStats');
 const { getSpinStats, parseStatsRange } = require('../services/spin/spinStats');
 const notify = require('../utils/notify');
 const { buildChargebackNotification } = require('../services/notifications/offerRewardMessage');
@@ -618,6 +623,77 @@ const createLog = async (adminId, action, targetUserId, details) => {
 };
 
 // ----------------------------------------------------
+// PACK OPENING + CARD ALBUM SETTINGS
+// ----------------------------------------------------
+const collectionView = (settings) => {
+  const config = resolveCollectionConfig(settings);
+  return {
+    enabled: config.enabled,
+    startAt: config.startAt,
+    odds: config.odds,
+    prizeCoins: config.prizeCoins,
+    rarities: RARITIES,
+    totalCards: TOTAL_CARDS,
+    averageCostToCompleteCoins: averageCostToCompleteCoins(config.odds),
+  };
+};
+
+router.get('/collection', requirePermission('manage_collection'), async (req, res) => {
+  try {
+    res.json({ success: true, collection: collectionView(await Settings.getSingleton()) });
+  } catch (error) {
+    console.error('[GET /api/admin/collection] Error:', error);
+    res.status(500).json({ success: false, error: 'Failed to load card collection settings' });
+  }
+});
+
+// GET /api/admin/collection/stats?range=1d|7d|30d|custom&from=&to=
+router.get('/collection/stats', requirePermission('manage_collection'), async (req, res) => {
+  try {
+    const range = parseStatsRange(req.query);
+    if (range.error) return res.status(400).json({ success: false, error: range.error });
+    const { startAt } = resolveCollectionConfig(await Settings.getSingleton());
+    res.json({ success: true, stats: await getCollectionStats({ ...range, startAt }) });
+  } catch (error) {
+    console.error('[GET /api/admin/collection/stats] Error:', error);
+    res.status(500).json({ success: false, error: 'Failed to load card collection statistics' });
+  }
+});
+
+// Odds and prize can be changed at any time (Harun, 2026-12-09); every change is
+// in the audit log and every opened pack stores the odds it was opened with.
+router.put('/collection', requirePermission('manage_collection'), async (req, res) => {
+  try {
+    const { enabled, odds, prizeCoins } = req.body || {};
+    if (typeof enabled !== 'boolean') {
+      return res.status(400).json({ success: false, error: 'enabled must be true or false' });
+    }
+    const oddsError = validateCollectionOdds(odds);
+    if (oddsError) return res.status(400).json({ success: false, error: oddsError });
+    const prizeError = validatePrizeCoins(prizeCoins);
+    if (prizeError) return res.status(400).json({ success: false, error: prizeError });
+
+    const settings = await Settings.getSingleton();
+    const before = resolveCollectionConfig(settings);
+    const startAt = before.startAt || (enabled ? new Date() : null);
+    const nextOdds = { common: odds.common, rare: odds.rare, super: odds.super };
+    settings.collection = { enabled, odds: nextOdds, prizeCoins, startAt };
+    await settings.save();
+
+    const admin = await User.findOne({ firebaseUid: req.user.uid }).select('_id');
+    await createLog(admin?._id, 'UPDATE_COLLECTION', null, {
+      before: { enabled: before.enabled, odds: before.odds, prizeCoins: before.prizeCoins },
+      after: { enabled, odds: nextOdds, prizeCoins },
+    });
+
+    res.json({ success: true, collection: collectionView(settings) });
+  } catch (error) {
+    console.error('[PUT /api/admin/collection] Error:', error);
+    res.status(500).json({ success: false, error: 'Failed to save card collection settings' });
+  }
+});
+
+// ----------------------------------------------------
 // CASH SPIN SETTINGS
 // ----------------------------------------------------
 const cashSpinView = (settings) => {
@@ -1075,7 +1151,7 @@ router.put('/withdrawals/:id/reject', requirePermission('manage_withdrawals'), a
 // Cash Spin odds are only for the manage_cash_spin permission (/cash-spin routes),
 // so the general settings never include them.
 const withoutCashSpin = (settings) => {
-  const { cashSpin, ...visible } = settings.toObject ? settings.toObject() : settings;
+  const { cashSpin, collection, ...visible } = settings.toObject ? settings.toObject() : settings;
   return visible;
 };
 

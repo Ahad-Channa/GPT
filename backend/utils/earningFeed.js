@@ -1,5 +1,6 @@
 const { REAL_OFFER_EARNING_TYPES } = require('./earningTypes');
 const { SPIN_FEED_MIN_COINS } = require('./cashSpin');
+const { COLLECTION_FEED_MIN_COINS } = require('./collection');
 
 // Live Feed support: privacy scrubbing + real-time broadcast of new earnings.
 // The REST feed (GET /api/public/recent-earnings) and the socket event
@@ -27,6 +28,8 @@ function scrubTransaction(tx) {
     scrubbed.description = 'Affiliate Earnings';
   } else if (scrubbed.transactionType === 'spin_reward') {
     scrubbed.description = 'Cash Spin';
+  } else if (scrubbed.transactionType === 'collection_reward') {
+    scrubbed.description = 'Card Album';
   } else if (scrubbed.method && scrubbed.method !== 'none' && scrubbed.transactionType !== 'withdrawal') {
     scrubbed.description = `Earned from ${scrubbed.method}`;
   } else if (scrubbed.metadata?.offerwall) {
@@ -87,6 +90,9 @@ const isPublicFeedTransaction = (tx) => {
   // Cash Spin wins appear only from $1, so small wins do not flood the feed.
   if (tx.transactionType === 'spin_reward') {
     return FEED_STATUSES.includes(tx.status) && Number(tx.amount) >= SPIN_FEED_MIN_COINS;
+  }
+  if (tx.transactionType === 'collection_reward') {
+    return FEED_STATUSES.includes(tx.status) && Number(tx.amount) >= COLLECTION_FEED_MIN_COINS;
   }
   return FEED_EARNING_TYPES.includes(tx.transactionType)
     && FEED_STATUSES.includes(tx.status)

@@ -13,9 +13,9 @@ const isAvailable = (lot, now) => new Date(lot.expiresAt).getTime() > now.getTim
 const units = (coins) => Math.floor(coins / COINS_PER_SPIN);
 
 // `rows` = the user's offer earning transactions since the spin started, in any
-// status. New active rows add spins; counted rows that are no longer active
+// status. `expiryDays` is 30 for the spin; the pack ledger passes a very long time. New active rows add spins; counted rows that are no longer active
 // (charged back, rejected) take them away again.
-const syncSpinState = (state, rows, now = new Date()) => {
+const syncSpinState = (state, rows, now = new Date(), { expiryDays = SPIN_EXPIRY_DAYS } = {}) => {
   const counted = state.counted.map((row) => ({ txId: String(row.txId), amount: row.amount }));
   let lots = state.lots.map((lot) => ({ txId: String(lot.txId), expiresAt: new Date(lot.expiresAt) }));
   let debt = state.debt || 0;
@@ -36,7 +36,7 @@ const syncSpinState = (state, rows, now = new Date()) => {
     changed = true;
     for (; earned > 0; earned -= 1) {
       if (debt > 0) debt -= 1;
-      else lots.push({ txId, expiresAt: new Date(new Date(row.createdAt).getTime() + SPIN_EXPIRY_DAYS * DAY_MS) });
+      else lots.push({ txId, expiresAt: new Date(new Date(row.createdAt).getTime() + expiryDays * DAY_MS) });
     }
   }
 

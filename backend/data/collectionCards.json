@@ -1,0 +1,546 @@
+{
+ "worlds": [
+  {
+   "id": "neon",
+   "name": "Neon City"
+  },
+  {
+   "id": "mint",
+   "name": "Mint Kingdom"
+  },
+  {
+   "id": "ocean",
+   "name": "Deep Ocean"
+  },
+  {
+   "id": "space",
+   "name": "Space Crew"
+  },
+  {
+   "id": "jungle",
+   "name": "Wild Jungle"
+  },
+  {
+   "id": "arcade",
+   "name": "Arcade Pixel"
+  },
+  {
+   "id": "street",
+   "name": "Street Style"
+  },
+  {
+   "id": "samurai",
+   "name": "Samurai East"
+  },
+  {
+   "id": "frost",
+   "name": "Frost Peak"
+  },
+  {
+   "id": "gold",
+   "name": "Golden Treasure"
+  }
+ ],
+ "cards": [
+  {
+   "id": "001_neon_fox",
+   "world": "neon",
+   "rarity": "common"
+  },
+  {
+   "id": "002_neon_courier",
+   "world": "neon",
+   "rarity": "common"
+  },
+  {
+   "id": "003_neon_racer_cat",
+   "world": "neon",
+   "rarity": "common"
+  },
+  {
+   "id": "004_neon_drone_raccoon",
+   "world": "neon",
+   "rarity": "common"
+  },
+  {
+   "id": "005_neon_dj_robot",
+   "world": "neon",
+   "rarity": "common"
+  },
+  {
+   "id": "006_neon_netrunner_owl",
+   "world": "neon",
+   "rarity": "rare"
+  },
+  {
+   "id": "007_neon_samurai_android",
+   "world": "neon",
+   "rarity": "rare"
+  },
+  {
+   "id": "008_neon_holo_idol",
+   "world": "neon",
+   "rarity": "rare"
+  },
+  {
+   "id": "009_neon_cyber_dragon",
+   "world": "neon",
+   "rarity": "super"
+  },
+  {
+   "id": "010_neon_phantom",
+   "world": "neon",
+   "rarity": "super"
+  },
+  {
+   "id": "011_mint_guard_bear",
+   "world": "mint",
+   "rarity": "common"
+  },
+  {
+   "id": "012_mint_wizard_owl",
+   "world": "mint",
+   "rarity": "common"
+  },
+  {
+   "id": "013_mint_dragon_hatchling",
+   "world": "mint",
+   "rarity": "common"
+  },
+  {
+   "id": "014_mint_squire",
+   "world": "mint",
+   "rarity": "common"
+  },
+  {
+   "id": "015_mint_gnome_smith",
+   "world": "mint",
+   "rarity": "common"
+  },
+  {
+   "id": "016_elf_archer",
+   "world": "mint",
+   "rarity": "rare"
+  },
+  {
+   "id": "017_mint_unicorn_paladin",
+   "world": "mint",
+   "rarity": "rare"
+  },
+  {
+   "id": "018_mint_enchantress",
+   "world": "mint",
+   "rarity": "rare"
+  },
+  {
+   "id": "019_mint_golden_king",
+   "world": "mint",
+   "rarity": "super"
+  },
+  {
+   "id": "020_mint_forest_dragon",
+   "world": "mint",
+   "rarity": "super"
+  },
+  {
+   "id": "021_ocean_shark_diver",
+   "world": "ocean",
+   "rarity": "common"
+  },
+  {
+   "id": "022_ocean_jelly_spirit",
+   "world": "ocean",
+   "rarity": "common"
+  },
+  {
+   "id": "023_ocean_puffer_guard",
+   "world": "ocean",
+   "rarity": "common"
+  },
+  {
+   "id": "024_ocean_seahorse_knight",
+   "world": "ocean",
+   "rarity": "common"
+  },
+  {
+   "id": "025_ocean_crab_merchant",
+   "world": "ocean",
+   "rarity": "common"
+  },
+  {
+   "id": "026_octopus_captain",
+   "world": "ocean",
+   "rarity": "rare"
+  },
+  {
+   "id": "027_ocean_pearl_mermaid",
+   "world": "ocean",
+   "rarity": "rare"
+  },
+  {
+   "id": "028_ocean_angler_keeper",
+   "world": "ocean",
+   "rarity": "rare"
+  },
+  {
+   "id": "029_ocean_leviathan",
+   "world": "ocean",
+   "rarity": "super"
+  },
+  {
+   "id": "030_ocean_coral_queen",
+   "world": "ocean",
+   "rarity": "super"
+  },
+  {
+   "id": "031_space_panda_astro",
+   "world": "space",
+   "rarity": "common"
+  },
+  {
+   "id": "032_space_moon_miner",
+   "world": "space",
+   "rarity": "common"
+  },
+  {
+   "id": "033_space_robot_nav",
+   "world": "space",
+   "rarity": "common"
+  },
+  {
+   "id": "034_space_alien_mech",
+   "world": "space",
+   "rarity": "common"
+  },
+  {
+   "id": "035_space_corgi_cadet",
+   "world": "space",
+   "rarity": "common"
+  },
+  {
+   "id": "036_space_alien_pilot",
+   "world": "space",
+   "rarity": "rare"
+  },
+  {
+   "id": "037_space_comet_rider",
+   "world": "space",
+   "rarity": "rare"
+  },
+  {
+   "id": "038_space_star_cartographer",
+   "world": "space",
+   "rarity": "rare"
+  },
+  {
+   "id": "039_space_galaxy_emperor",
+   "world": "space",
+   "rarity": "super"
+  },
+  {
+   "id": "040_space_cosmic_whale",
+   "world": "space",
+   "rarity": "super"
+  },
+  {
+   "id": "041_jungle_parrot_pirate",
+   "world": "jungle",
+   "rarity": "common"
+  },
+  {
+   "id": "042_jungle_sloth_monk",
+   "world": "jungle",
+   "rarity": "common"
+  },
+  {
+   "id": "043_jungle_chameleon_scout",
+   "world": "jungle",
+   "rarity": "common"
+  },
+  {
+   "id": "044_jungle_toucan_messenger",
+   "world": "jungle",
+   "rarity": "common"
+  },
+  {
+   "id": "045_jungle_gorilla_guard",
+   "world": "jungle",
+   "rarity": "common"
+  },
+  {
+   "id": "046_jungle_frog_shaman",
+   "world": "jungle",
+   "rarity": "rare"
+  },
+  {
+   "id": "047_jungle_jaguar_huntress",
+   "world": "jungle",
+   "rarity": "rare"
+  },
+  {
+   "id": "048_jungle_elephant_elder",
+   "world": "jungle",
+   "rarity": "rare"
+  },
+  {
+   "id": "049_jungle_tiger_chief",
+   "world": "jungle",
+   "rarity": "super"
+  },
+  {
+   "id": "050_jungle_ancient_golem",
+   "world": "jungle",
+   "rarity": "super"
+  },
+  {
+   "id": "051_pixel_ninja",
+   "world": "arcade",
+   "rarity": "common"
+  },
+  {
+   "id": "052_arcade_coin_goblin",
+   "world": "arcade",
+   "rarity": "common"
+  },
+  {
+   "id": "053_arcade_boss_slime",
+   "world": "arcade",
+   "rarity": "common"
+  },
+  {
+   "id": "054_arcade_retro_racer",
+   "world": "arcade",
+   "rarity": "common"
+  },
+  {
+   "id": "055_arcade_pixel_knight",
+   "world": "arcade",
+   "rarity": "common"
+  },
+  {
+   "id": "056_arcade_powerup_mage",
+   "world": "arcade",
+   "rarity": "rare"
+  },
+  {
+   "id": "057_arcade_robot_boxer",
+   "world": "arcade",
+   "rarity": "rare"
+  },
+  {
+   "id": "058_arcade_ghost_hunter",
+   "world": "arcade",
+   "rarity": "rare"
+  },
+  {
+   "id": "059_arcade_final_dragon",
+   "world": "arcade",
+   "rarity": "super"
+  },
+  {
+   "id": "060_arcade_glitch_king",
+   "world": "arcade",
+   "rarity": "super"
+  },
+  {
+   "id": "061_street_skater",
+   "world": "street",
+   "rarity": "common"
+  },
+  {
+   "id": "062_street_bulldog",
+   "world": "street",
+   "rarity": "common"
+  },
+  {
+   "id": "063_street_graffiti_artist",
+   "world": "street",
+   "rarity": "common"
+  },
+  {
+   "id": "064_street_sneaker_rabbit",
+   "world": "street",
+   "rarity": "common"
+  },
+  {
+   "id": "065_street_beatboxer",
+   "world": "street",
+   "rarity": "common"
+  },
+  {
+   "id": "066_street_breakdance_monkey",
+   "world": "street",
+   "rarity": "rare"
+  },
+  {
+   "id": "067_street_bmx_fox",
+   "world": "street",
+   "rarity": "rare"
+  },
+  {
+   "id": "068_street_dj_cat",
+   "world": "street",
+   "rarity": "rare"
+  },
+  {
+   "id": "069_street_king_gorilla",
+   "world": "street",
+   "rarity": "super"
+  },
+  {
+   "id": "070_street_spray_phoenix",
+   "world": "street",
+   "rarity": "super"
+  },
+  {
+   "id": "071_samurai_cat",
+   "world": "samurai",
+   "rarity": "common"
+  },
+  {
+   "id": "072_samurai_sumo_bear",
+   "world": "samurai",
+   "rarity": "common"
+  },
+  {
+   "id": "073_samurai_ninja_frog",
+   "world": "samurai",
+   "rarity": "common"
+  },
+  {
+   "id": "074_samurai_tanuki_tea",
+   "world": "samurai",
+   "rarity": "common"
+  },
+  {
+   "id": "075_samurai_blossom_monk",
+   "world": "samurai",
+   "rarity": "common"
+  },
+  {
+   "id": "076_samurai_ronin_wolf",
+   "world": "samurai",
+   "rarity": "rare"
+  },
+  {
+   "id": "077_samurai_kitsune",
+   "world": "samurai",
+   "rarity": "rare"
+  },
+  {
+   "id": "078_samurai_oni_warrior",
+   "world": "samurai",
+   "rarity": "rare"
+  },
+  {
+   "id": "079_samurai_dragon_shogun",
+   "world": "samurai",
+   "rarity": "super"
+  },
+  {
+   "id": "080_samurai_raijin",
+   "world": "samurai",
+   "rarity": "super"
+  },
+  {
+   "id": "081_frost_penguin_explorer",
+   "world": "frost",
+   "rarity": "common"
+  },
+  {
+   "id": "082_frost_snow_yeti",
+   "world": "frost",
+   "rarity": "common"
+  },
+  {
+   "id": "083_frost_hare_scout",
+   "world": "frost",
+   "rarity": "common"
+  },
+  {
+   "id": "084_frost_walrus_fisher",
+   "world": "frost",
+   "rarity": "common"
+  },
+  {
+   "id": "085_frost_snow_owl",
+   "world": "frost",
+   "rarity": "common"
+  },
+  {
+   "id": "086_frost_polar_ranger",
+   "world": "frost",
+   "rarity": "rare"
+  },
+  {
+   "id": "087_frost_aurora_fox",
+   "world": "frost",
+   "rarity": "rare"
+  },
+  {
+   "id": "088_frost_ice_knight",
+   "world": "frost",
+   "rarity": "rare"
+  },
+  {
+   "id": "089_frost_ice_queen",
+   "world": "frost",
+   "rarity": "super"
+  },
+  {
+   "id": "090_frost_dragon",
+   "world": "frost",
+   "rarity": "super"
+  },
+  {
+   "id": "091_gold_treasure_hunter",
+   "world": "gold",
+   "rarity": "common"
+  },
+  {
+   "id": "092_gold_coin_raccoon",
+   "world": "gold",
+   "rarity": "common"
+  },
+  {
+   "id": "093_gold_ruby_golem",
+   "world": "gold",
+   "rarity": "common"
+  },
+  {
+   "id": "094_gold_jewel_parrot",
+   "world": "gold",
+   "rarity": "common"
+  },
+  {
+   "id": "095_gold_mummy_guard",
+   "world": "gold",
+   "rarity": "common"
+  },
+  {
+   "id": "096_gold_pharaoh_cat",
+   "world": "gold",
+   "rarity": "rare"
+  },
+  {
+   "id": "097_gold_crown_phoenix",
+   "world": "gold",
+   "rarity": "rare"
+  },
+  {
+   "id": "098_gold_genie",
+   "world": "gold",
+   "rarity": "rare"
+  },
+  {
+   "id": "099_lion_king",
+   "world": "gold",
+   "rarity": "super"
+  },
+  {
+   "id": "100_gold_diamond_dragon",
+   "world": "gold",
+   "rarity": "super"
+  }
+ ]
+}

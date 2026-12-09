@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const { ensureOfferwallOrder } = require('../utils/offerwallOrder');
 const { DEFAULT_SPIN_WEIGHTS } = require('../utils/cashSpin');
+const { DEFAULT_COLLECTION_ODDS, DEFAULT_PRIZE_COINS } = require('../utils/collection');
 
 const settingsSchema = new mongoose.Schema(
   {
@@ -113,6 +114,18 @@ const settingsSchema = new mongoose.Schema(
       // Set when first enabled: only earnings from then on give spins.
       startAt: { type: Date, default: null },
       weights: { type: [Number], default: () => [...DEFAULT_SPIN_WEIGHTS] },
+    },
+    // Pack opening + card album (rules in utils/collection.js). Off until an admin enables it.
+    collection: {
+      enabled: { type: Boolean, default: false },
+      // Set when first enabled: only earnings from then on give packs.
+      startAt: { type: Date, default: null },
+      odds: {
+        common: { type: Number, default: DEFAULT_COLLECTION_ODDS.common },
+        rare: { type: Number, default: DEFAULT_COLLECTION_ODDS.rare },
+        super: { type: Number, default: DEFAULT_COLLECTION_ODDS.super },
+      },
+      prizeCoins: { type: Number, default: DEFAULT_PRIZE_COINS },
     },
     // Block C — Offerwall Provider Registry
     offerwallProviders: {

@@ -9,6 +9,7 @@ const BONUS_HOLDABLE_TYPES = Object.freeze([
   'leaderboard_reward',
   'vip_reward',
   'spin_reward',
+  'collection_reward',
 ]);
 
 const EARNING_HOLD_RELEASE_TYPES = Object.freeze([
