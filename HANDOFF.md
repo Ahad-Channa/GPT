@@ -9,6 +9,11 @@ Read this first, then continue. **Last updated 2026-12-09 (evening): start with 
 - `main` = `840972d` (= live). Everything after it (TheoremReach, CPX, Earn page gap and counter, sticky header) is **not live**.
 - This file lives on `delivery-postback-clean` (`GPT-main` folder).
 
+### 2026-12-11: album world tabs slide (`694fe9e`); design complaint (open)
+- World tabs on the album can be dragged with the mouse / scrolled with the wheel (`hooks/useDragScroll.js`). Pushed; staging needs a frontend rebuild.
+- Harun: Cash Spin and pack/album pages do not look like the rest of TaskMint (fonts, sizes, buttons). The design elements must come from the current site, the demo only shows placement.
+- Done in `3cdfb1b`: pack/album use TaskMint navy buttons, site light/dark colours, 24px cards, Bricolage headings, no mono font; pack, cards and animation stay the designer's. Cash Spin only got larger small text (it already used the site's fonts and button). Checked with a fake login in headless Edge (not the opening animation or the card lightbox). Frontend 116 / 111 / 5 (known), build ok. Waiting for Harun's view; staging needs a frontend rebuild (covers `694fe9e` and `4ae6002` too).
+
 ### 2026-12-11: landing page payout pictures (`4ae6002`) and more from Harun
 - Harun: show profile pictures in "Recent payouts" on the landing page. Done in `pages/Landing.jsx`; private users, Google photos and broken images keep the letter. Frontend 116 / 111 / 5 (known), build ok. Needs a frontend rebuild on staging.
 - Harun also wrote: do not forget to test CPX and add the new offerwall (ArcScale); remove the whole old profile picture system (part 3 of the pack plan, not started).
