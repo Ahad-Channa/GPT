@@ -9,6 +9,11 @@ Read this first, then continue. **Last updated 2026-12-09 (evening): start with 
 - `main` = `840972d` (= live). Everything after it (TheoremReach, CPX, Earn page gap and counter, sticky header) is **not live**.
 - This file lives on `delivery-postback-clean` (`GPT-main` folder).
 
+### 2026-12-11: offer pictures in history lists (`92bd179`)
+- Harun: show the offer's picture before its name in all offer/transaction lists (profile tabs and profile popup).
+- `backend/utils/offerImages.js` returns `offerImages: { offerId: image }` with `/wallet/history`, `/wallet/pending-earnings`, `/public/user/:id` (once per offer, cover images are data URLs). `components/OfferThumb.jsx`: offer picture, else offerwall logo, else first letter; non-offer rows show the coin. Offerwall offers have no own picture (the postback sends none). Admin lists not changed.
+- Backend 709 / 705 / 4 (known), frontend 116 / 111 / 5 (known), build ok; checked with fake data in headless Edge. Staging needs backend restart **and** frontend rebuild.
+
 ### 2026-12-11: album world tabs slide (`694fe9e`); design complaint (open)
 - World tabs on the album can be dragged with the mouse / scrolled with the wheel (`hooks/useDragScroll.js`). Pushed; staging needs a frontend rebuild.
 - Harun: Cash Spin and pack/album pages do not look like the rest of TaskMint (fonts, sizes, buttons). The design elements must come from the current site, the demo only shows placement.
