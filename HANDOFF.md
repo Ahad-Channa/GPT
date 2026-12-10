@@ -2,6 +2,24 @@
 
 Read this first, then continue. **Last updated 2026-12-09 (evening): start with "START HERE (2026-12-10)" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
 
+## START HERE (2026-12-11 evening; replaces the older lists below where they differ)
+
+### State
+- `merge-main-test` = `92bd179` (pushed). `main` = `840972d` (= live): nothing newer is live.
+- Done on 2026-12-11, details in the sections below: pack page banner and spacing (`488ca93`), landing payout pictures (`4ae6002`), album world tabs slide (`694fe9e`), pack/album/spin design from TaskMint (`3cdfb1b`), offer pictures in history lists (`92bd179`).
+- Staging: `488ca93` is deployed. Newer commits are **not reported as deployed** (needs `git pull`, backend restart, `npm install` + build, frontend restart).
+
+### Open, in the suggested order
+1. **CPX test mode** (user): log in on staging as test user `6b034fe8889ae1cb82427bde`; the popup white screen is still unsolved (try Brave Shields off / Chrome / F12 console).
+2. **Pack part 3**: card as profile picture, delete the old avatars and the whole Avatar Shop (Harun marked the profile button). Do both together.
+3. **Affiliate hold** follows the hold of the source earning, chargeback included.
+4. **One admin list for all submitted proofs** with approve/reject.
+5. **ArcScale Media** offerwall: needs postback documentation from its dashboard (user logs in; password not stored).
+6. **Payouts via Tremendous**: not agreed. No payout code from the other developer is on GitHub (checked all remote branches 2026-12-11).
+
+### Pack opening: what is left
+Part 3 above; open-pack flow against a real MongoDB transaction; staging simulation script for the full-album prize; staging test of the opening animation and card view; Harun's answers (`startAt` = only earnings after switch-on, role request); then go-live.
+
 ## START HERE (2026-12-10)
 
 ### Branches
