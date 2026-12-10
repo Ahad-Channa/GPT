@@ -9,6 +9,11 @@ Read this first, then continue. **Last updated 2026-12-09 (evening): start with 
 - `main` = `840972d` (= live). Everything after it (TheoremReach, CPX, Earn page gap and counter, sticky header) is **not live**.
 - This file lives on `delivery-postback-clean` (`GPT-main` folder).
 
+### 2026-12-11: Harun's first feedback on the pack page (`488ca93`)
+- Harun (with a screenshot, so the page is visible to him somewhere): cream banner must run across the whole page like elsewhere; text spacing uneven.
+- Fixed: pack and album pages use `DashboardLayout fullWidth`; even spacing in the pack side panel (`pages/Collection.css`). Checked in headless Edge with a fake login (1440 and 390 px). Frontend 116 / 111 / 5 (known), build ok.
+- Needs a frontend rebuild on the server he looked at (`git pull --ff-only origin merge-main-test`, then `npm run build`, restart the frontend).
+
 ### NEW (2026-12-09): pack opening + album
 Built on `merge-main-test` (`d9b2251` backend, `e5e6994` pages + admin), not deployed, not on `main`. Read "PACK OPENING + ALBUM: decisions and build plan" and "PACK OPENING + ALBUM: BUILT" (both just above "## Project"). Next: staging deploy and test by the user, then part 3 (card as profile picture, remove the Avatar Shop), and Harun's answers on `startAt` and the role question.
 
