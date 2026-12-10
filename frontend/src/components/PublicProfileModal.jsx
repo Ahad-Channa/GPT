@@ -10,6 +10,7 @@ import UserAvatar from './UserAvatar';
 import { getLevelFromEarned, getLevelLabel } from '../utils/vipLevels';
 import { useTheme } from '../contexts/ThemeContext';
 import { getTransactionLines } from '../utils/earningDisplay';
+import OfferThumb from './OfferThumb';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -146,6 +147,7 @@ const PublicProfileModal = ({ userId, onClose }) => {
   const dateLocale = isEn ? 'en-US' : (isUr ? 'ur-PK' : (isFr ? 'fr-FR' : 'de-DE'));
 
   const [profile, setProfile] = useState(null);
+  const [offerImages, setOfferImages] = useState({});
   const [recentOffers, setRecentOffers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -174,6 +176,7 @@ const PublicProfileModal = ({ userId, onClose }) => {
       if (data.success) {
         setProfile(data.profile);
         setRecentOffers(data.recentActiveOffers || []);
+        setOfferImages(data.offerImages || {});
         setActivityPage(1);
       } else {
         setError(data.error || 'User not found');
@@ -1158,6 +1161,7 @@ const PublicProfileModal = ({ userId, onClose }) => {
                               }}
                               className="p-3.5 px-4 flex items-center justify-between gap-4"
                             >
+                              <OfferThumb item={offer} title={heading} images={offerImages} className="w-10 h-10 md:w-11 md:h-11" />
                               {/* Left: Combined layout */}
                               <div
                                 style={{

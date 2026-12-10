@@ -1,4 +1,5 @@
 const express = require('express');
+const { getOfferImages } = require('../utils/offerImages');
 const router = express.Router();
 const https = require('https');
 const User = require('../models/User');
@@ -323,6 +324,7 @@ router.get('/history', verifyToken, async (req, res) => {
       success: true,
       balance: user.walletBalance,
       transactions,
+      offerImages: await getOfferImages(transactions),
       pagination: {
         page,
         limit,
@@ -1177,6 +1179,7 @@ router.get('/pending-earnings', verifyToken, async (req, res) => {
       success: true,
       affiliateHolds,
       regularHolds,
+      offerImages: await getOfferImages(regularHolds),
       totalPendingCoins,
       totalCount: annotated.length,
     });

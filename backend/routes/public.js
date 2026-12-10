@@ -18,6 +18,7 @@ const {
 } = require('../utils/earningFeed');
 const { SPIN_FEED_MIN_COINS } = require('../utils/cashSpin');
 const { COLLECTION_FEED_MIN_COINS } = require('../utils/collection');
+const { getOfferImages } = require('../utils/offerImages');
 
 // ── GET /api/public/user/:id ──────────────────────────────────────────────────
 // Returns a user's public profile data and their recent completed offers.
@@ -122,7 +123,8 @@ router.get('/user/:id', async (req, res) => {
     res.status(200).json({
       success: true,
       profile: publicProfile,
-      recentActiveOffers
+      recentActiveOffers,
+      offerImages: await getOfferImages(recentActiveOffers)
     });
 
   } catch (err) {

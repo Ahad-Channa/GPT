@@ -20,6 +20,7 @@ import CoinIcon from '../components/CoinIcon';
 import UserAvatar from '../components/UserAvatar';
 import { getTransactionText } from '../utils/earningDisplay';
 import { getOfferDisplayText } from '../utils/offerTranslations';
+import OfferThumb from '../components/OfferThumb';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -1456,6 +1457,7 @@ const Pagination = ({ page = 1, totalPages = 1, onNext, onPrev, onPageClick }) =
 
 const useHistory = (token, type, endpoint = '/wallet/history') => {
   const { currentUser } = useAuth();
+  const [offerImages, setOfferImages] = useState({});
   const [dataList, setDataList] = useState([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -1480,6 +1482,7 @@ const useHistory = (token, type, endpoint = '/wallet/history') => {
 
       const items = data.transactions || data.logs || [];
       setDataList(items);
+      setOfferImages(data.offerImages || {});
       setTotalPages(data.pagination?.totalPages || 1);
       setPage(pg);
       if (pg === 1 && data.stats) {
@@ -1499,7 +1502,7 @@ const useHistory = (token, type, endpoint = '/wallet/history') => {
   const nextPage = () => { if (page < totalPages) fetchPage(page + 1); };
   const prevPage = () => { if (page > 1) fetchPage(page - 1); };
 
-  return { dataList, loading, error, page, totalPages, nextPage, prevPage, totalEarned, goToPage: fetchPage };
+  return { offerImages, dataList, loading, error, page, totalPages, nextPage, prevPage, totalEarned, goToPage: fetchPage };
 };
 
 // ── Tab Button
@@ -1556,13 +1559,16 @@ const ClickedOfferRow = ({ offer, index = 0 }) => {
       className="px-1.5 sm:px-6 py-2.5 sm:py-3.5 min-h-[50px] md:min-h-[69px] grid grid-cols-[1fr_60px_60px_56px] md:grid-cols-[1fr_180px_160px_140px] gap-1.5 md:gap-4 items-center"
     >
       {/* Offers Title */}
-      <span
-        style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}
-        className={`${isDarkMode ? 'text-white' : 'text-[#1e293b]'} leading-tight break-words line-clamp-2 text-[10px] md:text-[16px] md:leading-[26px]`}
-        title={offer.title}
-      >
-        {offer.title}
-      </span>
+      <div className="flex items-center gap-1.5 md:gap-3 min-w-0">
+        <OfferThumb item={offer} title={offer.title} />
+        <span
+          style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}
+          className={`${isDarkMode ? 'text-white' : 'text-[#1e293b]'} leading-tight break-words line-clamp-2 text-[10px] md:text-[16px] md:leading-[26px]`}
+          title={offer.title}
+        >
+          {offer.title}
+        </span>
+      </div>
 
       {/* Started On */}
       <span
@@ -2764,6 +2770,8 @@ const Profile = () => {
             title: o.title,
             rewardAmount: o.rewardAmount,
             completedAt: o.updatedAt,
+            coverImage: o.coverImage,
+            icon: o.icon,
             source: 'custom',
           }));
 
@@ -2774,6 +2782,8 @@ const Profile = () => {
             title: getTransactionText(tx) || tx.description || 'Offer Reward',
             rewardAmount: tx.amount,
             completedAt: tx.createdAt,
+            coverImage: walletData.offerImages?.[tx.sourceId],
+            metadata: tx.metadata,
             source: 'offerwall',
           }));
 
@@ -2804,6 +2814,7 @@ const Profile = () => {
 
   // Held Offers
   const [heldOffers, setHeldOffers] = useState([]);
+  const [heldImages, setHeldImages] = useState({});
   const [loadingHolds, setLoadingHolds] = useState(false);
 
   const fetchHeldOffers = async () => {
@@ -2814,6 +2825,7 @@ const Profile = () => {
       const res = await fetch(`${API}/wallet/pending-earnings`, { headers: { Authorization: `Bearer ${freshToken}` } });
       const data = await res.json();
       if (data.success) {
+        setHeldImages(data.offerImages || {});
         setHeldOffers(data.regularHolds);
       }
     } catch (err) {
@@ -3437,12 +3449,15 @@ const Profile = () => {
                                   }}
                                   className="px-1.5 sm:px-6 py-2.5 sm:py-3.5 min-h-[50px] md:min-h-[69px] grid grid-cols-[1fr_75px_65px] md:grid-cols-[1fr_180px_150px] gap-1.5 md:gap-4 items-center"
                                 >
-                                  <span
-                                    style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}
-                                    className={`${isDarkMode ? 'text-white' : 'text-[#1e293b]'} leading-tight break-words line-clamp-2 text-[10px] md:text-[16px] md:leading-[26px]`}
-                                  >
-                                    {offer.title}
-                                  </span>
+                                  <div className="flex items-center gap-1.5 md:gap-3 min-w-0">
+                                    <OfferThumb item={offer} title={offer.title} />
+                                    <span
+                                      style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}
+                                      className={`${isDarkMode ? 'text-white' : 'text-[#1e293b]'} leading-tight break-words line-clamp-2 text-[10px] md:text-[16px] md:leading-[26px]`}
+                                    >
+                                      {offer.title}
+                                    </span>
+                                  </div>
                                   <span
                                     style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}
                                     className={`${isDarkMode ? 'text-slate-300' : 'text-[#1e293b]'} text-[10px] md:text-[16px] leading-tight md:leading-[26px]`}
@@ -3522,12 +3537,15 @@ const Profile = () => {
                                     }}
                                     className="px-1.5 sm:px-6 py-2.5 sm:py-3.5 min-h-[50px] md:min-h-[69px] grid grid-cols-[1fr_58px_56px_42px_45px] md:grid-cols-[1fr_140px_130px_130px_130px] gap-1 md:gap-4 items-center"
                                   >
-                                    <span
-                                      style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}
-                                      className={`${isDarkMode ? 'text-white' : 'text-[#1e293b]'} leading-tight break-words line-clamp-2 text-[10px] md:text-[16px] md:leading-[26px]`}
-                                    >
-                                      {offer.description}
-                                    </span>
+                                    <div className="flex items-center gap-1.5 md:gap-3 min-w-0">
+                                      <OfferThumb item={offer} title={offer.description} images={heldImages} />
+                                      <span
+                                        style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}
+                                        className={`${isDarkMode ? 'text-white' : 'text-[#1e293b]'} leading-tight break-words line-clamp-2 text-[10px] md:text-[16px] md:leading-[26px]`}
+                                      >
+                                        {offer.description}
+                                      </span>
+                                    </div>
                                     <span
                                       style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}
                                       className={`${isDarkMode ? 'text-slate-300' : 'text-[#1e293b]'} text-[10px] md:text-[16px] leading-tight md:leading-[26px]`}
@@ -3632,13 +3650,16 @@ const Profile = () => {
                                   >
                                     {typeLabel}
                                   </span>
-                                  <span
-                                    style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}
-                                    className={`${isDarkMode ? 'text-white' : 'text-[#1e293b]'} text-[9.5px] md:text-[16px] leading-[13px] md:leading-[26px] line-clamp-2 pr-0.5`}
-                                    title={transactionDescription}
-                                  >
-                                    {transactionDescription}
-                                  </span>
+                                  <div className="flex items-center gap-1.5 md:gap-3 min-w-0">
+                                    <OfferThumb item={tx} title={transactionDescription} images={txHistory.offerImages} />
+                                    <span
+                                      style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}
+                                      className={`${isDarkMode ? 'text-white' : 'text-[#1e293b]'} text-[9.5px] md:text-[16px] leading-[13px] md:leading-[26px] line-clamp-2 pr-0.5`}
+                                      title={transactionDescription}
+                                    >
+                                      {transactionDescription}
+                                    </span>
+                                  </div>
                                   <div
                                     style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 600, color: 'rgba(190, 146, 0, 1)' }}
                                     className="flex items-center gap-0.5 md:gap-1.5 text-[9.5px] md:text-[16px]"
@@ -3721,12 +3742,15 @@ const Profile = () => {
                                 }}
                                 className="px-1.5 sm:px-6 py-2.5 sm:py-3.5 min-h-[50px] md:min-h-[69px] grid grid-cols-[1fr_75px_65px] md:grid-cols-[1fr_180px_150px] gap-1.5 md:gap-4 items-center"
                               >
-                                <span
-                                  style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}
-                                  className={`${isDarkMode ? 'text-white' : 'text-[#1e293b]'} leading-tight break-words line-clamp-2 text-[10px] md:text-[16px] md:leading-[26px]`}
-                                >
-                                  {getTransactionText(tx) || tx.description}
-                                </span>
+                                <div className="flex items-center gap-1.5 md:gap-3 min-w-0">
+                                  <OfferThumb item={tx} title={getTransactionText(tx) || tx.description} images={chargebacks.offerImages} />
+                                  <span
+                                    style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}
+                                    className={`${isDarkMode ? 'text-white' : 'text-[#1e293b]'} leading-tight break-words line-clamp-2 text-[10px] md:text-[16px] md:leading-[26px]`}
+                                  >
+                                    {getTransactionText(tx) || tx.description}
+                                  </span>
+                                </div>
                                 <span
                                   style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 500 }}
                                   className={`${isDarkMode ? 'text-slate-300' : 'text-[#1e293b]'} text-[10px] md:text-[16px] leading-tight md:leading-[26px]`}
