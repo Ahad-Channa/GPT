@@ -5,7 +5,7 @@ Read this first, then continue. **Last updated 2026-12-09 (evening): start with 
 ## START HERE (2026-12-11 evening; replaces the older lists below where they differ)
 
 ### State
-- `merge-main-test` = `92bd179` (pushed). `main` = `840972d` (= live): nothing newer is live.
+- `merge-main-test` = `3e1e74e` (pushed). `main` = `840972d` (= live): nothing newer is live.
 - Done on 2026-12-11, details in the sections below: pack page banner and spacing (`488ca93`), landing payout pictures (`4ae6002`), album world tabs slide (`694fe9e`), pack/album/spin design from TaskMint (`3cdfb1b`), offer pictures in history lists (`92bd179`).
 - Staging: `488ca93` is deployed. Newer commits are **not reported as deployed** (needs `git pull`, backend restart, `npm install` + build, frontend restart).
 
@@ -35,6 +35,13 @@ Advice to the user: recommend admin approval at first (wrong or fraudulent autom
 - Code: `merge-main-test` = `d5573db` (pushed). Worktree `GPT-merge-test`. This is what staging runs.
 - `main` = `840972d` (= live). Everything after it (TheoremReach, CPX, Earn page gap and counter, sticky header) is **not live**.
 - This file lives on `delivery-postback-clean` (`GPT-main` folder).
+
+### 2026-12-11 (later): "G" instead of a picture (`3e1e74e`), payout price asked
+- Harun (screenshot of Completed Offers): wants the payout price first ("the other one does it for free because it is part of his task", does not want to spend unnecessary money); the pictures are only the first letter; asks why other offerwalls show only the offerwall's picture, and thinks other sites show the offer's picture (not sure).
+- Cause of the "G": Goodpicks rewards are stored with provider id `direct`, which had no logo. Fixed in `OfferThumb.jsx`: offer picture, else Goodpicks logo. Frontend 116 / 111 / 5 (known), build ok. Needs a staging frontend rebuild.
+- Staging backend already returns `offerImages` (checked on the public profile endpoint). Whether the Goodpicks test offers have a picture uploaded in admin is **not checked**.
+- Other offerwalls: we receive no picture from them. Getting pictures through their APIs is not checked per provider and would be a separate task.
+- German reply drafted (with a price; not recorded here). Not known whether sent.
 
 ### 2026-12-11: offer pictures in history lists (`92bd179`)
 - Harun: show the offer's picture before its name in all offer/transaction lists (profile tabs and profile popup).
