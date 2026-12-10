@@ -36,6 +36,12 @@ Advice to the user: recommend admin approval at first (wrong or fraudulent autom
 - `main` = `840972d` (= live). Everything after it (TheoremReach, CPX, Earn page gap and counter, sticky header) is **not live**.
 - This file lives on `delivery-postback-clean` (`GPT-main` folder).
 
+### 2026-12-11 (night): album prize questions and simulation
+- Harun: pack opening still went quickly; Tremendous by API is no big job; test CPX his way (we tell him when credit and chargeback arrive), a new user would only delay. Asks where users claim the $250; wants a test of how many finish the album with what turnover; would raise the prize to $999 if the average of $8k holds.
+- No claim button: the prize is credited automatically on completion (hold rules apply). Prize is an admin setting, no code needed for $999.
+- Simulation (20,000 users, default odds 78.5/20/1.5): mean $8,013 of offer earnings, median $7,525; complete by $3k 0.3%, $5k 11%, $8k 57%, $10k 80%, $15k 98%; lowest $2,125.
+- **CPX needs no password** (corrects the note below): the server can build the signed wall link for the test user id with `buildCpxWallUrl` (run in `backend` on staging); open it, do a test survey, check Admin > Postback Logs. Not tried yet; how to trigger a test chargeback is not known (CPX guide not read).
+
 ### 2026-12-11 (night): Harun on payouts and the CPX test account
 - **Payouts:** Harun declined our offer and does it with the other developer. He thinks it is a very basic task, that things are presented as more complicated than they are, and that pack opening was finished quickly too. German replies with a technical overview of the pack work were drafted; not known whether sent. If the other developer builds payouts, they should start from the current `merge-main-test`.
 - **CPX test:** Harun asks why we need access to the test account (he can look whether a credit arrives). He does not have the password and did not save it; the email address `dssdfsdf@gmx.de` is invented, so "forgot password" cannot work.
