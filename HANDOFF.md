@@ -35,6 +35,11 @@ Open the link (Chrome), do a test survey, check Admin > Postback Logs and that u
 - Result (exact calculation, matches the simulation), chance that at least 1 of 10 users finishes: $1k about 1 in 148 million, $2k 1 in 3,650, $3k 2.4%, $4k 24%, $5k 68%. No setting change needed.
 - German PDF report made for him: `C:\Users\farru\Documents\TaskMint-Album-Bericht.pdf` (on the user’s PC, not in the repo). Not known whether sent.
 
+### 4c. Harun: the user should claim the prize himself (2026-12-11 night)
+- "It would be better if the user could claim the reward instead of getting it automatically, it feels better."
+- **Not built.** Today the prize is paid when the last card is drawn. Change: completing the album only marks it, a button in the album/pack page claims it once (server-checked, same hold rules). About half a day with tests. Whether it is extra to the agreed work is the user’s decision.
+- The user tells Harun the report comes in the morning (the PDF is ready).
+
 ### 5. Also still open (after the above)
 Affiliate hold follows the source earning; one admin list for all submitted proofs; ArcScale Media offerwall (needs postback documentation).
 
