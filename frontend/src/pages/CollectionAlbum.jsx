@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../components/layout/DashboardLayout';
+import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import {
   CARDS, RARITIES, RARITY_TOTALS, WORLDS, WORLD_BY_ID, WorldIcon, cardImage, collectionRequest, formatCoins,
@@ -10,6 +11,7 @@ import useDragScroll from '../hooks/useDragScroll';
 import './CollectionGenerated.css';
 import './Collection.css';
 
+const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const REFRESH_MS = 15000;
 const LOCK = (
   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
@@ -17,7 +19,7 @@ const LOCK = (
 
 export default function CollectionAlbum() {
   const { t, i18n } = useTranslation();
-  const { currentUser } = useAuth();
+  const { currentUser, mongoUser, setMongoUser } = useAuth();
   const language = i18n.resolvedLanguage || i18n.language || 'en';
 
   const [status, setStatus] = useState(null);
@@ -65,6 +67,27 @@ export default function CollectionAlbum() {
   const owned = (id) => counts.has(id);
   const ownedIn = (worldId) => CARDS.filter((card) => card.world === worldId && owned(card.id)).length;
   const ownedOf = (rarity) => CARDS.filter((card) => (!rarity || card.rarity === rarity) && owned(card.id)).length;
+
+  const [savingPicture, setSavingPicture] = useState(false);
+  const isPicture = (id) => mongoUser?.avatarUrl === cardImage(id, 440);
+  const savePicture = async (avatarUrl) => {
+    setSavingPicture(true);
+    try {
+      const res = await fetch(`${API}/auth/profile`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${await currentUser.getIdToken()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ avatarUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setMongoUser(data.user);
+      toast.success(t('collection.pictureSaved'));
+    } catch (err) {
+      console.error('[Album] picture failed:', err);
+      toast.error(t('collection.pictureFailed'));
+    }
+    setSavingPicture(false);
+  };
 
   const sections = useMemo(() => {
     const list = world === 'all' ? WORLDS : [WORLD_BY_ID[world]];
@@ -228,6 +251,14 @@ export default function CollectionAlbum() {
               <div className="lb-info">
                 <span className={`r-chip r-${lightbox.rarity}`}>{rarityName(lightbox.rarity)}</span>
                 <div className="w">{WORLD_BY_ID[lightbox.world].name}</div>
+                <button
+                  type="button"
+                  className="tm-btn gold"
+                  disabled={savingPicture}
+                  onClick={() => savePicture(isPicture(lightbox.id) ? '' : cardImage(lightbox.id, 440))}
+                >
+                  {isPicture(lightbox.id) ? t('collection.removePicture') : t('collection.useAsPicture')}
+                </button>
               </div>
             </div>
           </div>

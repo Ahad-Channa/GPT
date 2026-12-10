@@ -27,6 +27,13 @@ const CARDS_BY_RARITY = Object.freeze(Object.fromEntries(
 ));
 const TOTAL_CARDS = CARDS.length;
 
+// A card can be used as profile picture; these are the only pictures there are.
+const cardAvatarUrl = (cardId) => `/collection/img/440/${cardId}.webp`;
+const cardIdFromAvatarUrl = (url) => {
+  const match = /^\/collection\/img\/440\/([\w-]+)\.webp$/.exec(typeof url === 'string' ? url : '');
+  return match && CARD_IDS.has(match[1]) ? match[1] : null;
+};
+
 const validateCollectionOdds = (odds) => {
   if (!odds || typeof odds !== 'object') return 'The probabilities for common, rare and super are required.';
   for (const rarity of RARITIES) {
@@ -124,6 +131,8 @@ module.exports = {
   TOTAL_CARDS,
   WORLDS,
   averageCostToCompleteCoins,
+  cardAvatarUrl,
+  cardIdFromAvatarUrl,
   drawCard,
   expectedCardsToComplete,
   pickRarity,

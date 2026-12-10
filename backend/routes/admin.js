@@ -54,8 +54,6 @@ const {
   getEarningHoldDecision,
 } = require('../utils/earningTypes');
 const AdminNotification = require('../models/AdminNotification');
-const Avatar = require('../models/Avatar');
-const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const { validateProviderAdapterKey } = require('../services/tracking/providerAdapterRegistry');
@@ -596,20 +594,6 @@ const serializeConversionAdmin = (conversion) => {
   };
 };
 
-// Configure multer for Avatar uploads
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    const dir = path.join(__dirname, '../../frontend/public/avatars');
-    if (!fs.existsSync(dir)){
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    cb(null, dir);
-  },
-  filename: function (req, file, cb) {
-    cb(null, Date.now() + '-' + file.originalname.replace(/[^a-zA-Z0-9.]/g, ''));
-  }
-});
-const upload = multer({ storage: storage });
 // === ADMIN ROUTES ENTRY POINT ===
 router.use(verifyToken, requireAdmin);
 
@@ -4210,124 +4194,6 @@ router.post('/proofs/:type/:id/:action', requirePermission('manage_offerwalls'),
   }
 });
 
-// ==========================================
-// AVATAR MANAGEMENT
-// ==========================================
-
-// Get all avatars
-router.get('/avatars', requirePermission('manage_users'), async (req, res) => {
-  try {
-    const avatars = await Avatar.find().sort({ createdAt: -1 });
-    
-    // Calculate total coins earned from avatar purchases
-    const earningsAggr = await Transaction.aggregate([
-      { $match: { transactionType: 'admin_adjustment', description: { $regex: /^Avatar Purchase:/ } } },
-      { $group: { _id: null, total: { $sum: '$amount' } } }
-    ]);
-    const totalCoinsEarned = earningsAggr.length > 0 ? Math.abs(earningsAggr[0].total) : 0;
-
-    res.json({ success: true, avatars, totalCoinsEarned });
-  } catch (error) {
-    console.error('[/api/admin/avatars GET] Error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch avatars' });
-  }
-});
-
-// Create new avatar
-router.post('/avatars', requirePermission('manage_users'), upload.single('image'), async (req, res) => {
-  try {
-    const { name, isPremium, price, quantity, description, rarity } = req.body;
-    let url = req.body.url;
-
-    if (req.file) {
-      url = `/avatars/${req.file.filename}`;
-    }
-
-    if (!url) {
-      return res.status(400).json({ success: false, error: 'Image file or URL is required' });
-    }
-
-    let parsedQuantity = null;
-    if (quantity !== undefined && quantity !== null && quantity !== '' && quantity !== 'null') {
-      parsedQuantity = Number(quantity);
-    }
-
-    const avatar = new Avatar({
-      name: name || 'Unnamed Avatar',
-      url,
-      isPremium: isPremium === 'true' || isPremium === true,
-      price: Number(price) || 0,
-      quantity: parsedQuantity,
-      description: description || '',
-      rarity: rarity || ''
-    });
-
-    await avatar.save();
-    res.json({ success: true, avatar });
-  } catch (error) {
-    console.error('[/api/admin/avatars POST] Error:', error);
-    res.status(500).json({ success: false, error: 'Failed to create avatar' });
-  }
-});
-
-// Update avatar
-router.put('/avatars/:id', requirePermission('manage_users'), upload.single('image'), async (req, res) => {
-  try {
-    const { name, isPremium, price, quantity, description, rarity } = req.body;
-    const avatar = await Avatar.findById(req.params.id);
-    
-    if (!avatar) {
-      return res.status(404).json({ success: false, error: 'Avatar not found' });
-    }
-
-    if (name) avatar.name = name;
-    if (isPremium !== undefined) avatar.isPremium = isPremium === 'true' || isPremium === true;
-    if (price !== undefined) avatar.price = Number(price);
-    if (description !== undefined) avatar.description = description;
-    if (rarity !== undefined) avatar.rarity = rarity;
-    
-    if (quantity !== undefined) {
-      if (quantity === null || quantity === '' || quantity === 'null') {
-        avatar.quantity = null;
-      } else {
-        avatar.quantity = Number(quantity);
-      }
-    }
-    
-    if (req.file) {
-      avatar.url = `/avatars/${req.file.filename}`;
-    } else if (req.body.url) {
-      avatar.url = req.body.url;
-    }
-
-    await avatar.save();
-    res.json({ success: true, avatar });
-  } catch (error) {
-    console.error('[/api/admin/avatars PUT] Error:', error);
-    res.status(500).json({ success: false, error: 'Failed to update avatar' });
-  }
-});
-
-// Delete avatar
-router.delete('/avatars/:id', requirePermission('manage_users'), async (req, res) => {
-  try {
-    const avatar = await Avatar.findByIdAndDelete(req.params.id);
-    if (!avatar) {
-      return res.status(404).json({ success: false, error: 'Avatar not found' });
-    }
-    // Optionally delete the file if it's local
-    if (avatar.url.startsWith('/avatars/')) {
-      const filePath = path.join(__dirname, '../../frontend/public', avatar.url);
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
-      }
-    }
-    res.json({ success: true, message: 'Avatar deleted successfully' });
-  } catch (error) {
-    console.error('[/api/admin/avatars DELETE] Error:', error);
-    res.status(500).json({ success: false, error: 'Failed to delete avatar' });
-  }
-});
 // ─────────────────────────────────────────────────────────────────────────────
 // DIRECT OFFERS (S2S Postback System)
 // ─────────────────────────────────────────────────────────────────────────────

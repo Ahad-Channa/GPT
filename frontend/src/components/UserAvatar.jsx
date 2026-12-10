@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { cardPicture } from '../utils/avatar';
 
 // Harmonious, modern color palette for default letter avatars
 const AVATAR_COLORS = [
@@ -23,11 +24,6 @@ export const getAvatarColor = (name = '') => {
   return AVATAR_COLORS[index];
 };
 
-const isGooglePhoto = (url) => {
-  if (!url || typeof url !== 'string') return false;
-  return url.includes('googleusercontent.com') || url.includes('ggpht.com') || url.includes('google.com');
-};
-
 export default function UserAvatar({
   user,
   avatarUrl: explicitAvatarUrl,
@@ -40,18 +36,8 @@ export default function UserAvatar({
 }) {
   const [imgError, setImgError] = useState(false);
 
-  // Extract avatar URL (ignore Google profile photos)
-  const rawUrl =
-    explicitAvatarUrl ||
-    (typeof user === 'object'
-      ? user?.avatarUrl || user?.avatar || user?.photoURL || user?.photo
-      : null);
-  const hasCustomAvatar =
-    rawUrl &&
-    typeof rawUrl === 'string' &&
-    rawUrl.trim().length > 0 &&
-    !isGooglePhoto(rawUrl) &&
-    !rawUrl.includes('dicebear.com');
+  const rawUrl = cardPicture(explicitAvatarUrl || (typeof user === 'object' ? user?.avatarUrl : ''));
+  const hasCustomAvatar = Boolean(rawUrl);
 
   // Extract display name / initial letter
   const name =

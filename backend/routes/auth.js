@@ -10,7 +10,8 @@ const { fraudCheck, getClientIp } = require('../middlewares/fraudCheck');
 const notify = require('../utils/notify');
 const { notifyAdmins } = require('../utils/adminNotify');
 const { enforceMultiAccountCheck } = require('../utils/fraudMultiAccount');
-const Avatar = require('../models/Avatar');
+const CollectionAccount = require('../models/CollectionAccount');
+const { cardIdFromAvatarUrl } = require('../utils/collection');
 
 /**
  * Generates a unique 8-character alphanumeric referral code.
@@ -329,13 +330,15 @@ router.put('/profile', verifyToken, async (req, res) => {
       }
       updateFields.displayName = displayName;
     }
-    if (avatarUrl) {
-      const avatarDoc = await Avatar.findOne({ url: avatarUrl });
-      if (avatarDoc && avatarDoc.isPremium) {
-        const currentUser = await User.findOne({ firebaseUid: req.user.uid });
-        if (!currentUser || !currentUser.unlockedAvatars || !currentUser.unlockedAvatars.includes(avatarDoc._id)) {
-          return res.status(403).json({ success: false, error: 'You do not own this premium avatar.' });
-        }
+    // Only an owned card can be the picture; '' goes back to the first letter.
+    if (avatarUrl === '') {
+      updateFields.avatarUrl = '';
+    } else if (avatarUrl !== undefined) {
+      const cardId = cardIdFromAvatarUrl(avatarUrl);
+      const currentUser = cardId && await User.findOne({ firebaseUid: req.user.uid });
+      const owned = currentUser && await CollectionAccount.exists({ userId: currentUser._id, 'cards.cardId': cardId });
+      if (!owned) {
+        return res.status(403).json({ success: false, error: 'You do not own this card.' });
       }
       updateFields.avatarUrl = avatarUrl;
     }

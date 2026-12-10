@@ -1498,6 +1498,10 @@
     "expiring_other": "Spiny wygasające {{date}}: {{count}}."
   },
   "collection": {
+    "useAsPicture": "Ustaw jako zdjęcie profilowe",
+    "removePicture": "Usuń zdjęcie profilowe",
+    "pictureSaved": "Zapisano zdjęcie profilowe",
+    "pictureFailed": "Nie udało się zapisać zdjęcia profilowego",
     "common": "Zwykła",
     "rare": "Rzadka",
     "super": "Super rzadka",

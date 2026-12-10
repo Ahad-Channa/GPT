@@ -1083,6 +1083,10 @@
     "expiring_other": "{{date}} کو ختم ہونے والے سپن: {{count}}"
   },
   "collection": {
+    "useAsPicture": "پروفائل تصویر بنائیں",
+    "removePicture": "پروفائل تصویر ہٹائیں",
+    "pictureSaved": "پروفائل تصویر محفوظ ہو گئی",
+    "pictureFailed": "پروفائل تصویر محفوظ نہیں ہو سکی",
     "common": "عام",
     "rare": "نایاب",
     "super": "انتہائی نایاب",

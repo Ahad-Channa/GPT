@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { cardPicture } from '../../utils/avatar';
 import io from 'socket.io-client';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
@@ -12,7 +13,7 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const SOCKET_URL = API.replace(/\/api\/?$/, '');
 
 /* ─── helpers ─────────────────────────────── */
-const getAvatar = (user) => user?.avatarUrl || null;
+const getAvatar = (user) => cardPicture(user?.avatarUrl) || null;
 
 const AvatarCircle = ({ user, size = 32 }) => {
   const src = getAvatar(user);

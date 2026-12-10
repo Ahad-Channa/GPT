@@ -1084,6 +1084,10 @@
     "expiring_other": "{{count}} spins expire on {{date}}."
   },
   "collection": {
+    "useAsPicture": "Use as profile picture",
+    "removePicture": "Remove profile picture",
+    "pictureSaved": "Profile picture saved",
+    "pictureFailed": "Could not save the profile picture",
     "common": "Common",
     "rare": "Rare",
     "super": "Super Rare",

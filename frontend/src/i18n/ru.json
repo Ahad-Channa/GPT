@@ -1087,6 +1087,10 @@
     "expiring_other": "Спинов сгорит {{date}}: {{count}}."
   },
   "collection": {
+    "useAsPicture": "Сделать фото профиля",
+    "removePicture": "Убрать фото профиля",
+    "pictureSaved": "Фото профиля сохранено",
+    "pictureFailed": "Не удалось сохранить фото профиля",
     "common": "Обычная",
     "rare": "Редкая",
     "super": "Супер редкая",

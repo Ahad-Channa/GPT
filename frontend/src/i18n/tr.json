@@ -1545,6 +1545,10 @@
     "expiring_other": "{{count}} çevirme hakkı {{date}} tarihinde sona erer."
   },
   "collection": {
+    "useAsPicture": "Profil resmi yap",
+    "removePicture": "Profil resmini kaldır",
+    "pictureSaved": "Profil resmi kaydedildi",
+    "pictureFailed": "Profil resmi kaydedilemedi",
     "common": "Yaygın",
     "rare": "Nadir",
     "super": "Süper nadir",

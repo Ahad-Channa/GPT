@@ -1085,6 +1085,10 @@
     "expiring_other": "{{count}} giros caducan el {{date}}."
   },
   "collection": {
+    "useAsPicture": "Usar como foto de perfil",
+    "removePicture": "Quitar foto de perfil",
+    "pictureSaved": "Foto de perfil guardada",
+    "pictureFailed": "No se pudo guardar la foto de perfil",
     "common": "Común",
     "rare": "Rara",
     "super": "Súper rara",

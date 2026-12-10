@@ -37,7 +37,6 @@ import AdminProviders from './pages/admin/AdminProviders';
 import AdminConversions from './pages/admin/AdminConversions';
 import AdminPostbackLogs from './pages/admin/AdminPostbackLogs';
 import AdminLeaderboard from './pages/admin/AdminLeaderboard';
-import AdminAvatars from './pages/admin/AdminAvatars';
 import AdminChat from './pages/admin/AdminChat';
 import AdminSupport from './pages/admin/AdminSupport';
 import AdminVip from './pages/admin/AdminVip';
@@ -325,7 +324,6 @@ function App() {
           <Route path="announcements" element={<AdminAnnouncements />} />
           <Route path="vip" element={<AdminVip />} />
 
-          <Route path="avatars" element={<AdminAvatars />} />
           <Route path="books" element={<AdminBooks />} />
           <Route path="admins" element={<AdminStaff />} />
           <Route path="withdrawals" element={<AdminWithdrawals />} />

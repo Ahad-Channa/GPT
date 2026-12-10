@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { cardPicture } from '../utils/avatar';
 import { Link, useNavigate } from 'react-router-dom';
 import { getBonusFeedDisplay, getLiveFeedDisplay, getWithdrawalFeedDisplay } from '../utils/earningDisplay';
 import { useTranslation } from 'react-i18next';
@@ -51,9 +52,8 @@ function formatTransactionRow(tx, t) {
   const rawName = isPrivate ? t('landingPage.feed.anonymous') : (tx?.userId?.displayName || t('landingPage.feed.member'));
   const initial = (rawName.trim()[0] || 'M').toUpperCase();
   const usd = (Math.abs(Number(tx?.amount) || 0) / 1000).toFixed(2);
-  // Profile picture for the circle; private users and Google photos keep the letter.
-  const picture = isPrivate ? '' : String(tx?.userId?.avatarUrl || '');
-  const avatar = /googleusercontent\.com|ggpht\.com|google\.com|dicebear\.com/.test(picture) ? '' : picture;
+  // Profile picture for the circle; private users keep the letter.
+  const avatar = isPrivate ? '' : cardPicture(tx?.userId?.avatarUrl);
 
   const methodLabels = {
     paypal: 'PayPal',

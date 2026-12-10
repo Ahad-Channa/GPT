@@ -1496,6 +1496,10 @@
     "expiring_other": "{{count}} giri scadono il {{date}}."
   },
   "collection": {
+    "useAsPicture": "Usa come immagine del profilo",
+    "removePicture": "Rimuovi immagine del profilo",
+    "pictureSaved": "Immagine del profilo salvata",
+    "pictureFailed": "Impossibile salvare l’immagine del profilo",
     "common": "Comune",
     "rare": "Rara",
     "super": "Super rara",

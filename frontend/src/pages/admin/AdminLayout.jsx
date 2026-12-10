@@ -79,7 +79,6 @@ const AdminLayout = () => {
     ...(hasPerm('manage_cash_spin') ? [{ to: '/admin/cash-spin', end: false, icon: FiGift, label: 'Cash Spin' }] : []),
     ...(hasPerm('manage_collection') ? [{ to: '/admin/collection', end: false, icon: FiLayers, label: 'Pack opening' }] : []),
     ...(isPrimaryAdmin ? [{ to: '/admin/books', end: false, icon: FiBook, label: 'Books' }] : []),
-    ...(isPrimaryAdmin ? [{ to: '/admin/avatars', end: false, icon: FiUser, label: 'Avatars' }] : []),
 
     // Chat Moderation — manage_chat perm, or primary admin
     ...(hasPerm('manage_chat') ? [{ to: '/admin/chat', end: false, icon: FiMessageSquare, label: 'Chat Moderation' }] : []),

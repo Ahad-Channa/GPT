@@ -70,7 +70,6 @@ const AvatarWithBadge = ({ user, isSupport = false, size = 40 }) => {
             src="/coins/headp.png"
             alt="Support"
             className="w-full h-full object-contain"
-            onError={(e) => { e.currentTarget.src = '/avatars/avatar1.png'; }}
           />
         </div>
       </div>

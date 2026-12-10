@@ -1083,6 +1083,10 @@
     "expiring_other": "{{count}} Spins verfallen am {{date}}."
   },
   "collection": {
+    "useAsPicture": "Als Profilbild verwenden",
+    "removePicture": "Profilbild entfernen",
+    "pictureSaved": "Profilbild gespeichert",
+    "pictureFailed": "Profilbild konnte nicht gespeichert werden",
     "common": "Common",
     "rare": "Rare",
     "super": "Super Rare",

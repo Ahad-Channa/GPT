@@ -6,7 +6,6 @@ const User = require('../models/User');
 const Transaction = require('../models/Transaction');
 const Settings = require('../models/Settings');
 const PromoCode = require('../models/PromoCode');
-const Avatar = require('../models/Avatar');
 const { verifyToken } = require('../middlewares/authMiddleware');
 const { buildTheoremReachWallUrl } = require('../services/offerwalls/theoremReach');
 const { buildCpxWallUrl } = require('../services/offerwalls/cpx');
@@ -1023,114 +1022,6 @@ router.post('/history/:id/submit-proof', verifyToken, async (req, res) => {
   } catch (error) {
     console.error('[/api/wallet/history/:id/submit-proof] Error:', error);
     res.status(500).json({ success: false, error: 'Failed to submit proof' });
-  }
-});
-
-// ==========================================
-// AVATAR SHOP
-// ==========================================
-
-// GET /api/wallet/avatars
-// Returns all avatars and sets isUnlocked flag for the user
-router.get('/avatars', verifyToken, async (req, res) => {
-  try {
-    const user = await User.findOne({ firebaseUid: req.user.uid });
-    if (!user) return res.status(404).json({ success: false, error: 'User not found' });
-
-    const avatars = await Avatar.find().sort({ createdAt: -1 });
-    const unlockedSet = new Set((user.unlockedAvatars || []).map(id => id.toString()));
-
-    const avatarsWithStatus = avatars.map(av => {
-      // Free avatars no longer auto-unlock; they must be explicitly acquired via the shop
-      const isUnlocked = unlockedSet.has(av._id.toString());
-      const obtainedAt = isUnlocked && user.avatarObtainedDates 
-        ? user.avatarObtainedDates.get(av._id.toString()) 
-        : null;
-
-      return {
-        _id: av._id,
-        name: av.name,
-        description: av.description,
-        rarity: av.rarity,
-        url: av.url,
-        isPremium: av.isPremium,
-        price: av.price,
-        quantity: av.quantity,
-        isUnlocked,
-        obtainedAt
-      };
-    });
-
-    res.json({ success: true, avatars: avatarsWithStatus });
-  } catch (error) {
-    console.error('[/api/wallet/avatars] Error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch avatars' });
-  }
-});
-
-// POST /api/wallet/avatars/buy/:id
-// Purchases a premium avatar
-router.post('/avatars/buy/:id', verifyToken, async (req, res) => {
-  try {
-    const user = await User.findOne({ firebaseUid: req.user.uid });
-    if (!user) return res.status(404).json({ success: false, error: 'User not found' });
-
-    const avatar = await Avatar.findById(req.params.id);
-    if (!avatar) return res.status(404).json({ success: false, error: 'Avatar not found' });
-
-    if (avatar.quantity !== null && avatar.quantity <= 0) {
-      return res.status(400).json({ success: false, error: 'This avatar is sold out.' });
-    }
-
-    // Check if already unlocked (uses .toString() for proper ObjectId comparison)
-    const alreadyOwned = (user.unlockedAvatars || []).some(
-      id => id.toString() === avatar._id.toString()
-    );
-    if (alreadyOwned) {
-      return res.status(400).json({ success: false, error: 'You already own this avatar.' });
-    }
-
-    // Only charge coins if the avatar is premium
-    if (avatar.isPremium && avatar.price > 0) {
-      if (user.walletBalance < avatar.price) {
-        return res.status(400).json({ success: false, error: `Insufficient coins. You need ${avatar.price} coins but have ${user.walletBalance}.` });
-      }
-      user.walletBalance -= avatar.price;
-
-      // Log transaction (avatar_purchase mapped to admin_adjustment type for schema compat)
-      await Transaction.create({
-        userId: user._id,
-        transactionType: 'admin_adjustment',
-        amount: -avatar.price,
-        status: 'completed',
-        description: `Avatar Purchase: ${avatar.name}`,
-        balanceAfter: user.walletBalance,
-        metadata: { avatarId: avatar._id, avatarName: avatar.name }
-      });
-    }
-
-    // Add to unlocked list
-    user.unlockedAvatars = user.unlockedAvatars || [];
-    user.unlockedAvatars.push(avatar._id);
-    
-    // Store obtained date
-    if (!user.avatarObtainedDates) {
-      user.avatarObtainedDates = new Map();
-    }
-    user.avatarObtainedDates.set(avatar._id.toString(), new Date());
-    
-    await user.save();
-
-    // Decrement quantity if it's not unlimited
-    if (avatar.quantity !== null) {
-      avatar.quantity -= 1;
-      await avatar.save();
-    }
-
-    res.json({ success: true, message: `Avatar "${avatar.name}" unlocked!`, walletBalance: user.walletBalance });
-  } catch (error) {
-    console.error('[/api/wallet/avatars/buy/:id] Error:', error);
-    res.status(500).json({ success: false, error: 'Failed to purchase avatar' });
   }
 });
 
