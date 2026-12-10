@@ -17,7 +17,9 @@ export default function OfferThumb({ item, title, images, className = 'w-7 h-7 m
 
   const isOffer = !item?.transactionType || OFFER_TYPES.includes(item.transactionType);
   const own = [item?.coverImage, item?.icon, images?.[item?.sourceId]].find(isImage);
-  const providerId = item?.metadata?.providerId || item?.providerId;
+  // Goodpicks rewards are stored under the internal provider id "direct".
+  const storedId = item?.metadata?.providerId || item?.providerId;
+  const providerId = storedId === 'direct' || item?.transactionType === 'direct_offer_reward' ? 'goodpicks' : storedId;
   const logo = !own && providerId ? getProviderLogo(providerId, false) : null;
   const src = own || logo || (isOffer ? null : COIN);
   const letter = String(title || item?.metadata?.offerTitle || item?.description || '?').trim().charAt(0).toUpperCase();
