@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import {
   CARDS, RARITIES, RARITY_TOTALS, WORLDS, WORLD_BY_ID, WorldIcon, cardImage, collectionRequest, formatCoins,
 } from '../utils/collection.jsx';
+import useDragScroll from '../hooks/useDragScroll';
 import './CollectionGenerated.css';
 import './Collection.css';
 
@@ -24,6 +25,7 @@ export default function CollectionAlbum() {
   const [world, setWorld] = useState('all');
   const [show, setShow] = useState('all');
   const [lightbox, setLightbox] = useState(null);
+  const worldsRef = useDragScroll();
   const [tilt, setTilt] = useState({ transform: '', mx: '50%', my: '30%' });
   const lightboxCard = useRef(null);
 
@@ -126,7 +128,7 @@ export default function CollectionAlbum() {
               </section>
 
               <div className="al-tools">
-                <div className="worlds" role="toolbar" aria-label={t('collection.worlds')}>
+                <div className="worlds" ref={worldsRef} role="toolbar" aria-label={t('collection.worlds')}>
                   <button type="button" className="wtab" aria-pressed={world === 'all'} onClick={() => setWorld('all')}>
                     {t('collection.allWorlds')} <span className="n">{total}/{status.totalCards}</span>
                   </button>

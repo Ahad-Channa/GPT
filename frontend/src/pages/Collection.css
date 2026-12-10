@@ -79,3 +79,6 @@ html.dark .tm-col .banner{background:rgb(23,26,29)}
 .tm-col .panel.buy .note{margin:8px 0 0}
 .tm-col .panel.buy>.tm-btn{margin-top:20px}
 .tm-col .panel.buy>.after{margin-top:20px}
+/* World tabs can be dragged with the mouse (hooks/useDragScroll.js). */
+.tm-col .worlds{cursor:grab;user-select:none}
+.tm-col .worlds.dragging,.tm-col .worlds.dragging .wtab{cursor:grabbing}
