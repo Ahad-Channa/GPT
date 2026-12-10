@@ -33,7 +33,7 @@ Open the link (Chrome), do a test survey, check Admin > Postback Logs and that u
 ### 4b. Harun asked for a simulation report (2026-12-11 night)
 - He wants to see how it was simulated and small user numbers: with 10 users, none should finish the album at $1-2k each; he cannot afford $999 right now.
 - Result (exact calculation, matches the simulation), chance that at least 1 of 10 users finishes: $1k about 1 in 148 million, $2k 1 in 3,650, $3k 2.4%, $4k 24%, $5k 68%. No setting change needed.
-- German PDF report made for him: `C:\Users\farru\Documents\TaskMint-Album-Bericht.pdf` (on the user’s PC, not in the repo). Not known whether sent.
+- German PDF report made for him: `C:\Users\farru\Documents\TaskMint-Album-Bericht.pdf` and in the repo at `docs/TaskMint-Album-Bericht.pdf`. Not known whether sent.
 
 ### 4c. Harun: the user should claim the prize himself (2026-12-11 night)
 - "It would be better if the user could claim the reward instead of getting it automatically, it feels better."
