@@ -46,7 +46,7 @@ const transactionSchema = new mongoose.Schema(
     // Fraud tracking / Advanced relation linking
     sourceType: {
       type: String,
-      enum: ['offer', 'direct_offer', 'referral', 'daily_bonus', 'withdrawal', 'chargeback', 'leaderboard', 'admin', 'promo', 'vip', 'mission', 'spin', 'system'],
+      enum: ['offer', 'direct_offer', 'referral', 'daily_bonus', 'withdrawal', 'chargeback', 'leaderboard', 'admin', 'promo', 'vip', 'mission', 'spin', 'collection', 'system'],
       default: null,
     },
     sourceId: {

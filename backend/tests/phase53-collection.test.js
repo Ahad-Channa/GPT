@@ -322,3 +322,12 @@ test('admin routes are guarded, the settings never include the collection, chang
   assert.doesNotMatch(user, /req\.body\./);
   assert.match(source('server.js'), /app\.use\('\/api\/collection', collectionRoutes\)/);
 });
+
+test('the album prize transaction is accepted by the Transaction model', () => {
+  const Transaction = require('../models/Transaction');
+  const error = new Transaction({
+    userId: '0123456789abcdef01234567', transactionType: 'collection_reward', sourceType: 'collection',
+    amount: 250000, balanceAfter: 0, description: 'Card Album', status: 'hold',
+  }).validateSync();
+  assert.equal(error, undefined);
+});
