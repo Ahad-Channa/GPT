@@ -20,6 +20,15 @@ Read this first, then continue. **Last updated 2026-12-09 (evening): start with 
 ### Pack opening: what is left
 Part 3 above; open-pack flow against a real MongoDB transaction; staging simulation script for the full-album prize; staging test of the opening animation and card view; Harun's answers (`startAt` = only earnings after switch-on, role request); then go-live.
 
+### Time estimate for the rest of pack opening (given to the user 2026-12-11, about 2-3 days)
+Part 3 (card as profile picture, remove Avatar Shop): 1-1.5 days. Real database test + full-album prize simulation: half a day. Staging test and fixes: half to 1 day. Plus Harun's two answers (`startAt`, role request).
+
+### Payouts (Tremendous): what to tell Harun (drafted 2026-12-11, not known whether sent)
+No price yet; ask first. German draft:
+> Wegen den Auszahlungen: Ich kann das mit Tremendous machen. Damit ich dir einen fairen Preis und eine Zeit nennen kann, brauche ich kurz: 1. Was hat der andere Entwickler schon gemacht? Auf GitHub sehe ich noch keinen Code dafür. 2. Hast du schon einen Tremendous Account? Ich brauche einen Test (Sandbox) API Key. 3. Welche Auszahlungen sollen über Tremendous laufen: PayPal, Gutscheine, Bank? Litecoin geht darüber vermutlich nicht und bleibt dann wie bisher. 4. Soll jede Auszahlung erst von dir im Admin bestätigt werden, oder bis zu einem Betrag automatisch rausgehen? Danach sage ich dir den Preis.
+
+Advice to the user: recommend admin approval at first (wrong or fraudulent automatic payouts cannot be taken back). To check before building: what Tremendous supports (crypto is probably not included). Existing withdrawals (PayPal, Litecoin, gift card, book) are handled manually by the admin.
+
 ## START HERE (2026-12-10)
 
 ### Branches
