@@ -5,7 +5,7 @@ Read this first, then continue. **Last updated 2026-12-09 (evening): start with 
 ## START HERE (2026-12-11 evening; replaces the older lists below where they differ)
 
 ### State
-- `merge-main-test` = `d8a2299` (pushed). `main` = `840972d` (= live): nothing newer is live.
+- `merge-main-test` = `6431092` (pushed). `main` = `840972d` (= live): nothing newer is live.
 - Done on 2026-12-11, details in the sections below: pack page banner and spacing (`488ca93`), landing payout pictures (`4ae6002`), album world tabs slide (`694fe9e`), pack/album/spin design from TaskMint (`3cdfb1b`), offer pictures in history lists (`92bd179`).
 - Staging: `488ca93` is deployed. Newer commits are **not reported as deployed** (needs `git pull`, backend restart, `npm install` + build, frontend restart).
 
@@ -35,6 +35,11 @@ Advice to the user: recommend admin approval at first (wrong or fraudulent autom
 - Code: `merge-main-test` = `d5573db` (pushed). Worktree `GPT-merge-test`. This is what staging runs.
 - `main` = `840972d` (= live). Everything after it (TheoremReach, CPX, Earn page gap and counter, sticky header) is **not live**.
 - This file lives on `delivery-postback-clean` (`GPT-main` folder).
+
+### 2026-12-11 (night): phase 2 done (`6431092`)
+- **Bug found and fixed:** the album prize could never be saved (`sourceType: collection` missing in the Transaction model); unit tests did not catch it.
+- `node scripts/check-collection-db.js` runs on a real MongoDB in its own temporary database `taskmint-packtest` (dropped afterwards): 6 of 6 pass (packs, parallel opening, chargeback, prize paid once). Backend 712 / 708 / 4 (known).
+- Phase 3 on staging: `git pull`, backend restart, frontend rebuild, enable pack opening in admin. To see the album prize: `cd backend && node scripts/fill-album.js <test email>` (shows only), add `--confirm` (replaces that user’s cards, adds 1 pack; **staging only**, pays the prize to the wallet or on hold).
 
 ### 2026-12-11 (night): pack part 3 built (`d8a2299`); plan in 3 phases
 - Phases told to the user: 1. card as profile picture + remove Avatar Shop (done); 2. real database pack-opening test + full-album prize simulation; 3. staging test/fixes, Harun’s answers (`startAt`, role request), then go-live (only on the user’s explicit order).
