@@ -9,6 +9,11 @@ Read this first, then continue. **Last updated 2026-12-09 (evening): start with 
 - `main` = `840972d` (= live). Everything after it (TheoremReach, CPX, Earn page gap and counter, sticky header) is **not live**.
 - This file lives on `delivery-postback-clean` (`GPT-main` folder).
 
+### 2026-12-11: landing page payout pictures (`4ae6002`) and more from Harun
+- Harun: show profile pictures in "Recent payouts" on the landing page. Done in `pages/Landing.jsx`; private users, Google photos and broken images keep the letter. Frontend 116 / 111 / 5 (known), build ok. Needs a frontend rebuild on staging.
+- Harun also wrote: do not forget to test CPX and add the new offerwall (ArcScale); remove the whole old profile picture system (part 3 of the pack plan, not started).
+- `488ca93` (pack page fix) is deployed on staging (user's screenshot).
+
 ### 2026-12-11: Harun's first feedback on the pack page (`488ca93`)
 - Harun (with a screenshot, so the page is visible to him somewhere): cream banner must run across the whole page like elsewhere; text spacing uneven.
 - Fixed: pack and album pages use `DashboardLayout fullWidth`; even spacing in the pack side panel (`pages/Collection.css`). Checked in headless Edge with a fake login (1440 and 390 px). Frontend 116 / 111 / 5 (known), build ok.
