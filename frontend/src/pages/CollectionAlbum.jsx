@@ -96,7 +96,7 @@ export default function CollectionAlbum() {
   );
 
   return (
-    <DashboardLayout>
+    <DashboardLayout fullWidth>
       <div className="tm-col tm-col-page">
         <div className="banner">
           <div className="wrap">

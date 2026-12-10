@@ -400,7 +400,7 @@ export default function CollectionPack() {
   if (status && status.enabled === false) return <Navigate to="/dashboard/earn" replace />;
 
   return (
-    <DashboardLayout>
+    <DashboardLayout fullWidth>
       <div className="tm-col tm-col-page">
         <div className="banner">
           <div className="wrap">

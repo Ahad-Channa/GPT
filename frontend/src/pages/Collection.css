@@ -27,7 +27,7 @@ html.dark .tm-col{
 /* ===== Page frame (as on the VIP / Cash Spin page) ===== */
 .tm-col.tm-col-page{width:100%;min-height:100vh;background:#FAFAFA;padding-bottom:64px}
 html.dark .tm-col.tm-col-page{background:rgb(12,14,17)}
-.tm-col .wrap{width:100%;max-width:1328px;margin:0 auto;padding:0 8px}
+.tm-col .wrap{width:100%;max-width:1328px;margin:0 auto;padding:0 16px}
 .tm-col .banner{background:rgb(249,247,241);padding:24px 0}
 html.dark .tm-col .banner{background:rgb(23,26,29)}
 .tm-col .title-row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 32px}
@@ -40,7 +40,6 @@ html.dark .tm-col .banner{background:rgb(23,26,29)}
   .tm-col .banner{padding:40px 0}
   .tm-col h1{font-size:27px}
   .tm-col .sub{font-size:14px}
-  .tm-col .wrap{padding:0 16px}
 }
 @media (min-width:768px){.tm-col .wrap{padding:0 32px}}
 @media (min-width:1024px){.tm-col .wrap{padding:0}}
@@ -72,3 +71,11 @@ html.dark .tm-col .banner{background:rgb(23,26,29)}
 .tm-col .pack-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#E2C48C);border-radius:inherit}
 .tm-col .note{margin-top:8px;font-size:13px;color:var(--muted)}
 .tm-col .prize-note{margin:0 0 12px;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);background:var(--accent-soft);font-size:14px}
+/* Even spacing in the pack side panel. The extra .panel beats the designer rules
+   (negative margin on .earn, zero margin on every panel paragraph). */
+.tm-col .panel.buy .pack-count{margin:18px 0 0}
+.tm-col .panel.buy .pack-bar{margin:12px 0 0}
+.tm-col .panel.buy .earn{margin:10px 0 0!important}
+.tm-col .panel.buy .note{margin:8px 0 0}
+.tm-col .panel.buy>.tm-btn{margin-top:20px}
+.tm-col .panel.buy>.after{margin-top:20px}
