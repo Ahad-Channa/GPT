@@ -51,6 +51,9 @@ function formatTransactionRow(tx, t) {
   const rawName = isPrivate ? t('landingPage.feed.anonymous') : (tx?.userId?.displayName || t('landingPage.feed.member'));
   const initial = (rawName.trim()[0] || 'M').toUpperCase();
   const usd = (Math.abs(Number(tx?.amount) || 0) / 1000).toFixed(2);
+  // Profile picture for the circle; private users and Google photos keep the letter.
+  const picture = isPrivate ? '' : String(tx?.userId?.avatarUrl || '');
+  const avatar = /googleusercontent\.com|ggpht\.com|google\.com|dicebear\.com/.test(picture) ? '' : picture;
 
   const methodLabels = {
     paypal: 'PayPal',
@@ -87,6 +90,7 @@ function formatTransactionRow(tx, t) {
   return {
     id: tx?._id || `${rawName}-${tx?.createdAt || Math.random()}`,
     i: initial,
+    avatar,
     name: rawName,
     method,
     ago: formatRelativeTime(tx?.createdAt, t),
@@ -1605,8 +1609,18 @@ const Landing = () => {
                       transition: 'background 1.4s ease-out',
                     }}
                   >
-                    <div style={{ width: 36, height: 36, borderRadius: '50%', border: '1px solid var(--line)', display: 'grid', placeItems: 'center', fontSize: 13, color: 'var(--muted)' }}>
+                    <div style={{ width: 36, height: 36, borderRadius: '50%', border: '1px solid var(--line)', display: 'grid', placeItems: 'center', fontSize: 13, color: 'var(--muted)', position: 'relative', overflow: 'hidden' }}>
                       {p.i}
+                      {p.avatar && (
+                        <img
+                          src={p.avatar}
+                          alt=""
+                          loading="lazy"
+                          onLoad={(e) => { e.currentTarget.parentElement.style.color = 'transparent'; }}
+                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
+                      )}
                     </div>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: 15 }}>{p.name}</div>
