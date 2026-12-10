@@ -204,3 +204,7 @@ html.dark .tm-spin .glow{box-shadow:inset 0 0 30px rgba(245,184,46,.5)}
 @keyframes tmSpinFade{from{opacity:0}}
 @keyframes tmSpinPop{from{transform:translateY(16px) scale(.94)}}
 .tm-spin .prize .big .ico{width:84px;height:84px;color:var(--common)}
+/* Readable text sizes as on the other TaskMint pages. */
+.tm-spin .info{font-size:13px;gap:6px}
+.tm-spin .count-label{font-size:14px}
+@media (min-width:640px){.tm-spin .info{font-size:14px}}

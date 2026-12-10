@@ -6,19 +6,21 @@
   --f-ui:'Poppins',system-ui,sans-serif; --f-head:'Bricolage Grotesque',system-ui,sans-serif;
   --tm-max:1328px; --tm-pad:16px; --tm-gap:clamp(24px,3.2vw,56px); --tm-side:400px; --tm-stage-max:860px;
   --tm-panel-pad:clamp(20px,2vw,28px); --tm-grid-gap:clamp(14px,2vw,32px); --tm-cols:5;
-  --bg:#FFFFFF; --bg-2:#F2F4F8; --ink:#111827; --muted:#4B5563; --faint:#8B93A3;
-  --line:rgba(17,24,39,.14); --line-2:rgba(17,24,39,.07); --panel:#FFFFFF; --panel-2:#F2F4F8;
-  --accent:#B8924A; --accent-ink:#8A6A2A; --accent-soft:rgba(184,146,74,.12);
-  --btn:#24324D; --on-btn:#FFFFFF; --slot:#E9ECF2; --slot-2:#DDE2EA;
-  --common:#8C97A8; --rare:#7C4DFF; --super:#C9961F; --shadow:0 10px 30px rgba(17,24,39,.10);
+  /* Colours of the TaskMint site (as on Cash Spin / VIP), not of the demo. */
+  --bg:#FFFFFF; --bg-2:#F9F7F1; --ink:#0E0F0C; --muted:#6B7280; --faint:#9CA3AF;
+  --line:rgba(14,15,12,.14); --line-2:rgba(14,15,12,.08); --panel:#FFFFFF; --panel-2:#F3F3F0;
+  --accent:#E7AB18; --accent-ink:#B7791F; --accent-soft:rgba(231,171,24,.12);
+  --btn:#24324D; --on-btn:#FFFFFF; --slot:#F3F3F0; --slot-2:#E9E9E4;
+  --common:#94A3B8; --rare:#5B5BF6; --super:#C9961F;
+  --shadow:0 1px 2px rgba(14,15,12,.04),0 8px 30px rgba(14,15,12,.06);
   color:var(--ink); font-family:var(--f-ui); line-height:1.5; box-sizing:border-box;
 }
 html.dark .tm-col{
-  --bg:#0A1224; --bg-2:#111B33; --ink:#F4F1EA; --muted:#8A93A8; --faint:#5B6580;
-  --line:rgba(244,241,234,.14); --line-2:rgba(244,241,234,.07); --panel:rgba(244,241,234,.04); --panel-2:rgba(244,241,234,.07);
-  --accent:#C9A86A; --accent-ink:#C9A86A; --accent-soft:rgba(201,168,106,.12);
-  --btn:#F4F1EA; --on-btn:#0A1224; --slot:#0E1830; --slot-2:#16223F;
-  --common:#C9D1DE; --rare:#A77BFF; --super:#F2C14E; --shadow:0 10px 30px rgba(0,0,0,.35);
+  --bg:#0C0E11; --bg-2:#171A1D; --ink:#FFFFFF; --muted:#9CA3AF; --faint:#6B7280;
+  --line:rgba(255,255,255,.12); --line-2:rgba(255,255,255,.07); --panel:#171A1D; --panel-2:#1F2226;
+  --accent:#E7AB18; --accent-ink:#F5B82E; --accent-soft:rgba(231,171,24,.14);
+  --btn:#FFFFFF; --on-btn:#0C0E11; --slot:#171A1D; --slot-2:#1F2226;
+  --common:#CBD5E1; --rare:#A5A4FF; --super:#F5B82E; --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 40px rgba(0,0,0,.35);
 }
 .tm-col *{box-sizing:border-box}
 .tm-col button{font-family:inherit;cursor:pointer;color:inherit}
@@ -82,3 +84,30 @@ html.dark .tm-col .banner{background:rgb(23,26,29)}
 /* World tabs can be dragged with the mouse (hooks/useDragScroll.js). */
 .tm-col .worlds{cursor:grab;user-select:none}
 .tm-col .worlds.dragging,.tm-col .worlds.dragging .wtab{cursor:grabbing}
+
+/* ===== Buttons, cards, headings and numbers as elsewhere on TaskMint ===== */
+.tm-col .tm-btn{height:52px;font-family:var(--f-ui);font-weight:600;font-size:15px;border-radius:80px}
+.tm-col .tm-btn.gold{background:var(--btn);color:var(--on-btn);box-shadow:0 10px 24px -10px rgba(36,50,77,.6)}
+.tm-col .tm-btn.gold:disabled{opacity:.55;box-shadow:none}
+.tm-col .panel,.tm-col .stat{border-radius:24px}
+.tm-col .panel h3,.tm-col .odds summary{font-family:var(--f-head);font-weight:700;font-size:18px;letter-spacing:-.02em}
+.tm-col .stat .k{font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--ink)}
+.tm-col .stat .v,.tm-col .world-h h2{font-family:var(--f-head);font-weight:700}
+.tm-col .r-chip,.tm-col .world-h .done{font-weight:600}
+.tm-col .reward{background:var(--panel);border-color:transparent;border-radius:24px;box-shadow:var(--shadow)}
+.tm-col .reward:hover{border-color:var(--line)}
+.tm-col .reward-ic{background:var(--bg-2);border-radius:14px}
+.tm-col .reward-tx b{color:var(--ink);font-family:var(--f-head);font-size:18px}
+.tm-col .reward-pr{font-family:var(--f-ui);font-size:13px;font-weight:600;letter-spacing:0;color:var(--ink);padding:6px 12px;border-radius:17px;background:var(--bg-2)}
+.tm-col .prize-note{background:var(--panel);border-color:transparent;border-radius:24px;padding:16px 20px;box-shadow:var(--shadow)}
+.tm-col .prize-note b{color:var(--accent-ink)}
+.tm-col .pack-bar i{background:rgb(0,162,71)}
+.tm-col .stage{border-radius:24px}
+html:not(.dark) .tm-col .stage{background:#FFFFFF}
+html.dark .tm-col .stage{background:#171A1D}
+.tm-col .wtab{font-family:var(--f-ui)}
+.tm-col .wtab[aria-pressed="true"]{background:var(--btn);color:var(--on-btn)}
+/* The dot beside each rarity keeps its colour. */
+.tm-col .stat.common .k::before{background:var(--common)}
+.tm-col .stat.rare .k::before{background:var(--rare)}
+.tm-col .stat.super .k::before{background:var(--super)}
