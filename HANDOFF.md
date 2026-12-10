@@ -15,7 +15,7 @@ Read this first, then continue. **Last updated 2026-12-09 (evening): start with 
 3. **Affiliate hold** follows the hold of the source earning, chargeback included.
 4. **One admin list for all submitted proofs** with approve/reject.
 5. **ArcScale Media** offerwall: needs postback documentation from its dashboard (user logs in; password not stored).
-6. **Payouts via Tremendous**: not agreed. No payout code from the other developer is on GitHub (checked all remote branches 2026-12-11).
+6. **Payouts via Tremendous**: not ours. Harun will do it with the other developer (see below).
 
 ### Pack opening: what is left
 Part 3 above; open-pack flow against a real MongoDB transaction; staging simulation script for the full-album prize; staging test of the opening animation and card view; Harun's answers (`startAt` = only earnings after switch-on, role request); then go-live.
@@ -35,6 +35,11 @@ Advice to the user: recommend admin approval at first (wrong or fraudulent autom
 - Code: `merge-main-test` = `d5573db` (pushed). Worktree `GPT-merge-test`. This is what staging runs.
 - `main` = `840972d` (= live). Everything after it (TheoremReach, CPX, Earn page gap and counter, sticky header) is **not live**.
 - This file lives on `delivery-postback-clean` (`GPT-main` folder).
+
+### 2026-12-11 (night): Harun on payouts and the CPX test account
+- **Payouts:** Harun declined our offer and does it with the other developer. He thinks it is a very basic task, that things are presented as more complicated than they are, and that pack opening was finished quickly too. German replies with a technical overview of the pack work were drafted; not known whether sent. If the other developer builds payouts, they should start from the current `merge-main-test`.
+- **CPX test:** Harun asks why we need access to the test account (he can look whether a credit arrives). He does not have the password and did not save it; the email address `dssdfsdf@gmx.de` is invented, so "forgot password" cannot work.
+- A credit can only arrive if someone completes a test survey **logged in as that user**. Options (none chosen): CPX enables test mode for a new test user we control (suggested), or a password is set for the old account through Firebase Admin (needs Harun’s ok; check whether staging and live share the Firebase project).
 
 ### 2026-12-11 (night): phase 2 done (`6431092`)
 - **Bug found and fixed:** the album prize could never be saved (`sourceType: collection` missing in the Transaction model); unit tests did not catch it.
