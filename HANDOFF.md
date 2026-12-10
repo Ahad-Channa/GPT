@@ -1,6 +1,37 @@
 # TaskMint: project handoff (for a new Claude chat or a new developer)
 
-Read this first, then continue. **Last updated 2026-12-09 (evening): start with "START HERE (2026-12-10)" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
+Read this first, then continue. **Last updated 2026-12-09 (evening): start with "TOMORROW AT THE OFFICE" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
+
+## TOMORROW AT THE OFFICE (written 2026-12-11 at night; start here)
+
+### 1. Deploy staging (user runs it)
+```
+cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test
+pm2 restart taskmint-staging-backend
+cd frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend
+```
+Today's work (card as profile picture, Avatar Shop removed, album prize fix) is **not on any server**. Harun was told it is not on the test site yet.
+
+### 2. CPX test (Harun: test it this way; we tell him, he checks credit and chargeback)
+```
+cd /var/www/taskmint-staging/backend && node -e "require('dotenv').config(); console.log(require('./services/offerwalls/cpx').buildCpxWallUrl('6b034fe8889ae1cb82427bde'))"
+```
+Open the link (Chrome), do a test survey, check Admin > Postback Logs and that user's history. Do not share the link. Not tried yet. Find out how to trigger a test chargeback (CPX test guide PDF, the user has it). Then tell Harun. Server log: `pm2 logs taskmint-staging-backend --lines 200 --nostream | grep -i cpx`.
+
+### 3. Pack opening, phase 3
+1. Admin: switch pack opening on (staging).
+2. Open a pack: animation, album, card as profile picture, header and other places show it; no Avatar Shop anywhere.
+3. Album prize: `cd backend && node scripts/fill-album.js <test email>`, then with `--confirm` (staging only), open one pack.
+4. Fix what the test finds.
+5. Go live only on the user's explicit order.
+
+### 4. From Harun
+- Prize: he would set $999 if the $8k average holds. It does (simulation: mean $8,013, the prize does not change the odds); it is an admin setting.
+- Still unanswered: do only earnings after switch-on give packs, or earlier ones too? Is the Cash Spin style staff permission enough?
+- Payouts: not ours (other developer).
+
+### 5. Also still open (after the above)
+Affiliate hold follows the source earning; one admin list for all submitted proofs; ArcScale Media offerwall (needs postback documentation).
 
 ## START HERE (2026-12-11 evening; replaces the older lists below where they differ)
 
