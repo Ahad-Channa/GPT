@@ -2,6 +2,10 @@
 
 Read this first, then continue. **Last updated 2026-12-09 (evening): start with "TOMORROW AT THE OFFICE" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
 
+## Profile button removed (2026-12-12, `c5c3da4` on merge-main-test)
+- Harun: the profile page must not have any option for the old avatar system (my button led to the album); profile pictures are changed **only on the album page**. The button is removed from `Profile.jsx`; the picture button in the album card view stays. Frontend 117 / 112 / 5 (known), build ok. Needs a staging frontend rebuild.
+- Harun asked whether to press TheoremReach "Request to go live" now: answer given: not yet; the live callback URL is set at go-live and the request is made then. Go-live plan: pack game finished and tested on staging in 1-2 days, then everything together to `main` (only on the user's explicit order). Claude advised not to go live before the pack test because removing the Avatar Shop takes effect on deploy.
+
 ## Chargeback notice names the provider (2026-12-12, `4bcdbc8` on merge-main-test)
 - Harun saw the CPX test notifications (credit +700, chargeback -700, credit +350): the credit says "via CPX Research", the chargeback only said "Survey".
 - Now: `Your reward for "Survey" via CPX Research was charged back: -700 coins.` Only offerwall rewards (`offer_reward`); Goodpicks and custom offers have no "via" in the credit message either. The frontend translation (de, fr, es, ur) in `notificationLocalizer.js` was changed together, otherwise the translation would not match. Old stored notices still work.
