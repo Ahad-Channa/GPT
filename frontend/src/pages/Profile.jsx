@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -1355,7 +1354,6 @@ const Profile = () => {
   const { currentUser, mongoUser, setMongoUser, logout } = useAuth();
   const { isDarkMode } = useTheme();
   const [showSettings, setShowSettings] = useState(false);
-  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('started_offers');
   const [token, setToken] = useState(null);
   const [startedOffersData, setStartedOffersData] = useState([]);
@@ -1682,31 +1680,6 @@ const Profile = () => {
                 <img
                   src="/coins/profilesetting.png"
                   alt="Settings"
-                  style={{ filter: isDarkMode ? 'brightness(0) invert(1)' : 'none' }}
-                  className="w-[18px] h-[18px] object-contain"
-                />
-              </button>
-
-              <button
-                onClick={() => navigate('/dashboard/album')}
-                title={t('collection.useAsPicture')}
-                style={{
-                  width: '45px',
-                  height: '45px',
-                  borderRadius: '80px',
-                  background: isDarkMode ? 'rgba(34, 39, 48, 1)' : 'rgba(249, 247, 241, 1)',
-                  border: 'none',
-                  opacity: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                }}
-                className="hover:opacity-80 transition-opacity shrink-0"
-              >
-                <img
-                  src="/coins/profilecustumize.png"
-                  alt="Customize"
                   style={{ filter: isDarkMode ? 'brightness(0) invert(1)' : 'none' }}
                   className="w-[18px] h-[18px] object-contain"
                 />
