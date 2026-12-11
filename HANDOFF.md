@@ -10,6 +10,8 @@ Read this first, then continue. **Last updated 2026-12-09 (evening): start with 
 
 - Album report PDF checked 2026-12-11: table recalculated exactly, all values match; ready to send (send not yet confirmed).
 
+- Payouts reopened (2026-12-11): the user had quoted $200; Harun offers $100 for Tremendous plus a crypto payout provider (not chosen yet), pays in advance if agreed, and asks when the rest is finished. Advised: keep $200 total, split $100 Tremendous (admin approval) + $100 crypto later. Not agreed yet.
+
 ## TOMORROW AT THE OFFICE (written 2026-12-11 at night; start here)
 
 ### 1. Deploy staging (user runs it)
