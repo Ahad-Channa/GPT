@@ -12,6 +12,13 @@ Read this first, then continue. **Last updated 2026-12-09 (evening): start with 
 
 - Payouts reopened (2026-12-11): the user had quoted $200; Harun offers $100 for Tremendous plus a crypto payout provider (not chosen yet), pays in advance if agreed, and asks when the rest is finished. Advised: keep $200 total, split $100 Tremendous (admin approval) + $100 crypto later. Not agreed yet.
 
+- Payouts, later the same day (2026-12-11), replaces the line above. NOT a confirmed deal yet:
+  - Chat: user held $200 (or $150 as last offer); Harun countered $100, then $125 ("meet in the middle", no Fiverr fees, meaning payment outside Fiverr).
+  - Harun's last message: many gift cards (several per country), crypto maybe only Litecoin, at most 4 coins; pay AFTER it is finished (does not have $125 now); says he paid more before, pack opening in advance; "it is on your server first".
+  - Suggested to the user (not yet confirmed or sent): accept $125, shown on the test site, paid, then live. Scope: Tremendous (gift cards, PayPal etc.; admin picks which are shown per country) + one crypto provider, max 4 coins; admin approves every payout; no automatic payouts; anything more is extra. Needed from Harun: Tremendous sandbox API key, crypto provider name.
+  - To check before building: Tremendous API product list per country; Tremendous crypto support (assumed none). Warned: off-Fiverr payment can get the account banned.
+  - Risk: if the GitHub repo is Harun's, pushed payout code is his before he pays. Ask the user whether to hold the push for this work until paid.
+
 ## TOMORROW AT THE OFFICE (written 2026-12-11 at night; start here)
 
 ### 1. Deploy staging (user runs it)
