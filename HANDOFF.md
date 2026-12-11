@@ -2,6 +2,11 @@
 
 Read this first, then continue. **Last updated 2026-12-09 (evening): start with "TOMORROW AT THE OFFICE" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
 
+## Chargeback notice names the provider (2026-12-12, `4bcdbc8` on merge-main-test)
+- Harun saw the CPX test notifications (credit +700, chargeback -700, credit +350): the credit says "via CPX Research", the chargeback only said "Survey".
+- Now: `Your reward for "Survey" via CPX Research was charged back: -700 coins.` Only offerwall rewards (`offer_reward`); Goodpicks and custom offers have no "via" in the credit message either. The frontend translation (de, fr, es, ur) in `notificationLocalizer.js` was changed together, otherwise the translation would not match. Old stored notices still work.
+- Backend 713 / 709 / 4 (known), frontend 117 / 112 / 5 (known), build ok. Needs a staging backend restart and frontend rebuild.
+
 ## CPX test done (2026-12-12, night)
 - Result: the CPX test works on staging. In the CPX app, General Settings > Test Mode must be **Active** (the test user id was already listed; approval valid until 2026-12-16 22:09 CET, 50 test clicks). Then the wall shows test surveys and each opens a test page with buttons (complete 0.50 / 1.00 USD, screen out with / without payout, complete then reversed).
 - "Complete 1.00 USD, then reversed" sent two postbacks (status 1 with amount_local 700, status 2); our server answered HTTP 200 body 1 (a failed hash or IP check answers 400 body 0). Currency factor 700 is confirmed.
