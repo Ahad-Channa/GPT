@@ -2,6 +2,12 @@
 
 Read this first, then continue. **Last updated 2026-12-09 (evening): start with "TOMORROW AT THE OFFICE" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
 
+## DECIDED 2026-12-12 (Harun) - read first
+- **CPX test comes FIRST and is time-limited:** Harun says the CPX test mode works only **7 days after activation**. Find out when CPX activated it (the user knows; it was around 2026-12-10/11) and do the test now: the wall-link command in "TOMORROW AT THE OFFICE" step 2 needs no new deploy (CPX is already on staging). Then tell Harun credit and chargeback results.
+- **Free packs: 3 per new user, new users only** (not existing users). Not built. Make the number an admin setting; free packs do not count towards the $5 steps.
+- Order after the CPX test: claim button, free packs, then the rest (affiliate hold, proofs list, ArcScale, payouts after pack opening).
+- Harun was told: the user develops and tests locally and deploys to the server when it is meaningfully done.
+
 ## Harun's messages seen 2026-12-12, 00:29 (newest; nothing built from them yet)
 - The user sent the album report PDF with a short explanation (simulation = program, 20,000 virtual users; table for 10/50/100 users; "with 10 users at $1-2k the album is practically not full"). Harun has not commented on the report yet.
 - Payouts: agreed in the chat: shown on the test site first, paid after it is finished, then live. Tremendous (gift cards, PayPal; admin chooses the countries) + one crypto provider (Litecoin), max 4 coins; admin approves every payout; anything more is extra.
