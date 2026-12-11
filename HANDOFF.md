@@ -2,8 +2,16 @@
 
 Read this first, then continue. **Last updated 2026-12-09 (evening): start with "TOMORROW AT THE OFFICE" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
 
+## CPX test done (2026-12-12, night)
+- Result: the CPX test works on staging. In the CPX app, General Settings > Test Mode must be **Active** (the test user id was already listed; approval valid until 2026-12-16 22:09 CET, 50 test clicks). Then the wall shows test surveys and each opens a test page with buttons (complete 0.50 / 1.00 USD, screen out with / without payout, complete then reversed).
+- "Complete 1.00 USD, then reversed" sent two postbacks (status 1 with amount_local 700, status 2); our server answered HTTP 200 body 1 (a failed hash or IP check answers 400 body 0). Currency factor 700 is confirmed.
+- Admin > Postback Logs showed the 0.50 USD test as accepted, 350 coins, from 157.90.97.92 (CPX's own server), so the IP check works behind nginx. The agent saw only that entry; the user reports the credit and the reversal rows and the history are fine.
+- Not tried: the two screen-out options. No code change was needed.
+- **Still to do (user):** set CPX Test Mode back to Inactive; set a **new Security Hash** in the CPX app (the current one appeared in screenshots and chat), put it in the staging `.env` (`CPX_HASH_KEY`), restart `taskmint-staging-backend`, and at go-live in the live `.env` too. Live also needs the CPX variables in the live `.env`, the callback URL `https://api.taskmint.me` in the CPX dashboard and CPX switched on in the live admin.
+- Harun still has to be told the result (German draft given to the user).
+
 ## DECIDED 2026-12-12 (Harun) - read first
-- **CPX test comes FIRST and is time-limited:** Harun says the CPX test mode works only **7 days after activation**. Find out when CPX activated it (the user knows; it was around 2026-12-10/11) and do the test now: the wall-link command in "TOMORROW AT THE OFFICE" step 2 needs no new deploy (CPX is already on staging). Then tell Harun credit and chargeback results.
+- **CPX test (done 2026-12-12) was first and time-limited:** Harun says the CPX test mode works only **7 days after activation**. Find out when CPX activated it (the user knows; it was around 2026-12-10/11) and do the test now: the wall-link command in "TOMORROW AT THE OFFICE" step 2 needs no new deploy (CPX is already on staging). Then tell Harun credit and chargeback results.
 - **Free packs: 3 per new user, new users only** (not existing users). Not built. Make the number an admin setting; free packs do not count towards the $5 steps.
 - Order after the CPX test: claim button, free packs, then the rest (affiliate hold, proofs list, ArcScale, payouts after pack opening).
 - Harun was told: the user develops and tests locally and deploys to the server when it is meaningfully done.
@@ -41,7 +49,7 @@ cd frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend
 ```
 Today's work (card as profile picture, Avatar Shop removed, album prize fix) is **not on any server**. Harun was told it is not on the test site yet.
 
-### 2. CPX test (Harun: test it this way; we tell him, he checks credit and chargeback)
+### 2. CPX test: DONE (see "CPX test done" above; only the follow-ups there remain)
 ```
 cd /var/www/taskmint-staging/backend && node -e "require('dotenv').config(); console.log(require('./services/offerwalls/cpx').buildCpxWallUrl('6b034fe8889ae1cb82427bde'))"
 ```
