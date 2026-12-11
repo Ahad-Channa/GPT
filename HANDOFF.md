@@ -2,6 +2,12 @@
 
 Read this first, then continue. **Last updated 2026-12-09 (evening): start with "TOMORROW AT THE OFFICE" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
 
+## Harun's messages seen 2026-12-11, 11:55 (newest; nothing built from them yet)
+- Wants the simulation report and a view with small user numbers (10 users, nobody should finish at $1-2k; he has no money for $999 now). User replied at 02:14: claim button is doable, report comes in the morning.
+- Asks when CPX gets tested and when the "gaming offerwall" is done (assumed to be ArcScale, not confirmed).
+- Pictures in transactions: offer picture, fallback the offerwall logo. This is already built (`92bd179`, `3e1e74e`), not reported as deployed.
+- 08:26, replaces the claim button placement in 4c: when the album is full, the "Open pack" button becomes the claim button; after that no more packs can be opened; once claimed it says "claimed" and is not clickable (like Daily Bonus). Not defined: what happens to packs the user still has or earns later.
+
 ## TOMORROW AT THE OFFICE (written 2026-12-11 at night; start here)
 
 ### 1. Deploy staging (user runs it)
