@@ -8,6 +8,8 @@ Read this first, then continue. **Last updated 2026-12-09 (evening): start with 
 - Pictures in transactions: offer picture, fallback the offerwall logo. This is already built (`92bd179`, `3e1e74e`), not reported as deployed.
 - 08:26, replaces the claim button placement in 4c: when the album is full, the "Open pack" button becomes the claim button; after that no more packs can be opened; once claimed it says "claimed" and is not clickable (like Daily Bonus). Not defined: what happens to packs the user still has or earns later.
 
+- Album report PDF checked 2026-12-11: table recalculated exactly, all values match; ready to send (send not yet confirmed).
+
 ## TOMORROW AT THE OFFICE (written 2026-12-11 at night; start here)
 
 ### 1. Deploy staging (user runs it)
