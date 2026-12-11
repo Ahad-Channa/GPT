@@ -53,3 +53,15 @@ test('admin conversions can be filtered by username or email', () => {
   const ui = read('frontend/src/pages/admin/AdminConversions.jsx');
   assert.match(ui, /placeholder="User \(name, email or ID\)"/);
 });
+
+test('an offerwall chargeback names the provider like the credit message does', () => {
+  const tx = { amount: 700, transactionType: 'offer_reward', metadata: { offerTitle: 'Survey', providerName: 'CPX Research' } };
+  assert.equal(buildChargebackNotification(tx).message, 'Your reward for "Survey" via CPX Research was charged back: -700 coins.');
+  assert.equal(buildChargebackNotification(tx).metadata.providerName, 'CPX Research');
+  // Goodpicks and custom offers have no "via" in their credit message either.
+  const direct = { amount: 1000, transactionType: 'direct_offer_reward', metadata: { offerTitle: 'QA', providerName: 'Goodpicks' } };
+  assert.equal(buildChargebackNotification(direct).message, 'Your reward for "QA" was charged back: -1.000 coins.');
+  // A label that already is the provider name is not repeated.
+  const same = { amount: 700, transactionType: 'offer_reward', metadata: { offerTitle: 'CPX Research', providerName: 'CPX Research' } };
+  assert.equal(buildChargebackNotification(same).message, 'Your reward for "CPX Research" was charged back: -700 coins.');
+});

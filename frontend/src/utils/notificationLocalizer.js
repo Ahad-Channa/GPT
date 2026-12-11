@@ -199,8 +199,8 @@ export function localizeUrdu(rawTitle, rawMessage, rawMetadata = {}) {
   }
 
   // Chargeback naming the offer (and step)
-  if ((m = message.match(/^Your reward for\s*["„](.*)["“]\s*was charged back:\s*-([\d,.]+)\s*coins\.?$/i))) {
-    message = `"${m[1]}" کا انعام واپس لے لیا گیا: -${m[2]} کوائنز۔`;
+  if ((m = message.match(/^Your reward for\s*["„](.*?)["“](?: via (.+?))?\s*was charged back:\s*-([\d,.]+)\s*coins\.?$/i))) {
+    message = `"${m[1]}"${m[2] ? ` (${m[2]})` : ''} کا انعام واپس لے لیا گیا: -${m[3]} کوائنز۔`;
   }
 
   return { title, message, metadata };
@@ -322,8 +322,8 @@ export function localizeFrench(rawTitle, rawMessage, rawMetadata = {}) {
   }
 
   // Chargeback naming the offer (and step)
-  if ((m = message.match(/^Your reward for\s*["„](.*)["“]\s*was charged back:\s*-([\d,.]+)\s*coins\.?$/i))) {
-    message = `Ta récompense pour « ${m[1]} » a été annulée (rétrofacturation) : -${m[2]} coins.`;
+  if ((m = message.match(/^Your reward for\s*["„](.*?)["“](?: via (.+?))?\s*was charged back:\s*-([\d,.]+)\s*coins\.?$/i))) {
+    message = `Ta récompense pour « ${m[1]} »${m[2] ? ` via ${m[2]}` : ''} a été annulée (rétrofacturation) : -${m[3]} coins.`;
   }
 
   return { title, message, metadata };
@@ -515,8 +515,8 @@ export function localizeSpanish(rawTitle, rawMessage, rawMetadata = {}) {
   }
 
   // Chargeback naming the offer (and step)
-  if ((m = message.match(/^Your reward for\s*["„](.*)["“]\s*was charged back:\s*-([\d,.]+)\s*coins\.?$/i))) {
-    message = `Tu recompensa por "${m[1]}" fue revertida: -${m[2]} monedas.`;
+  if ((m = message.match(/^Your reward for\s*["„](.*?)["“](?: via (.+?))?\s*was charged back:\s*-([\d,.]+)\s*coins\.?$/i))) {
+    message = `Tu recompensa por "${m[1]}"${m[2] ? ` a través de ${m[2]}` : ''} fue revertida: -${m[3]} monedas.`;
   }
 
   return { title, message, metadata };
@@ -736,8 +736,8 @@ export function localizeNotification(notif, lang = 'en') {
   }
 
   // Chargeback naming the offer (and step)
-  if ((m = message.match(/^Your reward for\s*["„](.*)["“]\s*was charged back:\s*-([\d,.]+)\s*coins\.?$/i))) {
-    message = `Deine Belohnung für „${m[1]}“ wurde zurückgebucht: -${m[2]} Coins.`;
+  if ((m = message.match(/^Your reward for\s*["„](.*?)["“](?: via (.+?))?\s*was charged back:\s*-([\d,.]+)\s*coins\.?$/i))) {
+    message = `Deine Belohnung für „${m[1]}“${m[2] ? ` über ${m[2]}` : ''} wurde zurückgebucht: -${m[3]} Coins.`;
   }
 
   return { title, message, metadata };

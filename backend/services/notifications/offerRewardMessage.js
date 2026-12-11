@@ -80,13 +80,17 @@ const buildChargebackNotification = (transaction) => {
   const amount = Math.abs(Number(transaction?.amount) || 0);
   const label = getChargebackOfferLabel(transaction);
   const metadata = transaction?.metadata || {};
+  // Offerwall rewards name their provider, like the credit message does.
+  const providerName = transaction?.transactionType === 'offer_reward' ? clean(metadata.providerName) : '';
+  const via = providerName && providerName.toLowerCase() !== label.toLowerCase() ? ` via ${providerName}` : '';
   return {
     title: 'Offer Chargeback',
-    message: `Your reward for "${label}" was charged back: -${amount.toLocaleString('de-DE')} coins.`,
+    message: `Your reward for "${label}"${via} was charged back: -${amount.toLocaleString('de-DE')} coins.`,
     metadata: {
       txId: transaction?._id,
       amount: -amount,
       offerLabel: label,
+      providerName: via ? providerName : null,
       offerTitle: metadata.offerTitle || metadata.campaignTitle || null,
       stepLabel: metadata.stepLabel || metadata.goalLabel || null,
     },

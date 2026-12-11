@@ -21,3 +21,15 @@ test('chargeback notification is translated with the offer name', () => {
   }
   assert.equal(localizeNotification(notif, 'en').message, notif.message);
 });
+
+test('chargeback notification with a provider is translated and keeps the provider', () => {
+  const notif = { title: 'Offer Chargeback', message: 'Your reward for "Survey" via CPX Research was charged back: -700 coins.' };
+  assert.equal(localizeNotification(notif, 'de').message, 'Deine Belohnung für „Survey“ über CPX Research wurde zurückgebucht: -700 Coins.');
+  for (const lang of ['fr', 'es', 'ur']) {
+    const out = localizeNotification(notif, lang);
+    assert.match(out.message, /CPX Research/, lang);
+    assert.match(out.message, /Survey/, lang);
+    assert.doesNotMatch(out.message, /charged back/, lang);
+  }
+  assert.equal(localizeNotification(notif, 'en').message, notif.message);
+});
