@@ -2,6 +2,12 @@
 
 Read this first, then continue. **Last updated 2026-12-09 (evening): start with "TOMORROW AT THE OFFICE" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
 
+## Harun's messages seen 2026-12-12, 00:29 (newest; nothing built from them yet)
+- The user sent the album report PDF with a short explanation (simulation = program, 20,000 virtual users; table for 10/50/100 users; "with 10 users at $1-2k the album is practically not full"). Harun has not commented on the report yet.
+- Payouts: agreed in the chat: shown on the test site first, paid after it is finished, then live. Tremendous (gift cards, PayPal; admin chooses the countries) + one crypto provider (Litecoin), max 4 coins; admin approves every payout; anything more is extra.
+- Harun, 23:17-23:44: asks about the CPX test, the new offerwall and pack opening; about affiliate earnings; wants **one list of all submitted proofs** for manual offers (check, accept, reject, chargeback).
+- **New idea:** every new user gets free packs (he wrote 5, then "3*", so 3 or 5 is unclear), so users touch the feature right away and want to earn more to collect cards. Not built, not answered. Advice: yes, cheap; make the number an admin setting; only new accounts (existing users only if he wants); free packs do not count towards the $5 steps. About 2-3 hours with tests.
+
 ## Harun's messages seen 2026-12-11, 11:55 (newest; nothing built from them yet)
 - Wants the simulation report and a view with small user numbers (10 users, nobody should finish at $1-2k; he has no money for $999 now). User replied at 02:14: claim button is doable, report comes in the morning.
 - Asks when CPX gets tested and when the "gaming offerwall" is done (assumed to be ArcScale, not confirmed).
