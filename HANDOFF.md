@@ -2,6 +2,15 @@
 
 Read this first, then continue. **Last updated 2026-12-09 (evening): start with "TOMORROW AT THE OFFICE" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
 
+## Free packs for new users built (2026-12-13, on merge-main-test after 3a2c6ea; NOT on any server yet)
+
+Harun answered (2026-12-13): the earlier-earnings question (startAt) does not matter (site not live, no tasks, no real users); the Cash Spin-style staff permission is enough, and staff without it must not see the area in the admin menu. Checked: the menu link is already hidden without manage_collection (AdminLayout.jsx) and all admin collection routes are guarded.
+
+Free packs: admin field "Free packs for new users" (0-20, default 0) on Admin > Pack opening, in the audit log. A user who registered AFTER pack opening was first switched on (createdAt >= startAt) gets that many packs once (CollectionAccount.welcomeGranted, version-locked save, so parallel requests give them once). Lots have txId welcome:N; they do not count as earnings or towards the $5 steps and a chargeback never removes them (spinLedger skips them). Users registered before the switch-on get none: test with a NEW test account.
+Tests: backend 720 / 716 pass / 4 known failures; real-DB check 7/7 PASS; frontend 117 / 112 / 5 known; build ok.
+
+With this the whole pack game is built. Remaining: staging deploy and test of the full flow (pack opening, animation, album, card as profile picture, claim, free packs, statistics), landing page text from the other developer (own branch, then merge), then go live only on the explicit push-main order. Prize $999 is an admin setting.
+
 ## Claim button + album statistics built (2026-12-13, `3a2c6ea` on merge-main-test, NOT on any server yet)
 
 Harun's messages of 2026-12-13: reward should be $999 (admin setting, no code); the prize needs no extra admin approval (a user needs about 8k earnings, multi-accounts are banned anyway); "secure" means nobody can pick cards, claim before the album is full or trick the odds; he wants statistics (how many users are close to a full album, who claimed) and a claim list; the landing page gets a pack-opening text from the other developer (own branch, merge afterwards); he said "done by tomorrow at the latest" and that offerwalls come too.
