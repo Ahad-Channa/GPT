@@ -13,6 +13,8 @@ const collectionAccountSchema = new mongoose.Schema(
     debt: { type: Number, default: 0, min: 0 },
     // Owned cards and how many copies of each.
     cards: { type: [{ _id: false, cardId: String, count: { type: Number, min: 1 } }], default: [] },
+    // The free packs for new users were given (only once per user).
+    welcomeGranted: { type: Boolean, default: false },
     // The album prize is paid once per user.
     albumCompletedAt: { type: Date, default: null },
     albumTransactionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Transaction', default: null },

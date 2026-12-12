@@ -126,6 +126,8 @@ const settingsSchema = new mongoose.Schema(
         super: { type: Number, default: DEFAULT_COLLECTION_ODDS.super },
       },
       prizeCoins: { type: Number, default: DEFAULT_PRIZE_COINS },
+      // Free packs for users who register after the feature was first switched on.
+      welcomePacks: { type: Number, default: 0 },
     },
     // Block C — Offerwall Provider Registry
     offerwallProviders: {

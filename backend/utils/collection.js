@@ -102,6 +102,15 @@ const expectedCardsToComplete = (odds) => {
 const averageCostToCompleteCoins = (odds) =>
   (expectedCardsToComplete(odds) / CARDS_PER_PACK) * COINS_PER_PACK;
 
+// Free packs for users who register after the feature was first switched on.
+const MAX_WELCOME_PACKS = 20;
+const validateWelcomePacks = (count) => {
+  if (!Number.isInteger(count) || count < 0 || count > MAX_WELCOME_PACKS) {
+    return `Free packs for new users must be a whole number from 0 to ${MAX_WELCOME_PACKS}.`;
+  }
+  return null;
+};
+
 // Stored settings with safe fallbacks. The feature is off until an admin enables it.
 const resolveCollectionConfig = (settings) => {
   const stored = settings?.collection || {};
@@ -113,6 +122,7 @@ const resolveCollectionConfig = (settings) => {
     startAt: stored.startAt || null,
     odds: validateCollectionOdds(odds) === null ? odds : { ...DEFAULT_COLLECTION_ODDS },
     prizeCoins: validatePrizeCoins(stored.prizeCoins) === null ? stored.prizeCoins : DEFAULT_PRIZE_COINS,
+    welcomePacks: validateWelcomePacks(stored.welcomePacks) === null ? stored.welcomePacks : 0,
   };
 };
 
@@ -139,4 +149,6 @@ module.exports = {
   resolveCollectionConfig,
   validateCollectionOdds,
   validatePrizeCoins,
+  validateWelcomePacks,
+  MAX_WELCOME_PACKS,
 };

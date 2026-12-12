@@ -23,7 +23,7 @@ const { requireAdmin, requirePrimaryAdmin, requirePermission } = require('../mid
 const { SPIN_REWARDS, averageSpinCoins, resolveSpinConfig, validateSpinWeights } = require('../utils/cashSpin');
 const {
   RARITIES, TOTAL_CARDS, averageCostToCompleteCoins, resolveCollectionConfig,
-  validateCollectionOdds, validatePrizeCoins,
+  validateCollectionOdds, validatePrizeCoins, validateWelcomePacks,
 } = require('../utils/collection');
 const { getAlbumClaims, getCollectionStats } = require('../services/collection/collectionStats');
 const { getSpinStats, parseStatsRange } = require('../services/spin/spinStats');
@@ -616,6 +616,7 @@ const collectionView = (settings) => {
     startAt: config.startAt,
     odds: config.odds,
     prizeCoins: config.prizeCoins,
+    welcomePacks: config.welcomePacks,
     rarities: RARITIES,
     totalCards: TOTAL_CARDS,
     averageCostToCompleteCoins: averageCostToCompleteCoins(config.odds),
@@ -669,15 +670,23 @@ router.put('/collection', requirePermission('manage_collection'), async (req, re
 
     const settings = await Settings.getSingleton();
     const before = resolveCollectionConfig(settings);
+    // Not sent = unchanged.
+    const welcomePacks = req.body.welcomePacks === undefined ? before.welcomePacks : req.body.welcomePacks;
+    const welcomeError = validateWelcomePacks(welcomePacks);
+    if (welcomeError) return res.status(400).json({ success: false, error: welcomeError });
     const startAt = before.startAt || (enabled ? new Date() : null);
     const nextOdds = { common: odds.common, rare: odds.rare, super: odds.super };
-    settings.collection = { enabled, odds: nextOdds, prizeCoins, startAt };
+    settings.collection = { enabled, odds: nextOdds, prizeCoins, welcomePacks, startAt };
     await settings.save();
 
     const admin = await User.findOne({ firebaseUid: req.user.uid }).select('_id');
     await createLog(admin?._id, 'UPDATE_COLLECTION', null, {
-      before: { enabled: before.enabled, odds: before.odds, prizeCoins: before.prizeCoins },
-      after: { enabled, odds: nextOdds, prizeCoins },
+      before: {
+        enabled: before.enabled, odds: before.odds, prizeCoins: before.prizeCoins, welcomePacks: before.welcomePacks,
+      },
+      after: {
+        enabled, odds: nextOdds, prizeCoins, welcomePacks,
+      },
     });
 
     res.json({ success: true, collection: collectionView(settings) });

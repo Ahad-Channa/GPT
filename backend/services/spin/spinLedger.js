@@ -7,6 +7,7 @@ const { COINS_PER_SPIN, SPIN_EXPIRY_DAYS } = require('../../utils/cashSpin');
 const { ACTIVE_EARNING_STATUSES } = require('../../utils/earningTypes');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const FREE_LOT_PREFIX = 'welcome:';
 
 const emptyState = () => ({ counted: [], lots: [], debt: 0 });
 const isAvailable = (lot, now) => new Date(lot.expiresAt).getTime() > now.getTime();
@@ -58,8 +59,9 @@ const syncSpinState = (state, rows, now = new Date(), { expiryDays = SPIN_EXPIRY
 
     // Then other unused spins (newest first), then debt.
     for (; lost > 0; lost -= 1) {
+      // Free welcome packs (pack opening) do not come from earnings: a chargeback never takes them.
       const newest = lots
-        .filter((lot) => isAvailable(lot, now))
+        .filter((lot) => isAvailable(lot, now) && !lot.txId.startsWith(FREE_LOT_PREFIX))
         .sort((a, b) => b.expiresAt - a.expiresAt)[0];
       if (newest) lots.splice(lots.indexOf(newest), 1);
       else debt += 1;
@@ -94,4 +96,4 @@ const summarizeSpinState = (state, now = new Date()) => {
   };
 };
 
-module.exports = { consumeSpin, emptyState, summarizeSpinState, syncSpinState };
+module.exports = { FREE_LOT_PREFIX, consumeSpin, emptyState, summarizeSpinState, syncSpinState };

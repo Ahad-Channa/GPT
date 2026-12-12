@@ -32,7 +32,9 @@ router.get('/status', verifyToken, async (req, res) => {
     if (!config.enabled) return res.json({ success: true, enabled: false });
     const user = await User.findOne({ firebaseUid: req.user.uid }).select('_id');
     if (!user) return res.status(404).json({ success: false, error: 'User not found' });
-    const status = await getCollectionStatus({ userId: user._id, startAt: config.startAt });
+    const status = await getCollectionStatus({
+      userId: user._id, startAt: config.startAt, welcomePacks: config.welcomePacks,
+    });
     res.json({
       success: true,
       enabled: true,

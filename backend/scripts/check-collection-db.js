@@ -95,6 +95,22 @@ const check = async (title, body) => {
     assert.equal((await status(user)).packs, 0);
   });
 
+  await check('free packs: given once to a new user, 5 parallel requests give 3 and not 15', async () => {
+    const welcomeConfig = { ...config, welcomePacks: 3 };
+    const user = await newUser('g'); // registered after startAt
+    const read = () => getCollectionStatus({ userId: user._id, startAt, welcomePacks: 3 });
+    const { ok, failed } = await settle(Array.from({ length: 5 }, read));
+    assert.ok(ok.length >= 1, `errors: ${failed}`);
+    assert.equal((await read()).packs, 3);
+    assert.equal((await CollectionAccount.findOne({ userId: user._id })).lots.length, 3);
+    await openPack({ userId: user._id, config: welcomeConfig, settings: {} });
+    assert.equal((await read()).packs, 2);
+    // A user who registered before the switch-on gets none.
+    const old = await newUser('h');
+    await User.collection.updateOne({ _id: old._id }, { $set: { createdAt: new Date(startAt.getTime() - 86400000) } }); // createdAt is immutable in mongoose
+    assert.equal((await getCollectionStatus({ userId: old._id, startAt, welcomePacks: 3 })).packs, 0);
+  });
+
   await check('a full album pays nothing by itself; the claim pays exactly once', async () => {
     const user = await newUser('f');
     await earn(user, 15000);

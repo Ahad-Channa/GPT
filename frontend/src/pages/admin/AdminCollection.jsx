@@ -19,6 +19,7 @@ export default function AdminCollection() {
   const [enabled, setEnabled] = useState(false);
   const [odds, setOdds] = useState({ common: '', rare: '', super: '' });
   const [prizeUsd, setPrizeUsd] = useState('');
+  const [welcome, setWelcome] = useState('0');
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
 
@@ -29,6 +30,7 @@ export default function AdminCollection() {
       common: String(collection.odds.common), rare: String(collection.odds.rare), super: String(collection.odds.super),
     });
     setPrizeUsd(String(collection.prizeCoins / 1000));
+    setWelcome(String(collection.welcomePacks ?? 0));
   };
 
   const call = useCallback(async (options = {}) => {
@@ -57,13 +59,15 @@ export default function AdminCollection() {
   const prizeCoins = Math.round(Number(prizeUsd) * 1000);
   const prizeValid = prizeUsd.trim() !== '' && Number.isFinite(prizeCoins) && prizeCoins >= 1000;
   const average = valid && total === 100 ? averageCostToCompleteCoins(numbers) : null;
-  const canSave = valid && total === 100 && prizeValid && !saving;
+  const welcomePacks = Number(welcome);
+  const welcomeValid = welcome.trim() !== '' && Number.isInteger(welcomePacks) && welcomePacks >= 0 && welcomePacks <= 20;
+  const canSave = valid && total === 100 && prizeValid && welcomeValid && !saving;
 
   const save = async (event) => {
     event.preventDefault();
     setSaving(true);
     try {
-      apply(await call({ method: 'PUT', body: JSON.stringify({ enabled, odds: numbers, prizeCoins }) }));
+      apply(await call({ method: 'PUT', body: JSON.stringify({ enabled, odds: numbers, prizeCoins, welcomePacks }) }));
       toast.success('Pack opening saved');
     } catch (error) {
       toast.error(error.message);
@@ -154,6 +158,25 @@ export default function AdminCollection() {
               />
             </label>
             <p className="text-xs text-gray-400">Paid in coins (1000 coins = $1). It follows the same hold rules as other large bonuses.</p>
+          </div>
+
+          <div className="bg-[#1B1E22] border border-white/5 rounded-2xl p-6 space-y-2">
+            <label className="flex flex-wrap items-center justify-between gap-3 text-sm text-white">
+              <span className="font-semibold">Free packs for new users</span>
+              <input
+                type="number"
+                min="0"
+                max="20"
+                step="1"
+                aria-label="Free packs for new users"
+                value={welcome}
+                onChange={(e) => setWelcome(e.target.value)}
+                className={input}
+              />
+            </label>
+            <p className="text-xs text-gray-400">
+              Given once to every user who registers after pack opening was first switched on (0 = none). They do not count towards the $5 steps, and a chargeback never takes them away.
+            </p>
           </div>
 
           <button

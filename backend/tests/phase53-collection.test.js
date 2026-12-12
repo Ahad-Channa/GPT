@@ -6,7 +6,7 @@ const path = require('node:path');
 const {
   CARDS, CARDS_BY_RARITY, DEFAULT_COLLECTION_ODDS, ODDS_TOTAL, TOTAL_CARDS, WORLDS,
   averageCostToCompleteCoins, drawCard, pickRarity, resolveCollectionConfig,
-  validateCollectionOdds, validatePrizeCoins,
+  validateCollectionOdds, validatePrizeCoins, validateWelcomePacks,
 } = require('../utils/collection');
 const { emptyState, summarizeSpinState } = require('../services/spin/spinLedger');
 const {
@@ -288,6 +288,50 @@ test('a prize above the hold threshold waits on hold and does not touch the wall
   assert.equal(prize.transaction.metadata.walletApplied, false);
   assert.equal(db.user.walletBalance, 100);
   assert.equal(prize.hold.holdDays, 7);
+});
+
+const welcomeRun = (db, welcomePacks, extra = {}) => getCollectionStatus({
+  userId: 'u1', startAt: new Date(NOW.getTime() - DAY), welcomePacks, now: NOW, overrides: db.models, ...extra,
+});
+
+test('free packs: a user who registered after switch-on gets them once, they are not earnings', async () => {
+  const db = makeDb();
+  db.models.User.findById = () => ({ select: async () => ({ createdAt: new Date(NOW.getTime() - 1000) }) });
+  const first = await welcomeRun(db, 3);
+  assert.equal(first.packs, 3);
+  assert.equal(first.progressCoins, 0);
+  assert.equal(db.accounts[0].welcomeGranted, true);
+  // Reading again or raising the number does not give more.
+  assert.equal((await welcomeRun(db, 3)).packs, 3);
+  assert.equal((await welcomeRun(db, 10)).packs, 3);
+});
+
+test('free packs: users registered before switch-on and a setting of 0 get none', async () => {
+  const old = makeDb();
+  old.models.User.findById = () => ({ select: async () => ({ createdAt: new Date(NOW.getTime() - 5 * DAY) }) });
+  assert.equal((await welcomeRun(old, 3)).packs, 0);
+  const zero = makeDb();
+  zero.models.User.findById = () => ({ select: async () => ({ createdAt: NOW }) });
+  assert.equal((await welcomeRun(zero, 0)).packs, 0);
+});
+
+test('free packs: opening uses them, and a chargeback never takes them away', async () => {
+  const db = makeDb({ earnings: [tx('e1', 5000)] });
+  db.models.User.findById = () => ({ select: async () => ({ createdAt: new Date(NOW.getTime() - 1000) }) });
+  assert.equal((await welcomeRun(db, 2)).packs, 3);
+  // The $5 earning is charged back: the earned pack goes, the 2 free ones stay.
+  db.models.Transaction.find = () => ({ select: async () => [tx('e1', 5000, 'reversed')] });
+  assert.equal((await welcomeRun(db, 2)).packs, 2);
+  const opened = await run(db, { config: { startAt: new Date(NOW.getTime() - DAY), odds: { ...DEFAULT_COLLECTION_ODDS }, prizeCoins: 250000, welcomePacks: 2 } });
+  assert.equal(opened.packs, 1);
+});
+
+test('free packs: the setting must be a whole number from 0 to 20', () => {
+  assert.equal(validateWelcomePacks(0), null);
+  assert.equal(validateWelcomePacks(20), null);
+  for (const bad of [-1, 21, 1.5, '3', NaN, undefined]) assert.ok(validateWelcomePacks(bad), String(bad));
+  assert.equal(resolveCollectionConfig({ collection: { enabled: true, welcomePacks: 4 } }).welcomePacks, 4);
+  assert.equal(resolveCollectionConfig({ collection: { enabled: true, welcomePacks: 99 } }).welcomePacks, 0);
 });
 
 test('statistics: how many users are close to a full album', () => {

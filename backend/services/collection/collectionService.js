@@ -8,7 +8,9 @@ const { REAL_OFFER_EARNING_TYPES, getEarningHoldDecision } = require('../../util
 const {
   CARDS_PER_PACK, PACK_EXPIRY_DAYS, RARITIES, TOTAL_CARDS, drawCard,
 } = require('../../utils/collection');
-const { consumeSpin, emptyState, summarizeSpinState, syncSpinState } = require('../spin/spinLedger');
+const {
+  FREE_LOT_PREFIX, consumeSpin, emptyState, summarizeSpinState, syncSpinState,
+} = require('../spin/spinLedger');
 
 class CollectionError extends Error {
   constructor(status, code, message) {
@@ -33,7 +35,9 @@ const cardList = (map) => [...map.entries()].map(([cardId, count]) => ({ cardId,
 
 // Reads the account and brings its packs up to date with the user's offer
 // earnings. Nothing is saved here.
-const loadSynced = async ({ db, userId, startAt, now, session }) => {
+const loadSynced = async ({
+  db, userId, startAt, welcomePacks = 0, now, session,
+}) => {
   const account = await withSession(db.CollectionAccount.findOne({ userId }), session);
   const stored = account
     ? { counted: account.counted, lots: account.lots, debt: account.debt }
@@ -45,7 +49,21 @@ const loadSynced = async ({ db, userId, startAt, now, session }) => {
       createdAt: { $gte: startAt },
     }).select('amount status createdAt'), session)
     : [];
-  return { account, ...syncPacks(stored, rows, now) };
+  const synced = syncPacks(stored, rows, now);
+
+  // Free packs for new users: once per user, only for users who registered
+  // after the feature was first switched on. They do not count as earnings.
+  let grant = {};
+  if (welcomePacks > 0 && startAt && !account?.welcomeGranted) {
+    const user = await withSession(db.User.findById(userId).select('createdAt'), session);
+    if (user?.createdAt && new Date(user.createdAt) >= new Date(startAt)) {
+      const expiresAt = new Date(now.getTime() + PACK_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
+      for (let i = 1; i <= welcomePacks; i += 1) synced.state.lots.push({ txId: `${FREE_LOT_PREFIX}${i}`, expiresAt });
+      synced.changed = true;
+      grant = { welcomeGranted: true };
+    }
+  }
+  return { account, ...synced, grant };
 };
 
 // Saves only if nobody else changed the account since it was read.
@@ -80,12 +98,18 @@ const albumSummary = (account) => {
   };
 };
 
-const getCollectionStatus = async ({ userId, startAt, now = new Date(), overrides } = {}) => {
+const getCollectionStatus = async ({
+  userId, startAt, welcomePacks = 0, now = new Date(), overrides,
+} = {}) => {
   const db = models(overrides);
-  const { account, state, changed } = await loadSynced({ db, userId, startAt, now });
+  const {
+    account, state, changed, grant,
+  } = await loadSynced({
+    db, userId, startAt, welcomePacks, now,
+  });
   if (changed) {
     try {
-      await saveState({ db, userId, account, state });
+      await saveState({ db, userId, account, state, extra: grant });
     } catch (error) {
       // A parallel request saved first; the numbers shown are still current.
       if (error.code !== 'busy') throw error;
@@ -103,7 +127,9 @@ const openPack = async ({
 } = {}) => {
   const db = models(overrides);
   return runAtomic(async ({ session }) => {
-    const { account, state } = await loadSynced({ db, userId, startAt: config.startAt, now, session });
+    const { account, state, grant } = await loadSynced({
+      db, userId, startAt: config.startAt, welcomePacks: config.welcomePacks, now, session,
+    });
     const owned = cardMap(account?.cards);
     // With a full album there is nothing left to collect: the user claims the prize instead.
     if (owned.size === TOTAL_CARDS) throw new CollectionError(400, 'album_full', 'The album is already complete.');
@@ -124,7 +150,7 @@ const openPack = async ({
 
     await saveState({
       db, userId, account, state: next, session,
-      extra: { cards: cardList(owned) },
+      extra: { cards: cardList(owned), ...grant },
     });
 
     await createOne(db.PackOpen, {
@@ -155,7 +181,9 @@ const claimAlbumPrize = async ({
 } = {}) => {
   const db = models(overrides);
   return runAtomic(async ({ session }) => {
-    const { account, state } = await loadSynced({ db, userId, startAt: config.startAt, now, session });
+    const { account, state, grant } = await loadSynced({
+      db, userId, startAt: config.startAt, welcomePacks: config.welcomePacks, now, session,
+    });
     if (cardMap(account?.cards).size !== TOTAL_CARDS) {
       throw new CollectionError(400, 'album_not_full', 'The album is not complete yet.');
     }
@@ -165,7 +193,7 @@ const claimAlbumPrize = async ({
     const hold = getEarningHoldDecision(settings, config.prizeCoins, now);
     // The account is written first: of two parallel claims only one passes the
     // version check, so the prize can never be paid twice.
-    await saveState({ db, userId, account, state, session, extra: { albumCompletedAt: now } });
+    await saveState({ db, userId, account, state, session, extra: { albumCompletedAt: now, ...grant } });
     const user = await db.User.findByIdAndUpdate(
       userId,
       // totalEarned is intentionally not touched: the prize is a bonus.
