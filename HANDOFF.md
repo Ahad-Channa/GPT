@@ -2,6 +2,23 @@
 
 Read this first, then continue. **Last updated 2026-12-09 (evening): start with "TOMORROW AT THE OFFICE" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
 
+## Claim button + album statistics built (2026-12-13, `3a2c6ea` on merge-main-test, NOT on any server yet)
+
+Harun's messages of 2026-12-13: reward should be $999 (admin setting, no code); the prize needs no extra admin approval (a user needs about 8k earnings, multi-accounts are banned anyway); "secure" means nobody can pick cards, claim before the album is full or trick the odds; he wants statistics (how many users are close to a full album, who claimed) and a claim list; the landing page gets a pack-opening text from the other developer (own branch, merge afterwards); he said "done by tomorrow at the latest" and that offerwalls come too.
+
+Built:
+- Opening the last pack no longer pays. New `POST /api/collection/claim`: the server checks all 100 cards and that it was not claimed, then pays once (account written first with the version lock; 5 parallel claims = 1 paid, checked on the real DB). A full album gets no more packs (`album_full`). Status returns `albumFull` and `albumCompleted` (= claimed).
+- Pack page: when all cards are owned the Open button becomes the Claim button (appears after the last card is revealed), then shows "Claimed" and is disabled. 5 new i18n keys in all 10 languages.
+- Admin > Card collection > Statistics: "Albums claimed", "Album full, not claimed", users per missing-cards group (1-5, 6-10, 11-20, 21-50, 51+) and a list of users who claimed (name, email, date, prize, status, total earned) via `GET /api/admin/collection/claims`.
+- `scripts/fill-album.js <email> [--confirm] [--almost]`: default gives 100 cards (claim button at once), `--almost` 99 cards + 1 pack. Staging only.
+- Tests: backend 716 / 712 pass / 4 known failures; real-DB check 6/6 PASS; frontend 117 / 112 pass / 5 known failures; build ok.
+
+Still to build: 3 free packs for new users (admin setting, not counted towards the $5 steps). Then staging test of the whole pack flow, then go live only on the explicit push-main order.
+
+Staging deploy: git pull --ff-only origin merge-main-test; restart taskmint-staging-backend; frontend npm install, npm run build, restart taskmint-ssl-frontend. Then admin: enable pack opening, set prize, run fill-album on a test user and click Claim.
+
+Security answer given to Harun: cards are drawn only on the server with crypto.randomInt, booked before the animation, request body ignored, parallel requests safe. Only server/DB/admin access could change anything; odds changes are in the audit log; 2FA for admin accounts recommended.
+
 ## Profile button removed (2026-12-12, `c5c3da4` on merge-main-test)
 - Harun: the profile page must not have any option for the old avatar system (my button led to the album); profile pictures are changed **only on the album page**. The button is removed from `Profile.jsx`; the picture button in the album card view stays. Frontend 117 / 112 / 5 (known), build ok. Needs a staging frontend rebuild.
 - Harun asked whether to press TheoremReach "Request to go live" now: answer given: not yet; the live callback URL is set at go-live and the request is made then. Go-live plan: pack game finished and tested on staging in 1-2 days, then everything together to `main` (only on the user's explicit order). Claude advised not to go live before the pack test because removing the Avatar Shop takes effect on deploy.
