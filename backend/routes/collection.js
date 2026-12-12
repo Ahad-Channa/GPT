@@ -5,10 +5,7 @@ const Settings = require('../models/Settings');
 const { verifyToken } = require('../middlewares/authMiddleware');
 const { RARITIES, resolveCollectionConfig } = require('../utils/collection');
 const { broadcastNewEarning } = require('../utils/earningFeed');
-const { getCollectionStatus, openPack } = require('../services/collection/collectionService');
-
-// The reveal animation needs a few seconds; the Live Feed must not show the prize earlier.
-const FEED_DELAY_MS = 9000;
+const { claimAlbumPrize, getCollectionStatus, openPack } = require('../services/collection/collectionService');
 
 const fail = (res, error, label) => {
   if (error.status) {
@@ -61,13 +58,6 @@ router.post('/open', verifyToken, async (req, res) => {
 
     const result = await openPack({ userId: user._id, config, settings });
 
-    if (result.prize) {
-      setTimeout(
-        () => broadcastNewEarning({ transaction: result.prize.transaction, user: result.prize.user }),
-        FEED_DELAY_MS
-      ).unref?.();
-    }
-
     res.json({
       success: true,
       cards: result.drawn.map(({ cardId, rarity, isNew }) => ({ id: cardId, rarity, isNew })),
@@ -76,17 +66,37 @@ router.post('/open', verifyToken, async (req, res) => {
       coinsPerPack: result.coinsPerPack,
       uniqueOwned: result.uniqueOwned,
       totalCards: result.totalCards,
-      prize: result.prize
-        ? {
-          amount: result.prize.transaction.amount,
-          status: result.prize.hold.status,
-          holdDays: result.prize.hold.holdDays,
-          balance: result.prize.user.walletBalance,
-        }
-        : null,
+      albumFull: result.albumFull,
     });
   } catch (error) {
     fail(res, error, '/api/collection/open');
+  }
+});
+
+// POST /api/collection/claim - claim the album prize. Body ignored: the server
+// checks that all cards are owned and that the prize was not claimed before.
+router.post('/claim', verifyToken, async (req, res) => {
+  try {
+    const settings = await Settings.getSingleton();
+    const config = resolveCollectionConfig(settings);
+    if (!config.enabled) return res.status(404).json({ success: false, error: 'Card collection is not available.' });
+    const user = await User.findOne({ firebaseUid: req.user.uid }).select('_id');
+    if (!user) return res.status(404).json({ success: false, error: 'User not found' });
+
+    const { prize } = await claimAlbumPrize({ userId: user._id, config, settings });
+    broadcastNewEarning({ transaction: prize.transaction, user: prize.user });
+
+    res.json({
+      success: true,
+      prize: {
+        amount: prize.transaction.amount,
+        status: prize.hold.status,
+        holdDays: prize.hold.holdDays,
+        balance: prize.user.walletBalance,
+      },
+    });
+  } catch (error) {
+    fail(res, error, '/api/collection/claim');
   }
 });
 

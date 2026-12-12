@@ -23,6 +23,7 @@ export default function CollectionStats() {
   const [fromDay, setFromDay] = useState('');
   const [toDay, setToDay] = useState('');
   const [stats, setStats] = useState(null);
+  const [claims, setClaims] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -48,6 +49,21 @@ export default function CollectionStats() {
   useEffect(() => {
     if (currentUser && range !== 'custom') load({ range });
   }, [currentUser, range, load]);
+
+  // The list of claims does not depend on the period.
+  useEffect(() => {
+    if (!currentUser) return;
+    (async () => {
+      try {
+        const token = await currentUser.getIdToken();
+        const res = await fetch(`${API}/admin/collection/claims`, { headers: { Authorization: `Bearer ${token}` } });
+        const json = await res.json();
+        if (json.success) setClaims(json.claims);
+      } catch (err) {
+        console.error('[CollectionStats] claims failed:', err);
+      }
+    })();
+  }, [currentUser]);
 
   // Whole days in the admin's own time zone.
   const showCustom = () => {
@@ -109,9 +125,60 @@ export default function CollectionStats() {
               value={usd(stats.prizesPaidCoins)}
               note={`On hold ${usd(stats.prizesHoldCoins)} · ${stats.prizesInRange} in this period`}
             />
-            <Box label="Albums completed (all time)" value={stats.allTime.albumsCompleted} />
+            <Box label="Albums claimed (all time)" value={stats.albums.claimed} />
+            <Box label="Album full, not claimed yet" value={stats.albums.fullNotClaimed} />
             <Box label="Open packs (now)" value={stats.current.openPacks} note={users(stats.current.usersWithPacks)} />
             <Box label="Minus packs (now)" value={stats.current.minusPacks} note={`${users(stats.current.usersInMinus)} after chargebacks`} />
+          </div>
+
+          <div className="overflow-x-auto">
+            <p className="text-xs uppercase tracking-wider text-gray-400 mb-2">Users close to a full album (now)</p>
+            <table className="w-full text-sm mb-4">
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-wider text-gray-400">
+                  <th className="pb-2">Cards missing</th>
+                  <th className="pb-2 text-right">Users</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.albums.missing.map((group) => (
+                  <tr key={group.min} className="border-t border-white/5 text-white">
+                    <td className="py-1.5">{group.min === group.max ? group.min : `${group.min} - ${group.max}`}</td>
+                    <td className="py-1.5 text-right">{group.users}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="overflow-x-auto">
+            <p className="text-xs uppercase tracking-wider text-gray-400 mb-2">Users who claimed the album prize</p>
+            {claims.length === 0 ? (
+              <p className="text-sm text-gray-500">Nobody has claimed it yet.</p>
+            ) : (
+              <table className="w-full text-sm mb-4">
+                <thead>
+                  <tr className="text-left text-xs uppercase tracking-wider text-gray-400">
+                    <th className="pb-2">User</th>
+                    <th className="pb-2">Claimed</th>
+                    <th className="pb-2 text-right">Prize</th>
+                    <th className="pb-2 text-right">Status</th>
+                    <th className="pb-2 text-right">Total earned</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {claims.map((claim) => (
+                    <tr key={claim.userId} className="border-t border-white/5 text-white">
+                      <td className="py-1.5">{claim.name || '-'} <span className="text-gray-500">{claim.email}</span></td>
+                      <td className="py-1.5">{new Date(claim.claimedAt).toLocaleString()}</td>
+                      <td className="py-1.5 text-right">{usd(claim.prizeCoins)}</td>
+                      <td className="py-1.5 text-right text-gray-400">{claim.status}</td>
+                      <td className="py-1.5 text-right">{usd(claim.totalEarnedCoins)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
 
           <div className="overflow-x-auto">

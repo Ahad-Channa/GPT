@@ -1112,6 +1112,16 @@
     "openAnother": "Noch eins öffnen",
     "goToAlbum": "Zum Album",
     "albumDone": "Album komplett! Du hast {{amount}} gewonnen.",
+
+    "claimPrize": "{{amount}} claimen",
+
+    "claiming": "Wird geclaimed...",
+
+    "claimedButton": "Geclaimed",
+
+    "claimError": "Das hat nicht geklappt. Bitte versuche es erneut.",
+
+    "albumFullHint": "Dein Album ist komplett! Hol dir deine Belohnung.",
     "onHold": "Der Betrag ist gesperrt und wird in {{days}} Tagen deinem Guthaben gutgeschrieben.",
     "albumPaid": "Der Betrag wurde deinem Guthaben gutgeschrieben.",
     "youGot": "Du hast erhalten",

@@ -74,6 +74,8 @@ const albumSummary = (account) => {
     cards: cardList(owned),
     uniqueOwned: owned.size,
     totalCards: TOTAL_CARDS,
+    // All cards owned (the claim button shows) / prize already claimed.
+    albumFull: owned.size === TOTAL_CARDS,
     albumCompleted: Boolean(account?.albumCompletedAt),
   };
 };
@@ -102,10 +104,12 @@ const openPack = async ({
   const db = models(overrides);
   return runAtomic(async ({ session }) => {
     const { account, state } = await loadSynced({ db, userId, startAt: config.startAt, now, session });
+    const owned = cardMap(account?.cards);
+    // With a full album there is nothing left to collect: the user claims the prize instead.
+    if (owned.size === TOTAL_CARDS) throw new CollectionError(400, 'album_full', 'The album is already complete.');
     const next = consumeSpin(state, now);
     if (!next) throw new CollectionError(400, 'no_packs', 'No packs available.');
 
-    const owned = cardMap(account?.cards);
     const drawn = [];
     for (let i = 0; i < CARDS_PER_PACK; i += 1) {
       const card = drawCard(config.odds, randomInt);
@@ -115,37 +119,12 @@ const openPack = async ({
     // The best card is shown last, so the excitement builds.
     drawn.sort((a, b) => RARITY_RANK[a.rarity] - RARITY_RANK[b.rarity]);
 
-    const completesAlbum = owned.size === TOTAL_CARDS && !account?.albumCompletedAt;
-    let prize = null;
-    if (completesAlbum) {
-      const hold = getEarningHoldDecision(settings, config.prizeCoins, now);
-      const user = await db.User.findByIdAndUpdate(
-        userId,
-        // totalEarned is intentionally not touched: the prize is a bonus.
-        { $inc: { walletBalance: hold.walletCredit } },
-        { returnDocument: 'after', ...(session && { session }) }
-      );
-      if (!user) throw new CollectionError(404, 'user_not_found', 'User not found');
-      const transaction = await createOne(db.Transaction, {
-        userId,
-        transactionType: 'collection_reward',
-        sourceType: 'collection',
-        amount: config.prizeCoins,
-        balanceAfter: user.walletBalance,
-        description: 'Card Album',
-        status: hold.status,
-        holdUntil: hold.holdUntil,
-        ...(hold.status === 'hold' && { metadata: { walletApplied: false } }),
-      }, session);
-      prize = { hold, user, transaction };
-    }
+    // The prize is NOT paid here: the user claims it with the claim button.
+    const completesAlbum = owned.size === TOTAL_CARDS;
 
     await saveState({
       db, userId, account, state: next, session,
-      extra: {
-        cards: cardList(owned),
-        ...(prize && { albumCompletedAt: now, albumTransactionId: prize.transaction._id }),
-      },
+      extra: { cards: cardList(owned) },
     });
 
     await createOne(db.PackOpen, {
@@ -153,13 +132,13 @@ const openPack = async ({
       cards: drawn,
       odds: { ...config.odds },
       completedAlbum: completesAlbum,
-      prizeTransactionId: prize ? prize.transaction._id : null,
+      prizeTransactionId: null,
     }, session);
 
     const { spins: packs, progressCoins, coinsPerSpin } = summarizeSpinState(next, now);
     return {
       drawn,
-      prize,
+      albumFull: completesAlbum,
       packs,
       progressCoins,
       coinsPerPack: coinsPerSpin,
@@ -169,4 +148,51 @@ const openPack = async ({
   }, atomicOptions);
 };
 
-module.exports = { CollectionError, getCollectionStatus, openPack, syncPacks };
+// The user claims the album prize once, and only with all cards. The server
+// checks the cards itself; nothing from the request is trusted.
+const claimAlbumPrize = async ({
+  userId, config, settings, now = new Date(), overrides, atomicOptions,
+} = {}) => {
+  const db = models(overrides);
+  return runAtomic(async ({ session }) => {
+    const { account, state } = await loadSynced({ db, userId, startAt: config.startAt, now, session });
+    if (cardMap(account?.cards).size !== TOTAL_CARDS) {
+      throw new CollectionError(400, 'album_not_full', 'The album is not complete yet.');
+    }
+    if (account.albumCompletedAt) {
+      throw new CollectionError(409, 'already_claimed', 'The album prize was already claimed.');
+    }
+    const hold = getEarningHoldDecision(settings, config.prizeCoins, now);
+    // The account is written first: of two parallel claims only one passes the
+    // version check, so the prize can never be paid twice.
+    await saveState({ db, userId, account, state, session, extra: { albumCompletedAt: now } });
+    const user = await db.User.findByIdAndUpdate(
+      userId,
+      // totalEarned is intentionally not touched: the prize is a bonus.
+      { $inc: { walletBalance: hold.walletCredit } },
+      { returnDocument: 'after', ...(session && { session }) }
+    );
+    if (!user) throw new CollectionError(404, 'user_not_found', 'User not found');
+    const transaction = await createOne(db.Transaction, {
+      userId,
+      transactionType: 'collection_reward',
+      sourceType: 'collection',
+      amount: config.prizeCoins,
+      balanceAfter: user.walletBalance,
+      description: 'Card Album',
+      status: hold.status,
+      holdUntil: hold.holdUntil,
+      ...(hold.status === 'hold' && { metadata: { walletApplied: false } }),
+    }, session);
+    await db.CollectionAccount.updateOne(
+      { userId },
+      { $set: { albumTransactionId: transaction._id } },
+      session ? { session } : {}
+    );
+    return { prize: { hold, user, transaction } };
+  }, atomicOptions);
+};
+
+module.exports = {
+  CollectionError, claimAlbumPrize, getCollectionStatus, openPack, syncPacks,
+};

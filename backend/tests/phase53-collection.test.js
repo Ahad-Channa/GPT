@@ -9,8 +9,10 @@ const {
   validateCollectionOdds, validatePrizeCoins,
 } = require('../utils/collection');
 const { emptyState, summarizeSpinState } = require('../services/spin/spinLedger');
-const { openPack, syncPacks, getCollectionStatus } = require('../services/collection/collectionService');
-const { summarizeDraws, summarizeOpenPacks } = require('../services/collection/collectionStats');
+const {
+  claimAlbumPrize, openPack, syncPacks, getCollectionStatus,
+} = require('../services/collection/collectionService');
+const { summarizeAlbums, summarizeDraws, summarizeOpenPacks } = require('../services/collection/collectionStats');
 const { isPublicFeedTransaction } = require('../utils/earningFeed');
 const { EARNING_HOLD_RELEASE_TYPES, REAL_OFFER_EARNING_TYPES } = require('../utils/earningTypes');
 const User = require('../models/User');
@@ -134,8 +136,8 @@ const makeDb = ({ account = null, earnings = [], walletBalance = 0 } = {}) => {
       },
       updateOne: async (filter, update) => {
         const found = db.accounts[0];
-        if (!found || found.version !== filter.version) return { modifiedCount: 0 };
-        Object.assign(found, update.$set, { version: found.version + 1 });
+        if (!found || (filter.version !== undefined && found.version !== filter.version)) return { modifiedCount: 0 };
+        Object.assign(found, update.$set, update.$inc ? { version: found.version + 1 } : {});
         return { modifiedCount: 1 };
       },
     },
@@ -174,7 +176,7 @@ test('opening a pack uses one pack, gives 3 cards, saves them and logs the odds 
   assert.equal(db.opens.length, 1);
   assert.deepEqual(db.opens[0].odds, DEFAULT_COLLECTION_ODDS);
   assert.equal(db.opens[0].cards.length, 3);
-  assert.equal(result.prize, null);
+  assert.equal(result.prize, undefined);
 });
 
 test('no pack without earnings: "no_packs", and nothing is saved', async () => {
@@ -222,33 +224,84 @@ test('completing the album pays the prize exactly once, and a hold is possible',
     randomInt: (max) => (max === ODDS_TOTAL ? rollFor(first.rarity) : index),
   });
   assert.equal(result.uniqueOwned, 100);
-  assert.equal(result.prize.transaction.amount, 250000);
-  assert.equal(result.prize.transaction.transactionType, 'collection_reward');
+  assert.equal(result.albumFull, true);
+  // Completing the album pays nothing by itself: the user has to claim.
+  assert.equal(result.prize, undefined);
+  assert.equal(db.transactions.length, 0);
+  assert.equal(db.user.walletBalance, 100);
+  assert.equal(db.accounts[0].albumCompletedAt, null);
+
+  // With a full album no more packs are opened.
+  await assert.rejects(
+    run(db, { randomInt: (max) => (max === ODDS_TOTAL ? 0 : 0) }),
+    (error) => error.code === 'album_full' && error.status === 400
+  );
+  assert.equal(db.opens.length, 1);
+
+  // The claim pays the prize exactly once.
+  const { prize } = await claim(db);
+  assert.equal(prize.transaction.amount, 250000);
+  assert.equal(prize.transaction.transactionType, 'collection_reward');
   assert.equal(db.user.walletBalance, 250100);
   assert.ok(db.accounts[0].albumCompletedAt);
-  assert.equal(db.opens[0].completedAlbum, true);
-
-  // A second pack gives no second prize.
-  const again = await run(db, { randomInt: (max) => (max === ODDS_TOTAL ? 0 : 0) });
-  assert.equal(again.prize, null);
+  assert.equal(String(db.accounts[0].albumTransactionId), prize.transaction._id);
+  await assert.rejects(claim(db), (error) => error.code === 'already_claimed');
   assert.equal(db.transactions.filter((t) => t.transactionType === 'collection_reward').length, 1);
   assert.equal(db.user.walletBalance, 250100);
 });
 
+const fullAccount = (cards = CARDS.map((card) => ({ cardId: card.id, count: 1 }))) => ({
+  userId: 'u1', counted: [], lots: [], debt: 0, cards, albumCompletedAt: null, version: 0,
+});
+
+const claim = (db, extra = {}) => claimAlbumPrize({
+  userId: 'u1',
+  config: { startAt: new Date(NOW.getTime() - DAY), odds: { ...DEFAULT_COLLECTION_ODDS }, prizeCoins: 250000 },
+  settings: {},
+  now: NOW,
+  overrides: db.models,
+  atomicOptions: { runInTransaction: (operation) => operation({ session: null }) },
+  ...extra,
+});
+
+test('the claim needs all 100 cards and an account', async () => {
+  const missing = makeDb({ account: fullAccount(CARDS.slice(1).map((card) => ({ cardId: card.id, count: 3 }))), walletBalance: 100 });
+  await assert.rejects(claim(missing), (error) => error.code === 'album_not_full' && error.status === 400);
+  await assert.rejects(claim(makeDb()), (error) => error.code === 'album_not_full');
+  assert.equal(missing.transactions.length, 0);
+  assert.equal(missing.user.walletBalance, 100);
+});
+
+test('two parallel claims pay the prize only once', async () => {
+  const db = makeDb({ account: fullAccount(), walletBalance: 0 });
+  const results = await Promise.allSettled([claim(db), claim(db)]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  assert.ok(['busy', 'already_claimed'].includes(results.find((r) => r.status === 'rejected').reason.code));
+  assert.equal(db.transactions.length, 1);
+  assert.equal(db.user.walletBalance, 250000);
+});
+
 test('a prize above the hold threshold waits on hold and does not touch the wallet', async () => {
-  const allButOne = CARDS.slice(1).map((card) => ({ cardId: card.id, count: 1 }));
-  const first = CARDS[0];
-  const account = { userId: 'u1', counted: [], lots: [], debt: 0, cards: allButOne, albumCompletedAt: null, version: 0 };
-  const db = makeDb({ account, earnings: [tx('e1', 5000)], walletBalance: 100 });
-  const index = CARDS_BY_RARITY[first.rarity].indexOf(first);
-  const result = await run(db, {
-    settings: { earningHoldConfig: { enabled: true, threshold: 5000, holdDays: 7 } },
-    randomInt: (max) => (max === ODDS_TOTAL ? { common: 0, rare: 7850, super: 9850 }[first.rarity] : index),
-  });
-  assert.equal(result.prize.transaction.status, 'hold');
-  assert.equal(result.prize.transaction.metadata.walletApplied, false);
+  const db = makeDb({ account: fullAccount(), walletBalance: 100 });
+  const { prize } = await claim(db, { settings: { earningHoldConfig: { enabled: true, threshold: 5000, holdDays: 7 } } });
+  assert.equal(prize.transaction.status, 'hold');
+  assert.equal(prize.transaction.metadata.walletApplied, false);
   assert.equal(db.user.walletBalance, 100);
-  assert.equal(result.prize.hold.holdDays, 7);
+  assert.equal(prize.hold.holdDays, 7);
+});
+
+test('statistics: how many users are close to a full album', () => {
+  const some = (n) => CARDS.slice(0, n).map((card) => ({ cardId: card.id, count: 1 }));
+  const albums = summarizeAlbums([
+    { cards: some(100), albumCompletedAt: NOW },
+    { cards: some(100), albumCompletedAt: null },
+    { cards: some(97) }, { cards: some(90) }, { cards: some(85) }, { cards: some(60) },
+    { cards: some(10) }, { cards: [] },
+  ]);
+  assert.equal(albums.claimed, 1);
+  assert.equal(albums.fullNotClaimed, 1);
+  const users = (min) => albums.missing.find((group) => group.min === min).users;
+  assert.deepEqual([users(1), users(6), users(11), users(21), users(51)], [1, 1, 1, 1, 1]);
 });
 
 test('the status shows packs, progress and the cards, and saves a new ledger once', async () => {
@@ -313,7 +366,7 @@ test('only the primary admin or staff with the collection permission get in', as
 
 test('admin routes are guarded, the settings never include the collection, changes are logged', () => {
   const admin = source('routes/admin.js');
-  for (const route of ["get('/collection'", "get('/collection/stats'", "put('/collection'"]) {
+  for (const route of ["get('/collection'", "get('/collection/stats'", "get('/collection/claims'", "put('/collection'"]) {
     assert.ok(admin.includes(`router.${route}, requirePermission('manage_collection')`), route);
   }
   assert.match(admin, /const \{ cashSpin, collection, \.\.\.visible \}/);

@@ -1525,6 +1525,16 @@
     "openAnother": "Aprine un altro",
     "goToAlbum": "Vai all'album",
     "albumDone": "Album completo! Hai vinto {{amount}}.",
+
+    "claimPrize": "Riscatta {{amount}}",
+
+    "claiming": "Riscatto...",
+
+    "claimedButton": "Riscattato",
+
+    "claimError": "Riscatto non riuscito. Riprova.",
+
+    "albumFullHint": "Il tuo album è completo! Riscatta il premio.",
     "onHold": "È in sospeso e verrà aggiunto al tuo saldo tra {{days}} giorni.",
     "albumPaid": "È stato aggiunto al tuo saldo.",
     "youGot": "Hai ottenuto",

@@ -68,6 +68,7 @@ export default function CollectionPack() {
   const [busy, setBusy] = useState(false);
   const [gold, setGold] = useState(false);
   const [prize, setPrize] = useState(null);
+  const [claiming, setClaiming] = useState(false);
   const [error, setError] = useState('');
 
   const canvasRef = useRef(null);
@@ -78,6 +79,7 @@ export default function CollectionPack() {
   const cardsRef = useRef([]);
   const busyRef = useRef(false);
   const doneRef = useRef(false);
+  const fullAfterRef = useRef(false);
   busyRef.current = busy;
 
   const money = useCallback((coins) => formatCoins(coins, language), [language]);
@@ -193,6 +195,8 @@ export default function CollectionPack() {
     setSkipVisible(false);
     setDone(true);
     setBusy(false);
+    // The claim button only appears once the last card is revealed.
+    if (fullAfterRef.current) setStatus((prev) => (prev ? { ...prev, albumFull: true } : prev));
   }, []);
 
   const countReveal = useCallback(() => {
@@ -305,15 +309,14 @@ export default function CollectionPack() {
     setCards(data.cards);
     setOpened(new Set());
     setGold(false);
-    setPrize(data.prize);
+    setPrize(null);
+    fullAfterRef.current = Boolean(data.albumFull);
     setStatus((prev) => (prev ? {
       ...prev,
       packs: data.packs,
       progressCoins: data.progressCoins,
       uniqueOwned: data.uniqueOwned,
-      albumCompleted: prev.albumCompleted || Boolean(data.prize),
     } : prev));
-    if (data.prize) setMongoUser((prev) => (prev ? { ...prev, walletBalance: data.prize.balance } : prev));
     revealed.current = 0;
     run.current += 1;
     skipped.current = false;
@@ -332,7 +335,25 @@ export default function CollectionPack() {
       }
     }
     await openWithHtml();
-  }, [currentUser, loadStatus, openWithHtml, openWithRive, setMongoUser, t]);
+  }, [currentUser, loadStatus, openWithHtml, openWithRive, t]);
+
+  // Claim the album prize. The server checks that all cards are owned.
+  const claimPrize = useCallback(async () => {
+    if (claiming || !currentUser) return;
+    setClaiming(true);
+    setError('');
+    try {
+      const data = await collectionRequest(currentUser, '/claim', { method: 'POST' });
+      setPrize(data.prize);
+      setStatus((prev) => (prev ? { ...prev, albumFull: true, albumCompleted: true } : prev));
+      setMongoUser((prev) => (prev ? { ...prev, walletBalance: data.prize.balance } : prev));
+    } catch (err) {
+      setError(t('collection.claimError'));
+      loadStatus();
+    } finally {
+      setClaiming(false);
+    }
+  }, [claiming, currentUser, loadStatus, setMongoUser, t]);
 
   // Skip: jump straight to all three cards revealed.
   const skip = useCallback(() => {
@@ -481,17 +502,39 @@ export default function CollectionPack() {
                     {/* Rounded up to a whole cent: 2 missing coins must not read as $0.00. */}
                     <p className="earn">{t('collection.progress', { amount: money(Math.ceil((status.coinsPerPack - status.progressCoins) / 10) * 10) })}</p>
                     <p className="note">{t('collection.rule', { amount: money(status.coinsPerPack) })}</p>
-                    <button type="button" className="tm-btn gold" onClick={openPack} disabled={busy || packs < 1} style={done ? { display: 'none' } : undefined}>
-                      {busy ? t('collection.opening') : t('collection.openPack')}
-                    </button>
-                    <div className="after">
-                      <button type="button" className="tm-btn gold" onClick={openAnother} disabled={packs < 1}>{t('collection.openAnother')}</button>
-                      <Link className="tm-btn ghost" to="/dashboard/album">{t('collection.goToAlbum')}</Link>
-                    </div>
+                    {status.albumFull ? (
+                      // All cards owned: the open button becomes the claim button (and stays, disabled, once claimed).
+                      <>
+                        {!status.albumCompleted && <p className="note">{t('collection.albumFullHint')}</p>}
+                        <button
+                          type="button"
+                          className="tm-btn gold"
+                          onClick={claimPrize}
+                          disabled={claiming || status.albumCompleted}
+                        >
+                          {status.albumCompleted
+                            ? t('collection.claimedButton')
+                            : claiming ? t('collection.claiming') : t('collection.claimPrize', { amount: prizeText })}
+                        </button>
+                        <div className="after" style={{ display: 'flex' }}>
+                          <Link className="tm-btn ghost" to="/dashboard/album">{t('collection.goToAlbum')}</Link>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" className="tm-btn gold" onClick={openPack} disabled={busy || packs < 1} style={done ? { display: 'none' } : undefined}>
+                          {busy ? t('collection.opening') : t('collection.openPack')}
+                        </button>
+                        <div className="after">
+                          <button type="button" className="tm-btn gold" onClick={openAnother} disabled={packs < 1}>{t('collection.openAnother')}</button>
+                          <Link className="tm-btn ghost" to="/dashboard/album">{t('collection.goToAlbum')}</Link>
+                        </div>
+                      </>
+                    )}
                     {error && <p className="message">{error}</p>}
                   </div>
 
-                  {done && prize && (
+                  {prize && (
                     <div className="panel">
                       <p className="prize-note">
                         <b>{t('collection.albumDone', { amount: money(prize.amount) })}</b>

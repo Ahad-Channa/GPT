@@ -25,7 +25,7 @@ const {
   RARITIES, TOTAL_CARDS, averageCostToCompleteCoins, resolveCollectionConfig,
   validateCollectionOdds, validatePrizeCoins,
 } = require('../utils/collection');
-const { getCollectionStats } = require('../services/collection/collectionStats');
+const { getAlbumClaims, getCollectionStats } = require('../services/collection/collectionStats');
 const { getSpinStats, parseStatsRange } = require('../services/spin/spinStats');
 const notify = require('../utils/notify');
 const { buildChargebackNotification } = require('../services/notifications/offerRewardMessage');
@@ -641,6 +641,16 @@ router.get('/collection/stats', requirePermission('manage_collection'), async (r
   } catch (error) {
     console.error('[GET /api/admin/collection/stats] Error:', error);
     res.status(500).json({ success: false, error: 'Failed to load card collection statistics' });
+  }
+});
+
+// GET /api/admin/collection/claims - users who claimed the album prize
+router.get('/collection/claims', requirePermission('manage_collection'), async (req, res) => {
+  try {
+    res.json({ success: true, claims: await getAlbumClaims() });
+  } catch (error) {
+    console.error('[GET /api/admin/collection/claims] Error:', error);
+    res.status(500).json({ success: false, error: 'Failed to load the album claims' });
   }
 });
 

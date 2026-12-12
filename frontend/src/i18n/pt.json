@@ -1115,6 +1115,16 @@
     "openAnother": "Abrir outro",
     "goToAlbum": "Ir para o álbum",
     "albumDone": "Álbum completo! Ganhaste {{amount}}.",
+
+    "claimPrize": "Resgatar {{amount}}",
+
+    "claiming": "A resgatar...",
+
+    "claimedButton": "Resgatado",
+
+    "claimError": "Não foi possível resgatar. Tenta novamente.",
+
+    "albumFullHint": "O teu álbum está completo! Resgata o teu prémio.",
     "onHold": "Está retido e será adicionado ao teu saldo em {{days}} dias.",
     "albumPaid": "Foi adicionado ao teu saldo.",
     "youGot": "Recebeste",

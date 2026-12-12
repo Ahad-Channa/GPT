@@ -11,7 +11,7 @@ const Transaction = require('../models/Transaction');
 const CollectionAccount = require('../models/CollectionAccount');
 const PackOpen = require('../models/PackOpen');
 const { CARDS, CARDS_BY_RARITY, DEFAULT_COLLECTION_ODDS, DEFAULT_PRIZE_COINS } = require('../utils/collection');
-const { getCollectionStatus, openPack } = require('../services/collection/collectionService');
+const { claimAlbumPrize, getCollectionStatus, openPack } = require('../services/collection/collectionService');
 
 const DB = 'taskmint-packtest';
 const startAt = new Date(Date.now() - 60000);
@@ -27,6 +27,7 @@ const earn = (user, coins) => Transaction.create({
 });
 const status = (user) => getCollectionStatus({ userId: user._id, startAt });
 const open = (user, extra = {}) => openPack({ userId: user._id, config, settings: {}, ...extra });
+const claim = (user) => claimAlbumPrize({ userId: user._id, config, settings: {} });
 const settle = async (list) => {
   const results = await Promise.allSettled(list);
   return {
@@ -94,27 +95,38 @@ const check = async (title, body) => {
     assert.equal((await status(user)).packs, 0);
   });
 
-  await check('completing the album pays the prize exactly once', async () => {
+  await check('a full album pays nothing by itself; the claim pays exactly once', async () => {
     const user = await newUser('f');
-    await earn(user, 10000);
+    await earn(user, 15000);
     await status(user);
     const missing = CARDS_BY_RARITY.common[0].id;
     await CollectionAccount.updateOne(
       { userId: user._id },
       { cards: CARDS.filter((c) => c.id !== missing).map((c) => ({ cardId: c.id, count: 1 })) },
     );
+    // Claiming with one card missing is refused.
+    await assert.rejects(claim(user), { code: 'album_not_full' });
     // randomInt = 0 always draws the first common card, the missing one.
-    const results = await settle([open(user, { randomInt: () => 0 }), open(user, { randomInt: () => 0 })]);
-    // A request that lost the race is asked to try again; open what is left.
-    while ((await status(user)).packs > 0) await open(user, { randomInt: () => 0 });
-    assert.ok(results.ok.length >= 1, `errors: ${results.failed}`);
+    const first = await open(user, { randomInt: () => 0 });
+    assert.equal(first.albumFull, true);
+    assert.equal(await Transaction.countDocuments({ userId: user._id, transactionType: 'collection_reward' }), 0);
+    assert.equal((await User.findById(user._id)).walletBalance, 0);
+    // The album is full: the 2 packs left cannot be opened any more.
+    await assert.rejects(open(user), { code: 'album_full' });
+    // 5 parallel claims: exactly one is paid.
+    const { ok, failed } = await settle(Array.from({ length: 5 }, () => claim(user)));
+    assert.equal(ok.length, 1, `paid ${ok.length}, errors: ${failed}`);
     const prizes = await Transaction.find({ userId: user._id, transactionType: 'collection_reward' });
     assert.equal(prizes.length, 1);
     assert.equal(prizes[0].amount, DEFAULT_PRIZE_COINS);
     const after = await User.findById(user._id);
-    const credited = prizes[0].status === 'hold' ? 0 : DEFAULT_PRIZE_COINS;
-    assert.equal(after.walletBalance, credited);
-    console.log(`     prize status: ${prizes[0].status}, wallet: ${after.walletBalance}, packs opened: ${await PackOpen.countDocuments({ userId: user._id })}`);
+    assert.equal(after.walletBalance, prizes[0].status === 'hold' ? 0 : DEFAULT_PRIZE_COINS);
+    const account = await CollectionAccount.findOne({ userId: user._id });
+    assert.ok(account.albumCompletedAt);
+    assert.equal(String(account.albumTransactionId), String(prizes[0]._id));
+    await assert.rejects(claim(user), { code: 'already_claimed' });
+    assert.equal((await status(user)).albumCompleted, true);
+    console.log(`     prize status: ${prizes[0].status}, wallet: ${after.walletBalance}`);
   });
 })()
   .catch((error) => { failures += 1; console.error(error.message); })

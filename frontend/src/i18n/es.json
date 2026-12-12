@@ -1114,6 +1114,16 @@
     "openAnother": "Abrir otro",
     "goToAlbum": "Ir al álbum",
     "albumDone": "¡Álbum completo! Has ganado {{amount}}.",
+
+    "claimPrize": "Reclamar {{amount}}",
+
+    "claiming": "Reclamando...",
+
+    "claimedButton": "Reclamado",
+
+    "claimError": "No se pudo reclamar. Inténtalo de nuevo.",
+
+    "albumFullHint": "¡Tu álbum está completo! Reclama tu premio.",
     "onHold": "Está retenido y se añadirá a tu saldo en {{days}} días.",
     "albumPaid": "Se ha añadido a tu saldo.",
     "youGot": "Has obtenido",

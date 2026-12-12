@@ -1113,6 +1113,16 @@
     "openAnother": "Open another",
     "goToAlbum": "Go to album",
     "albumDone": "Album complete! You won {{amount}}.",
+
+    "claimPrize": "Claim {{amount}}",
+
+    "claiming": "Claiming...",
+
+    "claimedButton": "Claimed",
+
+    "claimError": "Claiming did not work. Please try again.",
+
+    "albumFullHint": "Your album is complete! Claim your prize.",
     "onHold": "It is on hold and will be added to your balance in {{days}} days.",
     "albumPaid": "It has been added to your balance.",
     "youGot": "You got",

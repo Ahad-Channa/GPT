@@ -1527,6 +1527,16 @@
     "openAnother": "Otwórz kolejną",
     "goToAlbum": "Przejdź do albumu",
     "albumDone": "Album kompletny! Wygrywasz {{amount}}.",
+
+    "claimPrize": "Odbierz {{amount}}",
+
+    "claiming": "Odbieranie...",
+
+    "claimedButton": "Odebrano",
+
+    "claimError": "Nie udało się odebrać. Spróbuj ponownie.",
+
+    "albumFullHint": "Twój album jest kompletny! Odbierz nagrodę.",
     "onHold": "Kwota jest wstrzymana i zostanie dodana do salda za {{days}} dni.",
     "albumPaid": "Kwota została dodana do Twojego salda.",
     "youGot": "Otrzymano",

@@ -46,6 +46,53 @@ const summarizeOpenPacks = (accounts, earnings, now = new Date()) => {
   return totals;
 };
 
+// How close the users are to a full album. Each group = users missing that many cards.
+const MISSING_GROUPS = [[1, 5], [6, 10], [11, 20], [21, 50], [51, TOTAL_CARDS]];
+const summarizeAlbums = (accounts) => {
+  let claimed = 0;
+  let fullNotClaimed = 0;
+  const groups = MISSING_GROUPS.map(([min, max]) => ({ min, max, users: 0 }));
+  for (const account of accounts) {
+    const missing = TOTAL_CARDS - new Set((account.cards || []).map((card) => card.cardId)).size;
+    if (missing === 0) {
+      if (account.albumCompletedAt) claimed += 1;
+      else fullNotClaimed += 1;
+      continue;
+    }
+    const group = groups.find((entry) => missing >= entry.min && missing <= entry.max);
+    if (group && missing < TOTAL_CARDS) group.users += 1;
+  }
+  return { claimed, fullNotClaimed, missing: groups };
+};
+
+// Users who claimed the album prize, newest first (for the admin to check them).
+const getAlbumClaims = async ({ overrides = {} } = {}) => {
+  const db = { CollectionAccount, Transaction, User: require('../../models/User'), ...overrides };
+  const accounts = await db.CollectionAccount.find({ albumCompletedAt: { $ne: null } })
+    .sort({ albumCompletedAt: -1 }).limit(500).lean();
+  const ids = accounts.map((account) => account.userId);
+  const [users, transactions] = await Promise.all([
+    db.User.find({ _id: { $in: ids } }).select('displayName email totalEarned').lean(),
+    db.Transaction.find({ _id: { $in: accounts.map((a) => a.albumTransactionId).filter(Boolean) } })
+      .select('amount status').lean(),
+  ]);
+  const userById = new Map(users.map((user) => [String(user._id), user]));
+  const txById = new Map(transactions.map((tx) => [String(tx._id), tx]));
+  return accounts.map((account) => {
+    const user = userById.get(String(account.userId)) || {};
+    const tx = txById.get(String(account.albumTransactionId)) || {};
+    return {
+      userId: String(account.userId),
+      name: user.displayName || '',
+      email: user.email || '',
+      totalEarnedCoins: user.totalEarned || 0,
+      claimedAt: account.albumCompletedAt,
+      prizeCoins: tx.amount || 0,
+      status: tx.status || '',
+    };
+  });
+};
+
 const getCollectionStats = async ({ from, to, startAt, now = new Date(), overrides = {} } = {}) => {
   const db = { CollectionAccount, PackOpen, Transaction, ...overrides };
   const inRange = { createdAt: { $gte: from, $lte: to } };
@@ -77,7 +124,8 @@ const getCollectionStats = async ({ from, to, startAt, now = new Date(), overrid
     prizesHoldCoins: prize('hold').coins,
     prizesInRange: prize('completed').count + prize('hold').count,
     current: summarizeOpenPacks(accounts, earnings, now),
+    albums: summarizeAlbums(accounts),
   };
 };
 
-module.exports = { getCollectionStats, summarizeDraws, summarizeOpenPacks };
+module.exports = { getAlbumClaims, getCollectionStats, summarizeAlbums, summarizeDraws, summarizeOpenPacks };

@@ -1574,6 +1574,16 @@
     "openAnother": "Bir tane daha aç",
     "goToAlbum": "Albüme git",
     "albumDone": "Albüm tamamlandı! {{amount}} kazandın.",
+
+    "claimPrize": "{{amount}} talep et",
+
+    "claiming": "Talep ediliyor...",
+
+    "claimedButton": "Talep edildi",
+
+    "claimError": "Talep başarısız oldu. Lütfen tekrar dene.",
+
+    "albumFullHint": "Albümün tamamlandı! Ödülünü talep et.",
     "onHold": "Tutar beklemede ve {{days}} gün içinde bakiyene eklenecek.",
     "albumPaid": "Tutar bakiyene eklendi.",
     "youGot": "Aldıkların",
