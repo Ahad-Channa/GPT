@@ -1,6 +1,34 @@
 # TaskMint: project handoff (for a new Claude chat or a new developer)
 
-Read this first, then continue. **Last updated 2026-12-09 (evening): start with "TOMORROW AT THE OFFICE" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
+Read this first, then continue. **Last updated 2026-12-13 (evening): start with "START HERE (2026-12-13, end of day)" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
+
+## START HERE (2026-12-13, end of day): full state of the pack game and what is left
+
+**Branches:** code = `merge-main-test` (worktree GPT-merge-test), head `90eef85`. HANDOFF = `delivery-postback-clean`. `main` = `840972d` = live taskmint.me (nothing of the pack game is live; every push to main deploys live, so push main ONLY on the explicit order and ask right before).
+
+**Built and tested (backend 720 tests / 4 known failures, frontend 117 / 5 known failures, real-DB check 7/7, build ok):**
+- Pack opening + album: 5000 coins per pack, 3 cards per pack, 100 cards / 10 worlds, odds 78.5 / 20 / 1.5 (admin-editable), draws server-side with secure random, booked before the animation, parallel requests safe.
+- Claim button: a full album pays nothing by itself; the user presses Claim; one payment only (version lock); prize is an admin setting (set to $999 on staging); goes through the global earning hold (real end date, NOT unlimited); shows in the Live Feed. No more packs can be opened once the album is full (leftover packs stay unused; Harun's open question, not answered yet).
+- Free packs for new users (admin field 0-20, once per user registered after the switch-on, never removed by chargeback).
+- Card as profile picture (header/profile/chat); old avatar shop and profile button removed.
+- Admin: Pack opening settings, own section "Users who claimed the album prize" (with hold end date), Statistics (packs opened, cards by rarity, prizes paid/on hold, albums claimed, full-not-claimed, users missing 1-5/6-10/11-20/21-50/51-99 cards, open and minus packs). Permission `manage_collection`; menu link hidden without it.
+- Scripts: `backend/scripts/fill-album.js <email> [--confirm] [--almost]` (staging only, fills a test album), `check-collection-db.js` (real-DB check in a temp DB).
+
+**Staging test done by the user (2026-12-13), user fktest (new user):** free packs 3 -> 2 -> 1 worked, opening animation and 3 cards worked, album 3/100 then 6/100. Album filled with fill-album, pack page then showed the claim state; after claim the button showed "Claimed", 100/100, Live Feed entry "fktest 999.000 Card Album", header coins 0 (prize on hold). Not yet seen: admin claims list and wallet history entry for fktest after the newest deploy; some blank white card cells in a full-page album screenshot (probably lazy loading, to check by normal scrolling).
+
+**Harun, 2026-12-13:** no extra admin approval for the prize (user needs ~8k earnings, multi-accounts are banned automatically); startAt question is irrelevant (site not live); staff permission is enough and staff without it must not see the area; wants the claimed users in an own field (done, 90eef85); asked if the 999 hold is unlimited (no, global hold days, now shown as a date); asked for admin crediting of x Cash Spins and x packs to a user (NOT built; user's decision pending; design idea: admin-only route + UI, permissions manage_collection / manage_cash_spin, lots with txId `grant:` protected from chargeback like `welcome:`, audit log; caveat: crediting packs to his own account lets him claim the real prize, fine on staging only). Also asked what happens with leftover packs after the album is full (open). Harun said earlier "be realistic with times"; the user said the site is not live, everything is tested on staging first.
+
+**Staging deploy (user runs it; 90eef85 is NOT on staging yet):** `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; pm2 restart taskmint-staging-backend; cd frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend` (never `pm2 restart all`).
+
+**Left to do, in order:**
+1. Deploy 90eef85 to staging; check the claims section (hold date) for fktest and the wallet history entry.
+2. Decide and maybe build admin crediting of packs / Cash Spins (extra work, price not agreed).
+3. Answer Harun about leftover packs after a full album.
+4. Landing page text for pack opening: other developer on an own branch from `merge-main-test`, the user merges (conflict only if both edit Landing.jsx).
+5. Remaining staging checks: card as profile picture, no old avatar button, blank album cells.
+6. Go live only on explicit "push main": DB backup, live `.env` (CPX + TheoremReach variables), callback URLs `https://api.taskmint.me/...`, push main, smoke test, TheoremReach "Request to go live", enable providers in live admin.
+7. Other open items: set CPX Test Mode back to Inactive and put a NEW CPX Security Hash in staging/live `.env`; TheoremReach "Currency Name Plural" = "Coins"; check Goodpicks test offers have pictures; real TheoremReach survey test; payouts (Tremendous + crypto) under negotiation after the pack game; ArcScale Media offerwall; affiliate hold, one admin list of proofs.
+8. Untracked design zips in GPT-main (`TaskMint_CashSpin.zip`, `TaskMint_PackOpening_Step2.zip`) must not be committed. The older section "Harun's messages seen 2026-12-11, 11:55" contains prices; the user has not yet said whether to remove them.
 
 ## Claimed users own section + hold end date (2026-12-13, merge-main-test 90eef85; NOT on staging yet)
 
