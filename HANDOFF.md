@@ -2,6 +2,14 @@
 
 Read this first, then continue. **Last updated 2026-12-13 (evening): start with "START HERE (2026-12-13, end of day)" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
 
+## UPDATE 2026-12-14 (early morning; read together with the section below)
+
+- Staging: the user ran `git pull` on /var/www/taskmint-staging (now at 90eef85). Frontend build + restart of `taskmint-staging-backend` / `taskmint-ssl-frontend` were NOT done yet when the admin screenshot was taken: the admin page still showed the OLD layout (claims list inside Statistics, status only "hold" without a date). Needed: `pm2 restart taskmint-staging-backend; cd frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`, then Ctrl+F5.
+- Numbers seen in the admin statistics (staging): packs opened 2, cards drawn 6, albums claimed 1, hold 999 USD, fktest claimed on 12/13 and is on hold; Total earned 0 for fktest is normal (test account, free packs).
+- An album screenshot of ANOTHER account (not fktest) showed 0/100 with all cards as locked placeholders: that is correct for an account with no cards, not the white-cell problem. The white-cell question (cards owned but some cells blank) is still open and should be checked with an account that owns cards, by scrolling normally.
+- Harun wrote again: 20:20 "bist du fertig heute?" and 23:26 "?" (waiting for an update). Draft given to the user: claimed users own section and hold date built (on the test site once the build is done); admin crediting of packs/Cash Spins not built, "can build, tell me if you want it"; question to Harun: leftover packs after a full album stay saved but cannot be opened, OK? Do not tell Harun it is on the test site before the frontend build is done.
+- What is left in the pack game itself: only the optional admin crediting of packs / Cash Spins (waiting for the user's decision) and Harun's answer on leftover packs. Everything else is staging checks, landing page text (other developer), and go-live on the explicit "push main" order.
+
 ## START HERE (2026-12-13, end of day): full state of the pack game and what is left
 
 **Branches:** code = `merge-main-test` (worktree GPT-merge-test), head `90eef85`. HANDOFF = `delivery-postback-clean`. `main` = `840972d` = live taskmint.me (nothing of the pack game is live; every push to main deploys live, so push main ONLY on the explicit order and ask right before).
