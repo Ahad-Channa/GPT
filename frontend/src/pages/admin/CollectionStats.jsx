@@ -23,7 +23,6 @@ export default function CollectionStats() {
   const [fromDay, setFromDay] = useState('');
   const [toDay, setToDay] = useState('');
   const [stats, setStats] = useState(null);
-  const [claims, setClaims] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -49,21 +48,6 @@ export default function CollectionStats() {
   useEffect(() => {
     if (currentUser && range !== 'custom') load({ range });
   }, [currentUser, range, load]);
-
-  // The list of claims does not depend on the period.
-  useEffect(() => {
-    if (!currentUser) return;
-    (async () => {
-      try {
-        const token = await currentUser.getIdToken();
-        const res = await fetch(`${API}/admin/collection/claims`, { headers: { Authorization: `Bearer ${token}` } });
-        const json = await res.json();
-        if (json.success) setClaims(json.claims);
-      } catch (err) {
-        console.error('[CollectionStats] claims failed:', err);
-      }
-    })();
-  }, [currentUser]);
 
   // Whole days in the admin's own time zone.
   const showCustom = () => {
@@ -149,36 +133,6 @@ export default function CollectionStats() {
                 ))}
               </tbody>
             </table>
-          </div>
-
-          <div className="overflow-x-auto">
-            <p className="text-xs uppercase tracking-wider text-gray-400 mb-2">Users who claimed the album prize</p>
-            {claims.length === 0 ? (
-              <p className="text-sm text-gray-500">Nobody has claimed it yet.</p>
-            ) : (
-              <table className="w-full text-sm mb-4">
-                <thead>
-                  <tr className="text-left text-xs uppercase tracking-wider text-gray-400">
-                    <th className="pb-2">User</th>
-                    <th className="pb-2">Claimed</th>
-                    <th className="pb-2 text-right">Prize</th>
-                    <th className="pb-2 text-right">Status</th>
-                    <th className="pb-2 text-right">Total earned</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {claims.map((claim) => (
-                    <tr key={claim.userId} className="border-t border-white/5 text-white">
-                      <td className="py-1.5">{claim.name || '-'} <span className="text-gray-500">{claim.email}</span></td>
-                      <td className="py-1.5">{new Date(claim.claimedAt).toLocaleString()}</td>
-                      <td className="py-1.5 text-right">{usd(claim.prizeCoins)}</td>
-                      <td className="py-1.5 text-right text-gray-400">{claim.status}</td>
-                      <td className="py-1.5 text-right">{usd(claim.totalEarnedCoins)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
           </div>
 
           <div className="overflow-x-auto">

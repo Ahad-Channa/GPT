@@ -74,7 +74,7 @@ const getAlbumClaims = async ({ overrides = {} } = {}) => {
   const [users, transactions] = await Promise.all([
     db.User.find({ _id: { $in: ids } }).select('displayName email totalEarned').lean(),
     db.Transaction.find({ _id: { $in: accounts.map((a) => a.albumTransactionId).filter(Boolean) } })
-      .select('amount status').lean(),
+      .select('amount status holdUntil').lean(),
   ]);
   const userById = new Map(users.map((user) => [String(user._id), user]));
   const txById = new Map(transactions.map((tx) => [String(tx._id), tx]));
@@ -89,6 +89,7 @@ const getAlbumClaims = async ({ overrides = {} } = {}) => {
       claimedAt: account.albumCompletedAt,
       prizeCoins: tx.amount || 0,
       status: tx.status || '',
+      holdUntil: tx.status === 'hold' ? tx.holdUntil || null : null,
     };
   });
 };

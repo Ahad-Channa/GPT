@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { RARITIES, RARITY_TOTALS, averageCostToCompleteCoins } from '../../utils/collection.jsx';
 import CollectionStats from './CollectionStats';
+import CollectionClaims from './CollectionClaims';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const LABEL = { common: 'Common', rare: 'Rare', super: 'Super Rare' };
@@ -188,6 +189,8 @@ export default function AdminCollection() {
             {saving ? 'Saving...' : 'Save'}
           </button>
         </form>
+
+        <CollectionClaims />
 
         <CollectionStats />
       </div>
