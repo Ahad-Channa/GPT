@@ -2,6 +2,11 @@
 
 Read this first, then continue. **Last updated 2026-12-09 (evening): start with "TOMORROW AT THE OFFICE" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
 
+## Claimed users own section + hold end date (2026-12-13, merge-main-test 90eef85; NOT on staging yet)
+
+Harun asked (14:51): list of users who claimed in its own field, not inside Statistics; and is the 999 hold unlimited (admin list only said "hold"). Answer: hold is NOT unlimited, it is the global earning-hold days (holdUntil on the transaction). Built: new admin component CollectionClaims.jsx (own section above Statistics, shows "On hold until <date> (N days left)"); getAlbumClaims returns holdUntil. Tests: phase53 29/29, frontend build ok.
+Harun also asked (15:07) for admin crediting of x Cash Spins / x packs to a user (to fill his own album). NOT built yet; waiting for the user's decision. Caveat: crediting packs to his own account lets the album be completed and the real prize claimed (staging only; permission + audit log needed).
+
 ## Free packs for new users built (2026-12-13, on merge-main-test after 3a2c6ea; NOT on any server yet)
 
 Harun answered (2026-12-13): the earlier-earnings question (startAt) does not matter (site not live, no tasks, no real users); the Cash Spin-style staff permission is enough, and staff without it must not see the area in the admin menu. Checked: the menu link is already hidden without manage_collection (AdminLayout.jsx) and all admin collection routes are guarded.
