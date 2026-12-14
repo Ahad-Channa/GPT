@@ -878,3 +878,45 @@ test('a referral earning copies the exact hold date of the offer earning and is 
   assert.equal(state.referrer.walletBalance, 50);
   assert.equal(state.referrer.referralEarnings, 0);
 });
+
+test('a held offer holds even a tiny referral earning that is far below the global hold threshold', async () => {
+  const state = makeState({ referral: true, holdDays: 0 });
+  // Global hold only from 500 coins, the referral earning is 38 coins; the offer (777) is held.
+  state.settings.earningHoldConfig = { enabled: true, threshold: 500, holdDays: 60 };
+  await processReward({
+    conversion: state.conversion,
+    models: makeModels(state),
+    hooks: noSideEffects,
+    runInTransaction: transactionRunner(state),
+  });
+
+  const offerTx = state.transactions.find((tx) => tx.externalId === rewardExternalId(state.conversion._id));
+  const referralTx = state.transactions.find((tx) => tx.externalId === referralExternalId(state.conversion._id));
+  assert.equal(offerTx.status, 'hold');
+  assert.equal(referralTx.amount, 38);
+  assert.ok(referralTx.amount < 500);
+  assert.equal(referralTx.status, 'hold');
+  assert.equal(new Date(referralTx.holdUntil).getTime(), new Date(offerTx.holdUntil).getTime());
+  assert.equal(state.referrer.walletBalance, 50);
+});
+
+test('an offer below the hold threshold has no hold, so its referral earning has none either, however large', async () => {
+  const state = makeState({ referral: true, holdDays: 30 });
+  state.conversion.rewardAmount = 5000000;
+  state.click.rewardAmount = 5000000;
+  state.click.rewardSnapshot = { amount: 5000000, currency: 'coins', source: 'direct_offer.rewardAmount' };
+  state.settings.earningHoldConfig = { enabled: false, threshold: 0, holdDays: 60 };
+  await processReward({
+    conversion: state.conversion,
+    models: makeModels(state),
+    hooks: noSideEffects,
+    runInTransaction: transactionRunner(state),
+  });
+
+  const offerTx = state.transactions.find((tx) => tx.externalId === rewardExternalId(state.conversion._id));
+  const referralTx = state.transactions.find((tx) => tx.externalId === referralExternalId(state.conversion._id));
+  assert.equal(offerTx.status, 'completed');
+  assert.equal(referralTx.status, 'completed');
+  assert.equal(referralTx.holdUntil, null);
+  assert.equal(state.referrer.walletBalance, 50 + referralTx.amount);
+});

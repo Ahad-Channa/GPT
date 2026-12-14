@@ -144,6 +144,28 @@ export default function CashSpin() {
     frame.current = requestAnimationFrame(step);
   };
 
+  // After a result the reel rests on the won card, far from where a spin starts.
+  // Put the cards that are on screen back to the start position without any visible
+  // change, so the next spin needs no long rewind across 50 cards.
+  const resetToStart = () => {
+    const strip = stripRef.current;
+    if (!strip?.firstElementChild || !reelRef.current) return;
+    const rest = restIndex();
+    const reach = Math.ceil(reelRef.current.clientWidth / pitch() / 2) + 2; // cards on screen to each side
+    const cards = [...strip.children];
+    if (rest + reach >= WIN_AT - reach) return;
+    for (let d = -reach; d <= reach; d += 1) {
+      const from = cards[WIN_AT + d];
+      const target = cards[rest + d];
+      if (!from || !target) continue;
+      const copy = from.cloneNode(true);
+      copy.classList.remove('win');
+      target.replaceWith(copy);
+    }
+    cards[WIN_AT]?.classList.remove('win');
+    setX(xFor(rest));
+  };
+
   // Short pull-back to where the spin starts, so the click reacts before the server answers.
   const windUp = () => {
     if (!stripRef.current?.firstElementChild || reducedMotion()) return;
@@ -184,8 +206,20 @@ export default function CashSpin() {
     setX(start);
     let startedAt = null;
     let lastIndex = null;
+    // Measurement aid: one console line after a spin that had slow frames.
+    let lastNow = null;
+    let frames = 0;
+    let slow = 0;
+    let worst = 0;
     const run = (now) => {
       if (startedAt === null) startedAt = now;
+      if (lastNow !== null) {
+        const gap = now - lastNow;
+        frames += 1;
+        if (gap > 50) slow += 1;
+        if (gap > worst) worst = gap;
+      }
+      lastNow = now;
       const k = Math.min(1, (now - startedAt) / duration);
       const x = start + (end - start) * ease(k);
       setX(x);
@@ -201,7 +235,10 @@ export default function CashSpin() {
         boxRef.current.setAttribute('data-hot', under?.classList.contains('jackpot') ? 'jackpot' : under?.classList.contains('gold') ? 'gold' : '');
       }
       if (k < 1) frame.current = requestAnimationFrame(run);
-      else snap(settle, result);
+      else {
+        if (slow > 0) console.info(`[spin] frames=${frames} over50ms=${slow} worst=${Math.round(worst)}ms`);
+        snap(settle, result);
+      }
     };
     frame.current = requestAnimationFrame(run);
   };
@@ -211,6 +248,7 @@ export default function CashSpin() {
     if (!sound.current) sound.current = createSpinSound();
     sound.current.unlock();
     setError('');
+    if (phase === 'done') resetToStart();
     setPhase('spinning');
     setCollected(false);
     windUp(); // move at once; the reward request runs meanwhile

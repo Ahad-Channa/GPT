@@ -141,6 +141,8 @@ html.dark .tm-spin .glow{box-shadow:inset 0 0 30px rgba(245,184,46,.5)}
 
 /* result state */
 .tm-spin .reel.done .card:not(.win){opacity:.35}
+/* A new spin starts at once: no fade back of the dimmed cards (60+ cards at the same time made it stutter). */
+.tm-spin .case[data-state="spinning"] .card{transition:none}
 .tm-spin .card.win{transform:scale(1.06);z-index:2}
 .tm-spin .card.common.win{box-shadow:inset 0 0 0 2px var(--marker)}
 
