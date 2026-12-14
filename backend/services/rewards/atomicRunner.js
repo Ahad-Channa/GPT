@@ -26,12 +26,25 @@ const runAtomic = async (operation, options = {}) => {
 
   const maxAttempts = options.transactionAttempts || 3;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const t0 = Date.now();
     const session = await mongoose.startSession();
+    const tSession = Date.now() - t0;
+    let tOperation = 0;
+    let runs = 0;
     try {
       let value;
       await session.withTransaction(async () => {
+        runs += 1;
+        const tRun = Date.now();
         value = await operation({ session, strategy: 'transaction' });
+        tOperation += Date.now() - tRun;
       });
+      const total = Date.now() - t0;
+      // Slow-request diagnosis: where the time of a transaction goes.
+      if (total > 1000) {
+        console.warn('[timing] transaction total=%dms session=%dms operation=%dms commit=%dms runs=%d attempt=%d',
+          total, tSession, tOperation, total - tSession - tOperation, runs, attempt);
+      }
       return value;
     } catch (error) {
       if (isUnsupportedTransactionError(error)) {

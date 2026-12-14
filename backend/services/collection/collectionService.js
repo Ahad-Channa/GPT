@@ -130,9 +130,11 @@ const openPack = async ({
 } = {}) => {
   const db = models(overrides);
   return runAtomic(async ({ session }) => {
+    const t0 = Date.now();
     const { account, state, grant } = await loadSynced({
       db, userId, startAt: config.startAt, welcomePacks: config.welcomePacks, now, session,
     });
+    const tLoad = Date.now() - t0;
     const owned = cardMap(account?.cards);
     // With a full album there is nothing left to collect: the user claims the prize instead.
     if (owned.size === TOTAL_CARDS) throw new CollectionError(400, 'album_full', 'The album is already complete.');
@@ -151,11 +153,14 @@ const openPack = async ({
     // The prize is NOT paid here: the user claims it with the claim button.
     const completesAlbum = owned.size === TOTAL_CARDS;
 
+    const tSave0 = Date.now();
     await saveState({
       db, userId, account, state: next, session,
       extra: { cards: cardList(owned), ...grant },
     });
+    const tSave = Date.now() - tSave0;
 
+    const tCreate0 = Date.now();
     await createOne(db.PackOpen, {
       userId,
       cards: drawn,
@@ -163,6 +168,9 @@ const openPack = async ({
       completedAlbum: completesAlbum,
       prizeTransactionId: null,
     }, session);
+    if (Date.now() - t0 > 1000) {
+      console.warn('[timing] openPack steps load=%dms save=%dms createPackOpen=%dms', tLoad, tSave, Date.now() - tCreate0);
+    }
 
     const { spins: packs, progressCoins, coinsPerSpin } = summarizeSpinState(next, now);
     return {
