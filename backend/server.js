@@ -59,7 +59,13 @@ app.use(cors({
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
 }));
-app.use(express.json({ limit: '10mb' }));
+// ArcScale signs the exact bytes of its JSON postback, so keep them for that route only.
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, res, buf) => {
+    if (String(req.originalUrl || '').startsWith('/api/offerwalls/postback/arcscale')) req.rawBody = buf;
+  },
+}));
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
 // Serve uploaded book images statically
 app.use('/books', express.static(path.join(__dirname, '../frontend/public/books')));

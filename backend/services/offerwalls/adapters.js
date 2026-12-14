@@ -4,6 +4,7 @@ const { getClientIp } = require('../../utils/geo');
 const { getAllowlistMode, parseLootablyWebhook, verifyLootablyWebhook } = require('./lootablyWebhook');
 const { isTheoremReachConfigured, parseTheoremReachCallback, verifyTheoremReachCallback } = require('./theoremReach');
 const { isCpxConfigured, parseCpxPostback, verifyCpxPostback } = require('./cpx');
+const { isArcscaleConfigured, parseArcscalePostback, verifyArcscalePostback } = require('./arcscale');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Legacy offerwall provider adapters (fail-closed registry).
@@ -33,6 +34,8 @@ const DISABLED_ROUTE_RESPONSES = {
   ayet: { status: 503, body: '0' },
   // TheoremReach sends a callback again until it gets a 200.
   theoremreach: { status: 503, body: '0' },
+  // ArcScale retries a failed postback up to 5 times over about 15 minutes.
+  arcscale: { status: 503, body: '0' },
 };
 const DEFAULT_DISABLED_RESPONSE = { status: 410, body: '0' };
 
@@ -259,6 +262,22 @@ const buildAdapters = () => ({
       transactionIdStable: true,
       reversalDocumented: true,
       rewardIsTaskMintCoins: true,
+    },
+  },
+  // Signed JSON POST (HMAC-SHA256 over timestamp + raw body); the reward is the
+  // user's USD cents, turned into coins by the parser (1,000 coins = $1).
+  arcscale: {
+    id: 'arcscale',
+    verify: verifyArcscalePostback,
+    parse: parseArcscalePostback,
+    isConfigured: isArcscaleConfigured,
+    legacyIdMatchesNew: false,
+    legacyIdMatchesNewAllowed: false,
+    confirmations: {
+      signatureDocumented: true,
+      conversionIdStable: true,
+      rejectedAfterApprovalMeansReversal: true,
+      rewardIsUsdCents: true,
     },
   },
   primeearn: {

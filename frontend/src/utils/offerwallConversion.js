@@ -43,6 +43,15 @@ export const getConversionControl = (providerId) => {
       note: 'CPX sends the reward directly in TaskMint coins. The ratio on this page is not used. Set the Currency Factor (coins per $1) in the CPX app under Reward Settings.',
     };
   }
+  if (providerId === 'arcscale') {
+    return {
+      mode: 'direct_coins',
+      showRatioInput: false,
+      showFormula: false,
+      title: 'ArcScale reward currency',
+      note: 'ArcScale reports the reward in US cents and TaskMint credits 10 coins per cent (1,000 coins = $1). The ratio on this page is not used. The user share is set in ArcScale under Offers & rates.',
+    };
+  }
   if (providerId === 'goodpicks') {
     return {
       mode: 'not_used',

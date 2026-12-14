@@ -9,6 +9,7 @@ const PromoCode = require('../models/PromoCode');
 const { verifyToken } = require('../middlewares/authMiddleware');
 const { buildTheoremReachWallUrl } = require('../services/offerwalls/theoremReach');
 const { buildCpxWallUrl } = require('../services/offerwalls/cpx');
+const { buildArcscaleWallUrl } = require('../services/offerwalls/arcscale');
 const { fraudCheck } = require('../middlewares/fraudCheck');
 const notify = require('../utils/notify');
 const { emitWalletUpdate } = require('../utils/walletEvents');
@@ -89,8 +90,8 @@ router.get('/settings', verifyToken, async (req, res) => {
   try {
     const settings = await Settings.getSingleton();
     const ltcRateUSD = await getLitecoinRate();
-    // TheoremReach and CPX wall links are signed per user, so they are built here.
-    const wallUser = settings.offerwallProviders.some((p) => ['theoremreach', 'cpx'].includes(p.id) && p.enabled)
+    // TheoremReach, CPX and ArcScale wall links are signed per user, so they are built here.
+    const wallUser = settings.offerwallProviders.some((p) => ['theoremreach', 'cpx', 'arcscale'].includes(p.id) && p.enabled)
       ? await User.findOne({ firebaseUid: req.user.uid }).select('_id')
       : null;
     const offerwalls = settings.offerwallProviders
@@ -107,6 +108,9 @@ router.get('/settings', verifyToken, async (req, res) => {
         }
         if (pObj.id === 'cpx') {
           pObj.iframeUrl = buildCpxWallUrl(wallUser?._id);
+        }
+        if (pObj.id === 'arcscale') {
+          pObj.iframeUrl = buildArcscaleWallUrl(wallUser?._id);
         }
         // Internal hold policy is admin-only; never expose it publicly.
         delete pObj.holdEnabled;

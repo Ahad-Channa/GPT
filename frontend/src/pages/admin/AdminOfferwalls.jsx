@@ -62,6 +62,7 @@ const PLACEMENT_ID_PROVIDERS = new Set(['lootably']);
 
 const providerFieldNote = (providerId, field) => {
   if (providerId === 'cpx') return 'The CPX link is signed on the server (CPX_APP_ID, CPX_HASH_KEY).';
+  if (providerId === 'arcscale') return 'The ArcScale link is signed on the server (ARCSCALE_WALL_TOKEN, ARCSCALE_SIGNING_KEY).';
   if (providerId === 'goodpicks') return 'Goodpicks is a branded Direct Offers area; no URL config.';
   if (field === 'offerwallUrl' || field === 'placementId') return 'Used by Lootably only.';
   return 'Not configurable for this provider.';

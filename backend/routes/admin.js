@@ -1170,6 +1170,7 @@ router.get('/settings', requirePermission('manage_withdrawals'), async (req, res
       const pObj = hydrateOfferwallProviderSettings(p);
       const envSecretMap = {
         cpx: 'CPX_HASH_KEY',
+        arcscale: 'ARCSCALE_POSTBACK_SECRET',
         adgem: 'ADGEM_API_KEY',
         lootably: 'LOOTABLY_WEBHOOK_SECRET',
         torox: 'TOROX_SECRET',
@@ -1359,6 +1360,7 @@ router.get('/offerwall-providers', requirePermission('manage_offerwalls'), async
     const providerConfigMap = new Map(providerConfigs.map((config) => [config.providerId, config]));
     const envSecretMap = {
       cpx: 'CPX_HASH_KEY',
+      arcscale: 'ARCSCALE_POSTBACK_SECRET',
       adgem: 'ADGEM_API_KEY',
       lootably: 'LOOTABLY_WEBHOOK_SECRET',
       torox: 'TOROX_SECRET',

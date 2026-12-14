@@ -165,6 +165,7 @@ const settingsSchema = new mongoose.Schema(
         { id: 'lootably', label: 'Lootably', enabled: true, conversionRatio: 100, secretConfigured: false, order: 1, category: 'mixed', placementId: process.env.LOOTABLY_PLACEMENT_ID || '', iframeUrl: process.env.LOOTABLY_IFRAME_URL || '', offerwallUrl: process.env.LOOTABLY_OFFERWALL_URL || '' },
         { id: 'theoremreach', label: 'TheoremReach', enabled: false, conversionRatio: 100, secretConfigured: false, order: 2, category: 'surveys' },
         { id: 'cpx', label: 'CPX Research', enabled: false, conversionRatio: 100, secretConfigured: false, order: 3, category: 'surveys' },
+        { id: 'arcscale', label: 'ArcScale Media', enabled: false, conversionRatio: 100, secretConfigured: false, order: 4, category: 'mixed' },
       ]
     },
     // Block D — Leaderboard Configuration
@@ -239,6 +240,7 @@ settingsSchema.statics.getSingleton = async function () {
       { id: 'lootably', label: 'Lootably', enabled: true, conversionRatio: 100, secretConfigured: false, order: 1, category: 'mixed', placementId: process.env.LOOTABLY_PLACEMENT_ID || '', iframeUrl: process.env.LOOTABLY_IFRAME_URL || '', offerwallUrl: process.env.LOOTABLY_OFFERWALL_URL || '' },
       { id: 'theoremreach', label: 'TheoremReach', enabled: false, conversionRatio: 100, secretConfigured: false, order: 2, category: 'surveys' },
       { id: 'cpx', label: 'CPX Research', enabled: false, conversionRatio: 100, secretConfigured: false, order: 3, category: 'surveys' },
+        { id: 'arcscale', label: 'ArcScale Media', enabled: false, conversionRatio: 100, secretConfigured: false, order: 4, category: 'mixed' },
     ];
     let modified = false;
     for (const p of stdProviders) {

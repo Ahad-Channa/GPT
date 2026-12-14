@@ -26,7 +26,7 @@ const DUMMY_IDS = ['torox', 'primeearn', 'ayet', 'adtowall', 'revu', 'adgem', 'a
 test('Settings defaults contain only integrated walls (design-only offerwalls removed)', () => {
   const settings = new Settings();
   const ids = settings.offerwallProviders.map((p) => p.id);
-  assert.deepEqual(ids, ['goodpicks', 'lootably', 'theoremreach', 'cpx']);
+  assert.deepEqual(ids, ['goodpicks', 'lootably', 'theoremreach', 'cpx', 'arcscale']);
   assert.equal(new Set(ids).size, ids.length, 'no duplicate provider ids');
 });
 
