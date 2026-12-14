@@ -83,6 +83,7 @@ export default function CollectionPack() {
   const busyRef = useRef(false);
   const doneRef = useRef(false);
   const fullAfterRef = useRef(false);
+  const pendingStatusRef = useRef(null);
   busyRef.current = busy;
 
   const money = useCallback((coins) => formatCoins(coins, language), [language]);
@@ -198,8 +199,14 @@ export default function CollectionPack() {
     setSkipVisible(false);
     setDone(true);
     setBusy(false);
-    // The claim button only appears once the last card is revealed.
-    if (fullAfterRef.current) setStatus((prev) => (prev ? { ...prev, albumFull: true } : prev));
+    // Now the numbers may change. The claim button only appears once the last card is revealed.
+    const pending = pendingStatusRef.current;
+    pendingStatusRef.current = null;
+    setStatus((prev) => (prev ? {
+      ...prev,
+      ...(pending || {}),
+      ...(fullAfterRef.current ? { albumFull: true } : {}),
+    } : prev));
   }, []);
 
   const countReveal = useCallback(() => {
@@ -342,12 +349,12 @@ export default function CollectionPack() {
     setGold(false);
     setPrize(null);
     fullAfterRef.current = Boolean(data.albumFull);
-    setStatus((prev) => (prev ? {
-      ...prev,
+    // Counters would give the result away: apply them when the opening is over (finish).
+    pendingStatusRef.current = {
       packs: data.packs,
       progressCoins: data.progressCoins,
       uniqueOwned: data.uniqueOwned,
-    } : prev));
+    };
     revealed.current = 0;
     run.current += 1;
     skipped.current = false;

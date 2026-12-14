@@ -87,3 +87,13 @@ test('Cash Spin starts moving before the server answers', () => {
   const spin = read('src/pages/CashSpin.jsx');
   assert.ok(spin.indexOf('windUp(); //') < spin.indexOf('`${API}/spin`, { method'));
 });
+
+test('the pack page keeps counters unchanged until the opening is finished', () => {
+  const page = read('src/pages/CollectionPack.jsx');
+  const open = page.slice(page.indexOf('const openPack'), page.indexOf('// Claim the album prize'));
+  assert.doesNotMatch(open, /setStatus\(/.source ? /uniqueOwned: data\.uniqueOwned,\s*\} : prev/ : /x/);
+  assert.match(open, /pendingStatusRef\.current = \{/);
+  const finish = page.slice(page.indexOf('const finish'), page.indexOf('const countReveal'));
+  assert.match(finish, /pendingStatusRef\.current/);
+  assert.match(finish, /setStatus\(/);
+});
