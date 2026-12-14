@@ -1,7 +1,7 @@
 // Read-only diagnosis of the slow pack open / Cash Spin. Writes NOTHING.
 // It times each query on its own and inside a transaction, and shows how big
 // the pack account of one user is.
-//   node scripts/diagnose-collection.js <user email> [path/to/.env]
+//   node scripts/diagnose-collection.js <user email or user id> [path/to/.env]
 const path = require('path');
 require('dotenv').config({ path: process.argv[3] || path.join(__dirname, '../.env') });
 const mongoose = require('mongoose');
@@ -22,7 +22,8 @@ const ms = async (label, fn) => {
   if (!email) throw new Error('Usage: node scripts/diagnose-collection.js <user email> [path/to/.env]');
   await mongoose.connect(process.env.MONGODB_URI);
   console.log('database:', mongoose.connection.name);
-  const user = await User.findOne({ email }).select('_id createdAt').lean();
+  const lookup = mongoose.isValidObjectId(email) && /^[a-f0-9]{24}$/i.test(email) ? { _id: email } : { email };
+  const user = await User.findOne(lookup).select('_id createdAt').lean();
   if (!user) throw new Error('User not found');
 
   const account = await CollectionAccount.findOne({ userId: user._id }).lean();
