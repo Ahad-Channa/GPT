@@ -1070,3 +1070,18 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 - Harun 2026-12-14: album counter (x / 100) and pack count changed before the reveal, spoiling the suspense. Fix (merge-main-test, CollectionPack.jsx): counters held in pendingStatusRef and applied in finish() (also after Skip). Tests + build ok; not yet checked in a browser/staging.
 
 - Harun video 2026-12-14 (Aufzeichnung 141433.mp4): pack opening and Cash Spin still wait ~5 s after click. Frames show it is the server answer (POST /api/collection/open and /api/spin ~5 s on staging), not the animation. Cash Spin: wind-up works, then reel sits still until the answer, then strip was rebuilt (visible jump) -> now only the won card is swapped. Added timing log '[timing] ...' (pm2 logs taskmint-staging-backend) for requests over 1 s: shows auth/setup/play ms. NEXT: user reads the log after one spin and one pack, then fix the slow part (suspects: loadSynced scans all offer transactions of the test user; DB transaction; auth). ArcScale logo replaced with official https://arcscalemedia.com/promo/logo-wordmark-dark-bg.png (1428 px, recolored for white background); SVG would be in ArcScale dashboard Promo assets.
+
+## Stand 2026-12-14 Abend (User geht nach Hause) - WEITERMACHEN HIER
+Alles auf merge-main-test (letzter Code-Commit 9d95e24), NICHTS auf main.
+Fertig, aber noch NICHT auf Staging deployed / nicht im Browser geprueft:
+1. Pack opening: Shake sofort beim Klick, Counter (x/100, Packs, Progress) erst nach dem Reveal (pendingStatusRef in finish), HTML-Preload max 600 ms.
+2. Cash Spin: Wind-up beim Klick; beim Ergebnis nur Gewinnerkarte getauscht (kein Strip-Neuaufbau mehr = kein Sprung).
+3. Profilbild-Button (Person-Icon) bei jeder Karte in 'You got' (PUT /auth/profile, Toggle).
+4. ArcScale Logo: offizielles PNG (arcscalemedia.com/promo/logo-wordmark-dark-bg.png), fuer weissen Hintergrund umgefaerbt, scharf. SVG evtl. im ArcScale Dashboard unter Promo assets.
+5. Timing-Log '[timing] collection/open|spin total/auth/setup/play' bei Requests ueber 1 s.
+OFFEN / NAECHSTE SCHRITTE:
+- Staging deployen (Backend + Frontend): cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend; cd ../frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend
+- Je 1 Spin und 1 Pack oeffnen, dann: pm2 logs taskmint-staging-backend --lines 50 --nostream | grep timing -> Ergebnis an Claude. Video-Analyse: ~5 s Wartezeit nach Klick bei /open UND /spin (Server, nicht Animation). Verdacht: loadSynced scannt alle Offer-Transactions des Testusers (collectionService.js:45) / DB-Transaction / Auth. Erst nach den Zahlen fixen.
+- ArcScale Site name im Dashboard auf TaskMint setzen (Placements -> Site name -> Save name).
+- Harun-Antworten (Deutsch) fuer Video-Feedback sind formuliert (Server-Wartezeit, Zaehler, Logo).
+- Weiter offen: Affiliate-Hold (Frage an Harun: Offer ohne Hold = Affiliate sofort?), Payout-Deal Tremendous/Krypto ($125, nicht bestaetigt), CPX Testmodus zurueck auf Inactive + neuer Security Hash, Go-live nur auf ausdrueckliches 'push main'.
