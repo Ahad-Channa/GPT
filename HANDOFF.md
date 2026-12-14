@@ -1066,3 +1066,5 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 
 - Harun: Cash Spin and pack opening start slowly after click; wants the profile-picture button on the drawn cards (like the demo).
 - Cause: both waited for the server answer before any motion. Fix (merge-main-test, frontend only): Cash Spin pulls back at once (wind-up), pack charges/shakes at once, HTML image preload capped at 600 ms; person-icon button per card in "You got" (PUT /auth/profile, toggle off). Tests 123 / 118 pass (5 known), build ok. Server time itself not changed; not yet checked in a browser or on staging.
+
+- Harun 2026-12-14: album counter (x / 100) and pack count changed before the reveal, spoiling the suspense. Fix (merge-main-test, CollectionPack.jsx): counters held in pendingStatusRef and applied in finish() (also after Skip). Tests + build ok; not yet checked in a browser/staging.
