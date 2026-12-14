@@ -1061,3 +1061,8 @@ Done by the user on 2026-12-05: 3 spins from a held 15,000 reward; release added
 - Commit and push tested work to the working branch (`merge-main-test`) without waiting to be asked (user, 2026-11-26). Never push to `main` without an explicit go-ahead, and ask the user right before each push (2026-12-03). Server deploys are run by the user.
 - Do not touch reward calculation, holds, reversal/idempotency, click identity, or manual-offer logic unless that is the task.
 - Report test results with exact totals and name remaining failures.
+
+## Harun feedback 2026-12-14 (slow start, picture button)
+
+- Harun: Cash Spin and pack opening start slowly after click; wants the profile-picture button on the drawn cards (like the demo).
+- Cause: both waited for the server answer before any motion. Fix (merge-main-test, frontend only): Cash Spin pulls back at once (wind-up), pack charges/shakes at once, HTML image preload capped at 600 ms; person-icon button per card in "You got" (PUT /auth/profile, toggle off). Tests 123 / 118 pass (5 known), build ok. Server time itself not changed; not yet checked in a browser or on staging.
