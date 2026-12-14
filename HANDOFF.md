@@ -1085,3 +1085,8 @@ OFFEN / NAECHSTE SCHRITTE:
 - ArcScale Site name im Dashboard auf TaskMint setzen (Placements -> Site name -> Save name).
 - Harun-Antworten (Deutsch) fuer Video-Feedback sind formuliert (Server-Wartezeit, Zaehler, Logo).
 - Weiter offen: Affiliate-Hold (Frage an Harun: Offer ohne Hold = Affiliate sofort?), Payout-Deal Tremendous/Krypto ($125, nicht bestaetigt), CPX Testmodus zurueck auf Inactive + neuer Security Hash, Go-live nur auf ausdrueckliches 'push main'.
+
+## Slow open/spin diagnosis (2026-12-15)
+- Timing log from staging (user): every spin and pack open spends 4.3-7.7 s in `play` (the service call); auth about 0.15 s and setup about 0.3 s are fine. Both go through `runAtomic` (Mongo transaction on Atlas), so the transaction path is the suspect, not the draw or the animation.
+- My PC could not connect to the Atlas cluster (no primary / network access), so no local measurement. Added diagnosis-only logging on merge-main-test: `[timing] transaction total/session/operation/commit/runs/attempt` (atomicRunner.js, any transaction over 1 s) and `[timing] openPack steps load/save/createPackOpen`. No behaviour change. Backend 728 / 724 / 4 known.
+- NEXT: user deploys, opens 1 pack + 1 spin, runs `pm2 logs taskmint-staging-backend --lines 80 --nostream | grep timing`; then fix the slow part (suspects: commit wait on Atlas majority write concern, many sequential round trips to a far DB, transaction retries).
