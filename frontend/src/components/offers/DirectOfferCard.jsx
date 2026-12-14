@@ -203,7 +203,8 @@ export const DirectOfferModal = ({ offer, token, placement = 'featured', onClose
         </div>
       )}
 
-      {proofMessage?.message && (
+      {/* The "awaiting review" line above already says it: no second success line. */}
+      {proofMessage?.message && !(proofMessage.type === 'success' && submissionStatus === 'pending') && (
         <div style={{ ...centered, color: proofMessage.type === 'error' ? '#B91C1C' : '#047857' }} className="shrink-0">
           {proofMessage.message}
         </div>
