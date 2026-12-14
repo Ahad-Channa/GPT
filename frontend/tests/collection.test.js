@@ -73,3 +73,17 @@ test('a claim refused because of a negative pack balance shows its own message i
   assert.match(read('src/pages/CollectionPack.jsx'), /pack_debt/);
   assert.match(read('../backend/services/collection/collectionService.js'), /'pack_debt'/);
 });
+
+test('the pack page reacts at once and lets users pick a drawn card as profile picture', () => {
+  const page = read('src/pages/CollectionPack.jsx');
+  assert.ok(page.indexOf("setStageFx({ charge: true, torn: false, dealt: false }); // react at once") < page.indexOf("'/open', { method: 'POST' }"));
+  assert.match(page, /Promise\.race\(/);
+  assert.match(page, /className=\{`set\$\{isPicture\(card\.id\)/);
+  assert.match(page, /\/auth\/profile/);
+  assert.match(page, /t\('collection\.useAsPicture'\)/);
+});
+
+test('Cash Spin starts moving before the server answers', () => {
+  const spin = read('src/pages/CashSpin.jsx');
+  assert.ok(spin.indexOf('windUp(); //') < spin.indexOf('`${API}/spin`, { method'));
+});

@@ -144,7 +144,25 @@ export default function CashSpin() {
     frame.current = requestAnimationFrame(step);
   };
 
+  // Short pull-back to where the spin starts, so the click reacts before the server answers.
+  const windUp = () => {
+    if (!stripRef.current?.firstElementChild || reducedMotion()) return;
+    cancelAnimationFrame(frame.current);
+    const from = position.current;
+    const to = xFor(restIndex() - 1);
+    let start = null;
+    play('tick');
+    const step = (now) => {
+      if (start === null) start = now;
+      const k = Math.min(1, (now - start) / 300);
+      setX(from + (to - from) * (1 - (1 - k) ** 3));
+      if (k < 1) frame.current = requestAnimationFrame(step);
+    };
+    frame.current = requestAnimationFrame(step);
+  };
+
   const animate = (result) => {
+    cancelAnimationFrame(frame.current);
     const tier = spinTier(result.amount);
     const jackpot = tier === 'jackpot';
     stripRef.current.innerHTML = buildStrip({ rewards, win: result.amount, money, tierName });
@@ -187,6 +205,7 @@ export default function CashSpin() {
     setError('');
     setPhase('spinning');
     setCollected(false);
+    windUp(); // move at once; the reward request runs meanwhile
     try {
       const token = await currentUser.getIdToken();
       const res = await fetch(`${API}/spin`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
@@ -196,6 +215,8 @@ export default function CashSpin() {
       animate(data);
     } catch (err) {
       console.error('[Cash Spin] spin failed:', err);
+      cancelAnimationFrame(frame.current);
+      if (stripRef.current?.firstElementChild) setX(xFor(restIndex()));
       setError(t('spin.error'));
       setPhase('idle');
       setCollected(true);

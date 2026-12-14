@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../components/layout/DashboardLayout';
+import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import {
   CARD_BY_ID, RARITIES, WORLD_BY_ID, cardImage, collectionRequest, formatCoins,
 } from '../utils/collection.jsx';
 import './CollectionGenerated.css';
 import './Collection.css';
+
+const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 const REFRESH_MS = 15000;
 // Length of the designer's reveal timelines (Rive) and the flip moment of a Super Rare card.
@@ -52,7 +55,7 @@ async function loadLogo(rive) {
 
 export default function CollectionPack() {
   const { t, i18n } = useTranslation();
-  const { currentUser, setMongoUser } = useAuth();
+  const { currentUser, mongoUser, setMongoUser } = useAuth();
   const language = i18n.resolvedLanguage || i18n.language || 'en';
 
   const [status, setStatus] = useState(null);
@@ -239,6 +242,7 @@ export default function CollectionPack() {
     const runId = run.current;
     state.done = [];
     state.dealt = false;
+    setStageFx({ charge: false, torn: false, dealt: false });
     const images = await Promise.all(cardsRef.current.map(async (card) => {
       const buffer = await (await fetch(cardImage(card.id, 720))).arrayBuffer();
       return state.lib.decodeImage(new Uint8Array(buffer));
@@ -267,12 +271,16 @@ export default function CollectionPack() {
   const openWithHtml = useCallback(async () => {
     const runId = run.current;
     // Preload the 3 pictures before the tear, so nothing pops in late.
-    await Promise.all(cardsRef.current.map((card) => new Promise((resolve) => {
-      const img = new Image();
-      img.onload = resolve;
-      img.onerror = resolve;
-      img.src = cardImage(card.id, 720);
-    })));
+    // The charge already started on click; wait for the pictures, but never more than 600 ms.
+    await Promise.race([
+      Promise.all(cardsRef.current.map((card) => new Promise((resolve) => {
+        const img = new Image();
+        img.onload = resolve;
+        img.onerror = resolve;
+        img.src = cardImage(card.id, 720);
+      }))),
+      wait(600),
+    ]);
     setSkipVisible(true);
     setHintVisible(false);
     setStageFx({ charge: true, torn: false, dealt: false });
@@ -292,14 +300,37 @@ export default function CollectionPack() {
     }
   }, [revealHtml]);
 
+  const [savingPicture, setSavingPicture] = useState(false);
+  const isPicture = (id) => mongoUser?.avatarUrl === cardImage(id, 440);
+  const savePicture = async (avatarUrl) => {
+    setSavingPicture(true);
+    try {
+      const res = await fetch(`${API}/auth/profile`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${await currentUser.getIdToken()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ avatarUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setMongoUser(data.user);
+      toast.success(t('collection.pictureSaved'));
+    } catch (err) {
+      console.error('[Pack] picture failed:', err);
+      toast.error(t('collection.pictureFailed'));
+    }
+    setSavingPicture(false);
+  };
+
   const openPack = useCallback(async () => {
     if (busyRef.current || !currentUser) return;
     setBusy(true);
     setError('');
+    setStageFx({ charge: true, torn: false, dealt: false }); // react at once, the request runs meanwhile
     let data;
     try {
       data = await collectionRequest(currentUser, '/open', { method: 'POST' });
     } catch (err) {
+      setStageFx({ charge: false, torn: false, dealt: false });
       setBusy(false);
       setError(err.code === 'no_packs' ? t('collection.noPacks') : t('collection.error'));
       loadStatus();
@@ -559,7 +590,18 @@ export default function CollectionPack() {
                             <span className={`r-chip r-${card.rarity}`}>{rarityName(card.rarity)}</span>
                             <div className="w">{WORLD_BY_ID[CARD_BY_ID[card.id].world].name}</div>
                           </div>
-                          {card.isNew ? <span className="n">{t('collection.new').toUpperCase()}</span> : <span className="n" />}
+                                          {card.isNew ? <span className="n">{t('collection.new').toUpperCase()}</span> : <span className="n" />}
+                          <button
+                            type="button"
+                            className={`set${isPicture(card.id) ? ' on' : ''}`}
+                            disabled={savingPicture}
+                            title={isPicture(card.id) ? t('collection.removePicture') : t('collection.useAsPicture')}
+                            aria-label={isPicture(card.id) ? t('collection.removePicture') : t('collection.useAsPicture')}
+                            aria-pressed={isPicture(card.id)}
+                            onClick={() => savePicture(isPicture(card.id) ? '' : cardImage(card.id, 440))}
+                          >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
+                          </button>
                         </li>
                       ))}
                     </ul>
