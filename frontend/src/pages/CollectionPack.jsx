@@ -20,8 +20,34 @@ const LOGO_URL = '/collection/logo.svg';
 const LOGO_BOX = [880, 1204];
 const RARITY_COLOR = { common: 'var(--common)', rare: 'var(--rare)', super: 'linear-gradient(90deg,#C9961F,#F2C14E)' };
 
+// true: the opening animation starts at the click and the server answer + card pictures
+// arrive while it plays (they are only needed at the reveal). false: the old order
+// (answer first, then animate), in case the card backs look wrong before the pictures are bound.
+const START_BEFORE_ANSWER = true;
+
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+// Measurement aid: one console line when frames were slow during the opening.
+const watchFrames = (label, ms) => {
+  let last = null;
+  let frames = 0;
+  let slow = 0;
+  let worst = 0;
+  const end = performance.now() + ms;
+  const tick = (now) => {
+    if (last !== null) {
+      const gap = now - last;
+      frames += 1;
+      if (gap > 50) slow += 1;
+      if (gap > worst) worst = gap;
+    }
+    last = now;
+    if (now < end) requestAnimationFrame(tick);
+    else if (slow > 0) console.info(`[pack] ${label}: frames=${frames} over50ms=${slow} worst=${Math.round(worst)}ms`);
+  };
+  requestAnimationFrame(tick);
+};
 
 // ONE logo file drives the pack and the card backs: drawn centred and scaled
 // to fit a fixed box, then handed to Rive as a picture.
@@ -328,10 +354,105 @@ export default function CollectionPack() {
     setSavingPicture(false);
   };
 
+  const resetRef = useRef(() => {});
+
+  // Starts the Rive opening at the click. The server still draws and books the cards;
+  // its answer and the card pictures arrive while the shake / tear / deal plays and are
+  // bound before the first reveal. Never throws and never asks the server twice.
+  const openWithRiveEarly = useCallback(async () => {
+    const state = riv.current;
+    const { vm } = state;
+    const started = performance.now();
+    run.current += 1;
+    const runId = run.current;
+    skipped.current = false;
+    doneRef.current = false;
+    revealed.current = 0;
+    cardsRef.current = [];
+    state.done = [];
+    state.dealt = false;
+    setCards([]);
+    setOpened(new Set());
+    setGold(false);
+    setPrize(null);
+    setStageFx({ charge: false, torn: false, dealt: false });
+    setHintVisible(false);
+    setSkipVisible(false);
+
+    const failOpen = (err) => {
+      if (run.current !== runId) return;
+      resetRef.current();
+      setError(err?.code === 'no_packs' ? t('collection.noPacks') : t('collection.error'));
+      loadStatus();
+    };
+    const toHtml = async () => {
+      state.ready = false;
+      state.failed = true;
+      setStageMode('fallback');
+      await openWithHtml();
+    };
+
+    vm.trigger('open').trigger(); // shake, tear, flash, deal (about 1.9 s)
+    watchFrames('opening', 3500);
+
+    let data;
+    try {
+      data = await collectionRequest(currentUser, '/open', { method: 'POST' });
+    } catch (err) {
+      failOpen(err);
+      return;
+    }
+    if (run.current !== runId) return;
+    const answered = performance.now();
+    cardsRef.current = data.cards;
+    setCards(data.cards);
+    fullAfterRef.current = Boolean(data.albumFull);
+    // Counters would give the result away: apply them when the opening is over (finish).
+    pendingStatusRef.current = {
+      packs: data.packs,
+      progressCoins: data.progressCoins,
+      uniqueOwned: data.uniqueOwned,
+    };
+
+    try {
+      const images = await Promise.all(data.cards.map(async (card) => {
+        const buffer = await (await fetch(cardImage(card.id, 720))).arrayBuffer();
+        return state.lib.decodeImage(new Uint8Array(buffer));
+      }));
+      if (run.current !== runId || !state.vm) return;
+      data.cards.forEach((card, i) => {
+        const prefix = `card${i + 1}`;
+        state.vm.image(`${prefix}/image`).value = images[i];
+        state.vm.enum(`${prefix}/rarity`).value = card.rarity;
+        images[i].unref?.();
+      });
+      console.info('[pack] answer=%dms pictures=%dms', Math.round(answered - started), Math.round(performance.now() - answered));
+      setSkipVisible(true);
+      await wait(Math.max(0, 1900 - (performance.now() - started)));
+      if (!live(runId)) return;
+      state.dealt = true;
+      setHint('tap');
+      setHintVisible(true);
+      await wait(900);
+      for (let i = 0; i < 3; i += 1) {
+        if (!live(runId)) return;
+        if (!state.done[i]) { await revealRive(i); await wait(350); }
+      }
+    } catch (err) {
+      // The cards are booked; if Rive cannot show them, the HTML stage does.
+      console.warn('[Pack] Rive failed, using the HTML stage', err);
+      if (run.current === runId) await toHtml();
+    }
+  }, [currentUser, loadStatus, openWithHtml, revealRive, t]);
+
   const openPack = useCallback(async () => {
     if (busyRef.current || !currentUser) return;
     setBusy(true);
     setError('');
+    if (START_BEFORE_ANSWER && riv.current.ready && riv.current.vm) {
+      await openWithRiveEarly();
+      return;
+    }
     setStageFx({ charge: true, torn: false, dealt: false }); // react at once, the request runs meanwhile
     let data;
     try {
@@ -373,7 +494,7 @@ export default function CollectionPack() {
       }
     }
     await openWithHtml();
-  }, [currentUser, loadStatus, openWithHtml, openWithRive, t]);
+  }, [currentUser, loadStatus, openWithHtml, openWithRive, openWithRiveEarly, t]);
 
   // Claim the album prize. The server checks that all cards are owned.
   const claimPrize = useCallback(async () => {
@@ -435,6 +556,7 @@ export default function CollectionPack() {
     setHint(null);
     setHintVisible(true);
   }, []);
+  resetRef.current = resetStage;
 
   const openAnother = () => {
     resetStage();

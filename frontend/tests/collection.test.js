@@ -76,7 +76,8 @@ test('a claim refused because of a negative pack balance shows its own message i
 
 test('the pack page reacts at once and lets users pick a drawn card as profile picture', () => {
   const page = read('src/pages/CollectionPack.jsx');
-  assert.ok(page.indexOf("setStageFx({ charge: true, torn: false, dealt: false }); // react at once") < page.indexOf("'/open', { method: 'POST' }"));
+  assert.ok(page.indexOf("setStageFx({ charge: true, torn: false, dealt: false }); // react at once") < page.lastIndexOf("'/open', { method: 'POST' }"));
+  assert.ok(page.indexOf("vm.trigger('open').trigger();") < page.indexOf("'/open', { method: 'POST' }"));
   assert.match(page, /Promise\.race\(/);
   assert.match(page, /className=\{`set\$\{isPicture\(card\.id\)/);
   assert.match(page, /\/auth\/profile/);
@@ -85,7 +86,7 @@ test('the pack page reacts at once and lets users pick a drawn card as profile p
 
 test('Cash Spin starts moving before the server answers', () => {
   const spin = read('src/pages/CashSpin.jsx');
-  assert.ok(spin.indexOf('windUp(); //') < spin.indexOf('`${API}/spin`, { method'));
+  assert.ok(spin.indexOf('beginSpin(); //') < spin.indexOf('`${API}/spin`, { method'));
 });
 
 test('the pack page keeps counters unchanged until the opening is finished', () => {
@@ -100,7 +101,7 @@ test('the pack page keeps counters unchanged until the opening is finished', () 
 
 test('Cash Spin keeps the visible cards when the result arrives', () => {
   const spin = read('src/pages/CashSpin.jsx');
-  const animate = spin.slice(spin.indexOf('const animate'), spin.indexOf('const openCase'));
-  assert.doesNotMatch(animate.split('const step = pitch()')[0], /stripRef\.current\.innerHTML = buildStrip/);
-  assert.match(animate, /replaceWith\(next\)/);
+  const deliver = spin.slice(spin.indexOf('const deliver'), spin.indexOf('const openCase'));
+  assert.doesNotMatch(deliver, /stripRef\.current\.innerHTML = buildStrip/);
+  assert.match(deliver, /replaceWith\(next\)/);
 });
