@@ -493,15 +493,20 @@ export default function CollectionPack() {
                   <div className="panel buy">
                     <h3>{t('collection.packName')}</h3>
                     <p>{t('collection.packDesc')}</p>
-                    <div className="pack-count">
-                      <strong className={packs < 0 ? 'negative' : ''}>{packs}</strong>
-                      <span>{t('collection.yourPacks')}</span>
-                    </div>
-                    {packs < 0 && <p className="note">{t('collection.debt')}</p>}
-                    <div className="pack-bar" aria-hidden="true"><i style={{ width: `${progress}%` }} /></div>
-                    {/* Rounded up to a whole cent: 2 missing coins must not read as $0.00. */}
-                    <p className="earn">{t('collection.progress', { amount: money(Math.ceil((status.coinsPerPack - status.progressCoins) / 10) * 10) })}</p>
-                    <p className="note">{t('collection.rule', { amount: money(status.coinsPerPack) })}</p>
+                    {/* With a full album no more packs come, so the pack count and progress are hidden. */}
+                    {!status.albumFull && (
+                      <>
+                        <div className="pack-count">
+                          <strong className={packs < 0 ? 'negative' : ''}>{packs}</strong>
+                          <span>{t('collection.yourPacks')}</span>
+                        </div>
+                        {packs < 0 && <p className="note">{t('collection.debt')}</p>}
+                        <div className="pack-bar" aria-hidden="true"><i style={{ width: `${progress}%` }} /></div>
+                        {/* Rounded up to a whole cent: 2 missing coins must not read as $0.00. */}
+                        <p className="earn">{t('collection.progress', { amount: money(Math.ceil((status.coinsPerPack - status.progressCoins) / 10) * 10) })}</p>
+                        <p className="note">{t('collection.rule', { amount: money(status.coinsPerPack) })}</p>
+                      </>
+                    )}
                     {status.albumFull ? (
                       // All cards owned: the open button becomes the claim button (and stays, disabled, once claimed).
                       <>

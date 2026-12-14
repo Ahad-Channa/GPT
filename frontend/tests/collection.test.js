@@ -61,3 +61,10 @@ test('the design files are in place and the Rive runtime is served by the site, 
   assert.equal(fs.readdirSync(path.join(root, 'public/collection/img/720')).length, 100);
   assert.match(read('src/pages/CollectionPack.jsx'), /setWasmUrl\('\/collection\/rive\.wasm'\)/);
 });
+
+test('a full album hides the pack count and progress, and shows only the claim button', () => {
+  const page = read('src/pages/CollectionPack.jsx');
+  const hidden = page.indexOf('{!status.albumFull && (');
+  assert.ok(hidden > 0 && hidden < page.indexOf("t('collection.yourPacks')"));
+  assert.ok(page.indexOf("t('collection.rule'") < page.indexOf('{status.albumFull ? ('));
+});

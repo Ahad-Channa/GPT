@@ -33,6 +33,8 @@ const summarizeOpenPacks = (accounts, earnings, now = new Date()) => {
   const totals = { openPacks: 0, usersWithPacks: 0, minusPacks: 0, usersInMinus: 0 };
   for (const key of new Set([...accountByUser.keys(), ...rowsByUser.keys()])) {
     const stored = accountByUser.get(key) || emptyState();
+    // A full album gets no more packs.
+    if (new Set((stored.cards || []).map((card) => card.cardId)).size === TOTAL_CARDS) continue;
     const { state } = syncPacks(stored, rowsByUser.get(key) || [], now);
     const { spins: packs } = summarizeSpinState(state, now);
     if (packs > 0) {

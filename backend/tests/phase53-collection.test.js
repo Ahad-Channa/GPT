@@ -361,6 +361,21 @@ test('the status shows packs, progress and the cards, and saves a new ledger onc
   assert.equal(db.accounts.length, 1);
 });
 
+test('a full album gets no more packs: nothing counted, shown or saved, and opening stays blocked', async () => {
+  const db = makeDb({ account: fullAccount(), earnings: [tx('e1', 50000)] });
+  const before = JSON.stringify(db.accounts[0]);
+  const status = await getCollectionStatus({
+    userId: 'u1', startAt: new Date(NOW.getTime() - DAY), now: NOW, overrides: db.models,
+  });
+  assert.equal(status.packs, 0);
+  assert.equal(status.progressCoins, 0);
+  assert.equal(status.albumFull, true);
+  assert.equal(JSON.stringify(db.accounts[0]), before);
+  await assert.rejects(run(db), (error) => error.code === 'album_full');
+  const stats = summarizeOpenPacks([db.accounts[0]], [{ userId: 'u1', _id: 'e1', amount: 50000, status: 'completed', createdAt: NOW }], NOW);
+  assert.equal(stats.openPacks, 0);
+});
+
 test('statistics: rarity shares and open or minus packs, including users who never opened the page', () => {
   const stats = summarizeDraws([{ _id: 'common', count: 8 }, { _id: 'rare', count: 2 }]);
   assert.equal(stats.cardsDrawn, 10);

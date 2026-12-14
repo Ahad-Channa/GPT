@@ -6,7 +6,7 @@ const User = require('../../models/User');
 const { runAtomic, withSession, createOne } = require('../rewards/atomicRunner');
 const { REAL_OFFER_EARNING_TYPES, getEarningHoldDecision } = require('../../utils/earningTypes');
 const {
-  CARDS_PER_PACK, PACK_EXPIRY_DAYS, RARITIES, TOTAL_CARDS, drawCard,
+  CARDS_PER_PACK, COINS_PER_PACK, PACK_EXPIRY_DAYS, RARITIES, TOTAL_CARDS, drawCard,
 } = require('../../utils/collection');
 const {
   FREE_LOT_PREFIX, consumeSpin, emptyState, summarizeSpinState, syncSpinState,
@@ -107,6 +107,9 @@ const getCollectionStatus = async ({
   } = await loadSynced({
     db, userId, startAt, welcomePacks, now,
   });
+  // With a full album no more packs come: nothing is counted, saved or shown.
+  const album = albumSummary(account);
+  if (album.albumFull) return { packs: 0, progressCoins: 0, coinsPerPack: COINS_PER_PACK, ...album };
   if (changed) {
     try {
       await saveState({ db, userId, account, state, extra: grant });
@@ -116,7 +119,7 @@ const getCollectionStatus = async ({
     }
   }
   const { spins: packs, progressCoins, coinsPerSpin } = summarizeSpinState(state, now);
-  return { packs, progressCoins, coinsPerPack: coinsPerSpin, ...albumSummary(account) };
+  return { packs, progressCoins, coinsPerPack: coinsPerSpin, ...album };
 };
 
 // Opens one pack: the server draws the cards and books them. The account is
