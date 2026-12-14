@@ -1130,6 +1130,7 @@
     "tapToReveal": "Tap a card to reveal it",
     "pressOpen": "Press \"Open pack\" to start",
     "noPacks": "You have no packs to open.",
+    "claimDebt": "You cannot claim yet: some earnings were reversed and your pack balance is negative. Claim again once it is back to 0 or more.",
     "error": "The pack could not be opened. Please try again.",
     "albumTitle": "My collection",
     "albumSub": "Collect all {{count}} cards across 10 worlds.",

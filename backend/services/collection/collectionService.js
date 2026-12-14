@@ -193,6 +193,11 @@ const claimAlbumPrize = async ({
     if (account.albumCompletedAt) {
       throw new CollectionError(409, 'already_claimed', 'The album prize was already claimed.');
     }
+    // A chargeback left the pack balance negative: opened cards stay, but the
+    // prize waits until the balance is back to 0 or more.
+    if (summarizeSpinState(state, now).spins < 0) {
+      throw new CollectionError(400, 'pack_debt', 'The pack balance is negative because earnings were reversed.');
+    }
     const hold = getEarningHoldDecision(settings, config.prizeCoins, now);
     // The account is written first: of two parallel claims only one passes the
     // version check, so the prize can never be paid twice.

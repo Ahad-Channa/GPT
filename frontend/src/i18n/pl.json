@@ -1544,6 +1544,7 @@
     "tapToReveal": "Dotknij karty, aby ją odkryć",
     "pressOpen": "Naciśnij „Otwórz paczkę”, aby zacząć",
     "noPacks": "Nie masz paczek do otwarcia.",
+    "claimDebt": "Nie możesz jeszcze odebrać nagrody: część zarobków została cofnięta, a saldo paczek jest ujemne. Odbierz ponownie, gdy wróci do 0 lub więcej.",
     "error": "Nie udało się otworzyć paczki. Spróbuj ponownie.",
     "albumTitle": "Moja kolekcja",
     "albumSub": "Zbierz wszystkie {{count}} kart z 10 światów.",

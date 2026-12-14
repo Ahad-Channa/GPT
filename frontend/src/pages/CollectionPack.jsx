@@ -348,7 +348,7 @@ export default function CollectionPack() {
       setStatus((prev) => (prev ? { ...prev, albumFull: true, albumCompleted: true } : prev));
       setMongoUser((prev) => (prev ? { ...prev, walletBalance: data.prize.balance } : prev));
     } catch (err) {
-      setError(t('collection.claimError'));
+      setError(err.code === 'pack_debt' ? t('collection.claimDebt') : t('collection.claimError'));
       loadStatus();
     } finally {
       setClaiming(false);

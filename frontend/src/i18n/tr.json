@@ -1591,6 +1591,7 @@
     "tapToReveal": "Açmak için bir karta dokun",
     "pressOpen": "Başlamak için “Paketi aç” düğmesine bas",
     "noPacks": "Açılacak paketin yok.",
+    "claimDebt": "Henüz alamazsın: bazı kazançlar geri alındı ve paket bakiyen eksi durumda. Bakiye 0 veya üstüne dönünce tekrar dene.",
     "error": "Paket açılamadı. Lütfen tekrar dene.",
     "albumTitle": "Koleksiyonum",
     "albumSub": "10 dünyadaki {{count}} kartın hepsini topla.",

@@ -1131,6 +1131,7 @@
     "tapToReveal": "Touche une carte pour la révéler",
     "pressOpen": "Appuie sur « Ouvrir le pack » pour commencer",
     "noPacks": "Tu n'as aucun pack à ouvrir.",
+    "claimDebt": "Tu ne peux pas encore réclamer : certains gains ont été annulés et ton solde de packs est négatif. Réclame à nouveau quand il revient à 0 ou plus.",
     "error": "Le pack n'a pas pu être ouvert. Réessaie.",
     "albumTitle": "Ma collection",
     "albumSub": "Collectionne les {{count}} cartes réparties dans 10 mondes.",

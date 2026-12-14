@@ -1129,6 +1129,7 @@
     "tapToReveal": "Tippe auf eine Karte, um sie aufzudecken",
     "pressOpen": "Drücke „Pack öffnen“, um zu starten",
     "noPacks": "Du hast keine Packs zum Öffnen.",
+    "claimDebt": "Du kannst noch nicht abholen: Einige Einnahmen wurden zurückgebucht und dein Pack-Guthaben ist im Minus. Hol dir den Preis, sobald es wieder bei 0 oder darüber liegt.",
     "error": "Das Pack konnte nicht geöffnet werden. Bitte versuche es erneut.",
     "albumTitle": "Meine Sammlung",
     "albumSub": "Sammle alle {{count}} Karten aus 10 Welten.",

@@ -1542,6 +1542,7 @@
     "tapToReveal": "Tocca una carta per scoprirla",
     "pressOpen": "Premi «Apri pacchetto» per iniziare",
     "noPacks": "Non hai pacchetti da aprire.",
+    "claimDebt": "Non puoi ancora riscattare: alcuni guadagni sono stati annullati e il tuo saldo di pacchetti è negativo. Riscatta di nuovo quando torna a 0 o più.",
     "error": "Impossibile aprire il pacchetto. Riprova.",
     "albumTitle": "La mia collezione",
     "albumSub": "Colleziona tutte le {{count}} carte di 10 mondi.",

@@ -1131,6 +1131,7 @@
     "tapToReveal": "Toca una carta para descubrirla",
     "pressOpen": "Pulsa «Abrir sobre» para empezar",
     "noPacks": "No tienes sobres para abrir.",
+    "claimDebt": "Aún no puedes reclamar: algunas ganancias fueron revertidas y tu saldo de sobres es negativo. Reclama de nuevo cuando vuelva a 0 o más.",
     "error": "No se pudo abrir el sobre. Inténtalo de nuevo.",
     "albumTitle": "Mi colección",
     "albumSub": "Reúne las {{count}} cartas de 10 mundos.",

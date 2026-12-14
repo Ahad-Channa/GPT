@@ -272,6 +272,19 @@ test('the claim needs all 100 cards and an account', async () => {
   assert.equal(missing.user.walletBalance, 100);
 });
 
+test('no claim while a chargeback left the pack balance negative; claim works again at 0 or more', async () => {
+  const owed = { ...fullAccount(), debt: 1 };
+  const db = makeDb({ account: owed, walletBalance: 100 });
+  await assert.rejects(claim(db), (error) => error.code === 'pack_debt' && error.status === 400);
+  assert.equal(db.transactions.length, 0);
+  assert.equal(db.user.walletBalance, 100);
+  assert.equal(db.accounts[0].albumCompletedAt, null);
+  // Debt paid off (new earnings): the claim goes through.
+  const paid = makeDb({ account: fullAccount(), earnings: [tx('e9', 5000)], walletBalance: 100 });
+  const { prize } = await claim(paid);
+  assert.equal(prize.transaction.amount, 250000);
+});
+
 test('two parallel claims pay the prize only once', async () => {
   const db = makeDb({ account: fullAccount(), walletBalance: 0 });
   const results = await Promise.allSettled([claim(db), claim(db)]);

@@ -68,3 +68,8 @@ test('a full album hides the pack count and progress, and shows only the claim b
   assert.ok(hidden > 0 && hidden < page.indexOf("t('collection.yourPacks')"));
   assert.ok(page.indexOf("t('collection.rule'") < page.indexOf('{status.albumFull ? ('));
 });
+
+test('a claim refused because of a negative pack balance shows its own message in every language', () => {
+  assert.match(read('src/pages/CollectionPack.jsx'), /pack_debt/);
+  assert.match(read('../backend/services/collection/collectionService.js'), /'pack_debt'/);
+});

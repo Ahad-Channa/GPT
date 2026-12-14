@@ -1132,6 +1132,7 @@
     "tapToReveal": "Toca numa carta para a revelar",
     "pressOpen": "Carrega em «Abrir pacote» para começar",
     "noPacks": "Não tens pacotes para abrir.",
+    "claimDebt": "Ainda não podes resgatar: alguns ganhos foram revertidos e o teu saldo de pacotes está negativo. Resgata novamente quando voltar a 0 ou mais.",
     "error": "Não foi possível abrir o pacote. Tenta novamente.",
     "albumTitle": "A minha coleção",
     "albumSub": "Coleciona as {{count}} cartas de 10 mundos.",
