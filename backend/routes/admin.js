@@ -62,6 +62,7 @@ const { processReversal } = require('../services/rewards/reversalService');
 const { getAllowlistMode: getLootablyAllowlistMode } = require('../services/offerwalls/lootablyWebhook');
 const { releaseEarningHoldTransaction } = require('../utils/earningHoldJob');
 const { EARNING_HOLD_RELEASE_TYPES } = require('../utils/earningTypes');
+const { holdDaysLeft, referralHoldFromOffer } = require('../utils/referralHold');
 const {
   createOrResolveConversion,
   findCreditedConversionForClickLog,
@@ -1907,18 +1908,20 @@ router.put('/custom-offers/submissions/:id', requirePermission('manage_offerwall
           console.log(`[Referral] Found referrer: ${referrer?._id}`);
           if (referrer) {
             const settings = await Settings.getSingleton();
-            const holdDays = settings.referralConfig?.holdDays ?? 30;
             const globalPct = settings.referralConfig?.globalPercentage ?? 5;
             // FIX: treat 0 as "not set" — it falls back to the global platform percentage
             const pct = (freshUser.referralPercentage != null && freshUser.referralPercentage > 0)
               ? freshUser.referralPercentage
               : globalPct;
             const refAmount = Math.floor(amountNum * (pct / 100));
-            console.log(`[Referral] pct=${pct} (global=${globalPct}, override=${freshUser.referralPercentage}) offerAmt=${amountNum} refAmount=${refAmount} holdDays=${holdDays}`);
+            // The affiliate earning has exactly the hold of the offer earning (none = credited at once).
+            const referralHold = referralHoldFromOffer(offerTx);
+            console.log(`[Referral] pct=${pct} (global=${globalPct}, override=${freshUser.referralPercentage}) offerAmt=${amountNum} refAmount=${refAmount} status=${referralHold.status}`);
 
             if (refAmount > 0) {
-              const txStatus = holdDays === 0 ? 'completed' : 'hold';
-              const holdDate = holdDays > 0 ? (() => { const d = new Date(); d.setDate(d.getDate() + holdDays); return d; })() : null;
+              const txStatus = referralHold.status;
+              const holdDate = referralHold.holdUntil;
+              const holdDays = holdDaysLeft(holdDate);
 
               // Always increment lifetime referral earnings tracker
               await User.updateOne(
@@ -1930,9 +1933,9 @@ router.put('/custom-offers/submissions/:id', requirePermission('manage_offerwall
                 { $inc: { commissionGenerated: refAmount } }
               );
 
-              // If holdDays=0, credit wallet immediately
+              // No hold on the offer: credit the wallet immediately
               let balanceAfterRef = referrer.walletBalance;
-              if (holdDays === 0) {
+              if (txStatus === 'completed') {
                 // NOTE: walletBalance is credited but totalEarned is intentionally NOT incremented.
                 // Affiliate/referral earnings must NOT count toward VIP progress or leaderboard rankings.
                 const updRef = await User.findOneAndUpdate(
@@ -2585,7 +2588,6 @@ router.get('/referral-debug/:userId', requirePermission('manage_users'), async (
 
     const settings = await Settings.getSingleton();
     const globalPct = settings.referralConfig?.globalPercentage ?? 5;
-    const holdDays  = settings.referralConfig?.holdDays ?? 30;
     const effectivePct = (user.referralPercentage != null) ? user.referralPercentage : globalPct;
 
     res.json({
@@ -2609,7 +2611,8 @@ router.get('/referral-debug/:userId', requirePermission('manage_users'), async (
         walletBalance: referrer.walletBalance || 0,
         referralEarnings: referrer.referralEarnings || 0,
       } : null,
-      platformSettings: { globalPct, holdDays },
+      // No separate referral hold: a commission has the hold of the offer it comes from.
+      platformSettings: { globalPct },
       commissions: commissionsAsReferrer,
       diagnosis: {
         hasReferrer: !!user.referredBy,
@@ -2644,8 +2647,9 @@ router.post('/referral-test-commission/:userId', requirePermission('manage_users
     const referrer = await User.findById(user.referredBy);
     if (!referrer) return res.status(404).json({ success: false, error: 'Referrer user not found in database.' });
 
-    const settings = await Settings.getSingleton();
-    const holdDays  = settings.referralConfig?.holdDays ?? 30;
+    // Test tool only: "instant" credits at once, otherwise a 30-day test hold so the
+    // release button can be tried. Real commissions copy the hold of their offer.
+    const holdDays = 30;
 
     // Increment referralEarnings tracker
     await User.updateOne({ _id: referrer._id }, { $inc: { referralEarnings: amountNum } });
@@ -4073,30 +4077,30 @@ router.post('/proofs/:type/:id/:action', requirePermission('manage_offerwalls'),
               const referrer = await User.findById(user.referredBy);
               if (referrer) {
                 const settings = await Settings.getSingleton();
-                const holdDays  = settings.referralConfig?.holdDays ?? 30;
                 const globalPct = settings.referralConfig?.globalPercentage ?? 5;
                 // FIX: treat 0 as "not set" so it falls back to globalPct
                 const pct = (user.referralPercentage != null && user.referralPercentage > 0)
                   ? user.referralPercentage
                   : globalPct;
                 const refAmount = Math.floor(offerAmount * (pct / 100));
-                console.log(`[Referral/ProofsHub] pct=${pct} offerAmt=${offerAmount} refAmount=${refAmount} holdDays=${holdDays}`);
+                // The affiliate earning has exactly the hold of the offer earning (none = credited at once).
+                const referralHold = referralHoldFromOffer(offerTx);
+                console.log(`[Referral/ProofsHub] pct=${pct} offerAmt=${offerAmount} refAmount=${refAmount} status=${referralHold.status}`);
 
                 if (refAmount > 0) {
-                  const txStatus = holdDays === 0 ? 'completed' : 'hold';
-                  const holdDate = holdDays > 0
-                    ? (() => { const d = new Date(); d.setDate(d.getDate() + holdDays); return d; })()
-                    : null;
+                  const txStatus = referralHold.status;
+                  const holdDate = referralHold.holdUntil;
+                  const holdDays = holdDaysLeft(holdDate);
 
                   // Always increment lifetime referral earnings tracker
                   await User.updateOne({ _id: referrer._id }, { $inc: { referralEarnings: refAmount } });
                   await User.updateOne({ _id: user._id }, { $inc: { commissionGenerated: refAmount } });
 
-                  // If holdDays=0, credit wallet immediately
+                  // No hold on the offer: credit the wallet immediately
                   // NOTE: walletBalance is credited but totalEarned is intentionally NOT incremented.
                   // Affiliate/referral earnings must NOT count toward VIP progress or leaderboard rankings.
                   let balanceAfterRef = referrer.walletBalance;
-                  if (holdDays === 0) {
+                  if (txStatus === 'completed') {
                     const updRef = await User.findOneAndUpdate(
                       { _id: referrer._id },
                       { $inc: { walletBalance: refAmount } },

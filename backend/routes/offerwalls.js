@@ -11,6 +11,7 @@ const { emitWalletUpdate, emitToUser } = require('../utils/walletEvents');
 const { broadcastNewEarning } = require('../utils/earningFeed');
 const { processVipLevelUp } = require('../utils/vipUtils');
 const { getEarningHoldDecision } = require('../utils/earningTypes');
+const { holdDaysLeft, referralHoldFromOffer } = require('../utils/referralHold');
 const { humanizeDisplayLabel } = require('../utils/displayLabels');
 const { buildChargebackNotification } = require('../services/notifications/offerRewardMessage');
 const { sanitizePostbackPayload } = require('../services/tracking/postbackSanitizer');
@@ -794,24 +795,25 @@ const handleLegacyOfferwallPostback = async (providerId, req, res, params = {}, 
     if (updatedUser.referredBy) {
       const referrer = await User.findById(updatedUser.referredBy);
       if (referrer) {
-        const holdDays = settings.referralConfig?.holdDays ?? 30;
         const globalPct = settings.referralConfig?.globalPercentage ?? 5;
         const signupBonusCoins = settings.referralConfig?.signupBonusCoins ?? 0;
         const pct = (updatedUser.referralPercentage != null && updatedUser.referralPercentage > 0)
           ? updatedUser.referralPercentage
           : globalPct;
         const refAmount = Math.floor(platformCoins * (pct / 100));
-        console.log(`[Referral/Offerwall] user=${user._id} referredBy=${updatedUser.referredBy} pct=${pct} refAmount=${refAmount} holdDays=${holdDays}`);
+        // The affiliate earning has exactly the hold of the offer earning (none = credited at once).
+        const referralHold = referralHoldFromOffer(offerTx);
+        console.log(`[Referral/Offerwall] user=${user._id} referredBy=${updatedUser.referredBy} pct=${pct} refAmount=${refAmount} status=${referralHold.status}`);
 
-        // ── Percentage Commission (on hold) ──────────────────────────────────
+        // ── Percentage Commission (same hold as the offer) ───────────────────
         if (refAmount > 0) {
-          const holdDate = new Date();
-          holdDate.setDate(holdDate.getDate() + holdDays);
-
-          // We don't add to walletBalance yet because it's on hold. We just increment referralEarnings tracker.
-          await User.updateOne(
+          // On hold the wallet is not touched yet, only the referralEarnings tracker; without a hold both are credited now.
+          const referrerAfter = await User.findOneAndUpdate(
             { _id: referrer._id },
-            { $inc: { referralEarnings: refAmount } }
+            { $inc: referralHold.status === 'completed'
+              ? { walletBalance: refAmount, referralEarnings: refAmount }
+              : { referralEarnings: refAmount } },
+            { new: true }
           );
 
           // Track how much commission this specific referred user generated
@@ -827,11 +829,14 @@ const handleLegacyOfferwallPostback = async (providerId, req, res, params = {}, 
             sourceId: offerTx._id,
             linkedTransactionId: offerTx._id,
             amount: refAmount,
-            balanceAfter: referrer.walletBalance, // Unchanged right now since it's on hold
+            balanceAfter: (referrerAfter || referrer).walletBalance,
             description: `Referral Reward from Offer`,
-            status: 'hold',
-            holdUntil: holdDate,
+            status: referralHold.status,
+            holdUntil: referralHold.holdUntil,
           });
+          if (referralHold.status === 'completed' && referrerAfter) {
+            emitWalletUpdate(referrer.firebaseUid, referrerAfter.walletBalance);
+          }
           // Affiliate earning in the Live Feed (no refresh needed).
           broadcastNewEarning({ transaction: referralTx, user: referrer });
 
@@ -839,7 +844,9 @@ const handleLegacyOfferwallPostback = async (providerId, req, res, params = {}, 
             referrer._id,
             'referral_earning',
             'Referral Earning!',
-            `You earned +${refAmount} coins from ${user.displayName || 'a referral'}'s offer.`,
+            referralHold.status === 'hold'
+              ? `You earned +${refAmount} coins from ${user.displayName || 'a referral'}'s offer. It is on hold for ${holdDaysLeft(referralHold.holdUntil)} days.`
+              : `You earned +${refAmount} coins from ${user.displayName || 'a referral'}'s offer. It is available now.`,
             { amount: refAmount, sourceUserId: user._id }
           );
 

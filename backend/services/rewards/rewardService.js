@@ -9,6 +9,7 @@ const { emitToUser, emitWalletUpdate } = require('../../utils/walletEvents');
 const { broadcastNewEarning } = require('../../utils/earningFeed');
 const { processVipLevelUp } = require('../../utils/vipUtils');
 const { getEarningHoldDecision, REAL_OFFER_EARNING_TYPES } = require('../../utils/earningTypes');
+const { referralHoldFromOffer } = require('../../utils/referralHold');
 const { findCreditedConversionForClickLog } = require('../tracking/conversionService');
 const { DIRECT_OFFER_SOURCE_LABEL } = require('../tracking/directOfferProvider');
 const { humanizeDisplayLabel } = require('../../utils/displayLabels');
@@ -136,13 +137,12 @@ const createReferralReward = async ({ settingsModel, transactionModel, userModel
   if (!referrer) return null;
 
   const globalPct = settings.referralConfig?.globalPercentage ?? 5;
-  const holdDays = settings.referralConfig?.holdDays ?? 30;
   const pct = user.referralPercentage != null && user.referralPercentage > 0 ? user.referralPercentage : globalPct;
   const amount = Math.floor(rewardAmount * (pct / 100));
   if (amount <= 0) return null;
 
-  const status = holdDays === 0 ? 'completed' : 'hold';
-  const holdUntil = status === 'hold' ? new Date(Date.now() + holdDays * 24 * 60 * 60 * 1000) : null;
+  // Exactly the hold of the offer earning it comes from (none = credited at once).
+  const { status, holdUntil } = referralHoldFromOffer(rewardTx);
   const { transaction } = await createTransactionIdempotent({
     transactionModel,
     session,

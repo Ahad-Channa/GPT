@@ -80,7 +80,6 @@ const AdminSettings = () => {
   // Local editable state — separate from settings so we can cancel
   const [cpusd,   setCpusd]   = useState('');
   const [methods, setMethods] = useState([]);
-  const [refHoldDays, setRefHoldDays] = useState('');
   const [refGlobalPct, setRefGlobalPct] = useState('');
   const [earnGate, setEarnGate] = useState([]);
   const [earnReward, setEarnReward] = useState([]);
@@ -111,7 +110,6 @@ const AdminSettings = () => {
       // Populate local edit state
       setCpusd(String(data.settings.coinsPerUSD));
       setMethods(JSON.parse(JSON.stringify(data.settings.withdrawalMethods))); // deep copy
-      setRefHoldDays(String(data.settings.referralConfig?.holdDays ?? 30));
       setRefGlobalPct(String(data.settings.referralConfig?.globalPercentage ?? 5));
       setEarnGate(data.settings.rewardEngine?.dailyBonusEarnGate ?? Array(30).fill(1000));
       setEarnReward(data.settings.rewardEngine?.dailyBonusReward ?? Array.from({length: 30}, (_, i) => {
@@ -148,7 +146,6 @@ const AdminSettings = () => {
     const cpusdNum = Number(cpusd);
 
     if (isNaN(cpusdNum) || cpusdNum <= 0)                return setError('Coins per USD must be a positive number.');
-    if (isNaN(Number(refHoldDays)) || Number(refHoldDays) < 0) return setError('Referral Hold Days must be 0 or greater.');
     if (isNaN(Number(refGlobalPct)) || Number(refGlobalPct) < 0 || Number(refGlobalPct) > 100) return setError('Referral Global Percentage must be between 0 and 100.');
     
     if (earnHoldEnabled) {
@@ -175,7 +172,6 @@ const AdminSettings = () => {
           coinsPerUSD: cpusdNum,
           withdrawalMethods: methods.map((m) => ({ ...m, minUSD: Number(m.minUSD), feePercent: Number(m.feePercent) })),
           referralConfig: {
-            holdDays: Number(refHoldDays),
             globalPercentage: Number(refGlobalPct)
           },
           earningHoldConfig: {
@@ -258,7 +254,6 @@ const AdminSettings = () => {
     if (!settings) return;
     setCpusd(String(settings.coinsPerUSD));
     setMethods(JSON.parse(JSON.stringify(settings.withdrawalMethods)));
-    setRefHoldDays(String(settings.referralConfig?.holdDays ?? 30));
     setRefGlobalPct(String(settings.referralConfig?.globalPercentage ?? 5));
     setEarnGate(settings.rewardEngine?.dailyBonusEarnGate ?? Array(30).fill(1000));
     setEarnReward(settings.rewardEngine?.dailyBonusReward ?? Array.from({length: 30}, (_, i) => {
@@ -406,17 +401,9 @@ const AdminSettings = () => {
             />
           </Field>
 
-          <Field
-            label="Holds Duration (Days)"
-            hint="Number of days before referral earnings are officially credited to wallet."
-          >
-            <NumberInput
-              value={refHoldDays}
-              onChange={(v) => { setRefHoldDays(v); markDirty(); }}
-              min={0}
-              suffix="Days"
-            />
-          </Field>
+          <p style={{ color: '#6B7280', fontSize: '0.8rem', margin: '0 0 1rem 0' }}>
+            Hold: a referral earning always has exactly the same hold as the offer earning it comes from (no hold on the offer means it is credited at once). If the offer is charged back, the referral earning is charged back too. There is no separate referral hold setting.
+          </p>
 
           {/* Release Holds Now Button */}
           <div style={{ marginTop: '0.5rem' }}>

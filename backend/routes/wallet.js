@@ -208,7 +208,6 @@ router.get('/affiliate-stats', verifyToken, async (req, res) => {
       pendingCommissions,
       pendingCount,
       referralPercentage: effectivePct,
-      holdDays: settings.referralConfig?.holdDays ?? 30,
     });
   } catch (error) {
     console.error('[/api/wallet/affiliate-stats] Error:', error);

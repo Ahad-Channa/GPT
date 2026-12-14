@@ -831,3 +831,50 @@ test('direct-offer postback route has no direct wallet mutation', () => {
   assert.equal(/walletBalance|totalEarned/.test(postbackSource), false);
   assert.equal(/Transaction\.create|Transaction\.findOne/.test(postbackSource), false);
 });
+
+test('a referral earning without an offer hold is credited at once, whatever the old global referral hold says', async () => {
+  const state = makeState({ referral: true, holdDays: 30 });
+  await processReward({
+    conversion: state.conversion,
+    models: makeModels(state),
+    hooks: noSideEffects,
+    runInTransaction: transactionRunner(state),
+  });
+
+  const referralTx = state.transactions.find((tx) => tx.externalId === referralExternalId(state.conversion._id));
+  assert.equal(referralTx.status, 'completed');
+  assert.equal(referralTx.holdUntil, null);
+  assert.equal(state.referrer.walletBalance, 88);
+  assert.equal(state.referrer.referralEarnings, 38);
+});
+
+test('a referral earning copies the exact hold date of the offer earning and is reversed with it', async () => {
+  const state = makeState({ referral: true, holdDays: 0 });
+  state.settings.earningHoldConfig = { enabled: true, threshold: 0, holdDays: 60 };
+  await processReward({
+    conversion: state.conversion,
+    models: makeModels(state),
+    hooks: noSideEffects,
+    runInTransaction: transactionRunner(state),
+  });
+
+  const offerTx = state.transactions.find((tx) => tx.externalId === rewardExternalId(state.conversion._id));
+  const referralTx = state.transactions.find((tx) => tx.externalId === referralExternalId(state.conversion._id));
+  assert.equal(offerTx.status, 'hold');
+  assert.equal(referralTx.status, 'hold');
+  assert.ok(offerTx.holdUntil instanceof Date);
+  assert.equal(new Date(referralTx.holdUntil).getTime(), new Date(offerTx.holdUntil).getTime());
+  assert.equal(state.referrer.walletBalance, 50, 'a held referral earning is not in the wallet yet');
+  assert.equal(state.referrer.referralEarnings, 38);
+
+  state.conversion.internalStatus = 'reversed';
+  await processReversal({
+    conversion: state.conversion,
+    models: makeModels(state),
+    hooks: { notify: async () => {}, emitWalletUpdate: () => {} },
+    runInTransaction: transactionRunner(state),
+  });
+  assert.equal(state.transactions.find((tx) => tx.externalId === referralExternalId(state.conversion._id)).status, 'reversed');
+  assert.equal(state.referrer.walletBalance, 50);
+  assert.equal(state.referrer.referralEarnings, 0);
+});
