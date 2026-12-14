@@ -44,15 +44,19 @@ router.get('/status', verifyToken, async (req, res) => {
 
 // POST /api/spin - use one spin. The request body is ignored on purpose: the
 // server alone decides the reward.
-router.post('/', verifyToken, async (req, res) => {
+router.post('/', (req, res, next) => { req.timingStart = Date.now(); next(); }, verifyToken, async (req, res) => {
   try {
+    const authMs = Date.now() - req.timingStart;
     const settings = await Settings.getSingleton();
     const config = resolveSpinConfig(settings);
     if (!config.enabled) return res.status(404).json({ success: false, error: 'Cash Spin is not available.' });
     const user = await User.findOne({ firebaseUid: req.user.uid }).select('_id');
     if (!user) return res.status(404).json({ success: false, error: 'User not found' });
 
+    const playStart = Date.now();
     const result = await playSpin({ userId: user._id, config, settings });
+    const playMs = Date.now() - playStart;
+    if (Date.now() - req.timingStart > 1000) console.warn('[timing] spin total=%dms auth=%dms setup=%dms play=%dms', Date.now() - req.timingStart, authMs, playStart - req.timingStart - authMs, playMs);
 
     // No wallet socket push here: the page refreshes the balance after "Collect".
     setTimeout(() => broadcastNewEarning({ transaction: result.transaction, user: result.user }), FEED_DELAY_MS).unref?.();

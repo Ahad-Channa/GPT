@@ -165,7 +165,15 @@ export default function CashSpin() {
     cancelAnimationFrame(frame.current);
     const tier = spinTier(result.amount);
     const jackpot = tier === 'jackpot';
-    stripRef.current.innerHTML = buildStrip({ rewards, win: result.amount, money, tierName });
+    // Keep the cards the user already sees; only the won card (and its neighbour) change.
+    const fresh = document.createElement('div');
+    fresh.innerHTML = buildStrip({ rewards, win: result.amount, money, tierName });
+    [WIN_AT, WIN_AT + 1].forEach((i) => {
+      const next = fresh.children[i];
+      const old = stripRef.current.children[i];
+      if (next && old) old.replaceWith(next);
+    });
+    if (stripRef.current.children.length !== fresh.children.length) stripRef.current.innerHTML = fresh.innerHTML;
     const step = pitch();
     const start = xFor(restIndex() - 1);
     // Stop somewhere on the card, not always in the middle.

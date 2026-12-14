@@ -97,3 +97,10 @@ test('the pack page keeps counters unchanged until the opening is finished', () 
   assert.match(finish, /pendingStatusRef\.current/);
   assert.match(finish, /setStatus\(/);
 });
+
+test('Cash Spin keeps the visible cards when the result arrives', () => {
+  const spin = read('src/pages/CashSpin.jsx');
+  const animate = spin.slice(spin.indexOf('const animate'), spin.indexOf('const openCase'));
+  assert.doesNotMatch(animate.split('const step = pitch()')[0], /stripRef\.current\.innerHTML = buildStrip/);
+  assert.match(animate, /replaceWith\(next\)/);
+});
