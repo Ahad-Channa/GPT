@@ -2,6 +2,13 @@
 
 Read this first, then continue. **Last updated 2026-12-13 (evening): start with "START HERE (2026-12-13, end of day)" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
 
+## Pack game audit + "no packs after a full album" (2026-12-14, `3c00acd` on merge-main-test; NOT on staging yet)
+- Audit of the whole pack game (code read): everything agreed is built. Only gap found: after a full album earnings still added packs and the page showed them (Harun, 06:25: "no more packs should come").
+- Fixed: `getCollectionStatus` returns 0 packs / no progress and saves nothing when all 100 cards are owned; opening stays blocked (`album_full`); the pack page hides count, progress and rule text and shows only the claim button + album link; admin "open packs" statistic ignores full albums. Backend 721 / 717 / 4 known, frontend 118 / 113 / 5 known, build ok. Real-DB script not rerun here (needs MONGODB_URI; 7/7 on 2026-12-13).
+- NOT built, user decided "not now" (2026-12-14): admin crediting of packs / Cash Spins (Harun asked 15:07 on 12-13).
+- Notes: the backend has no request rate limiting anywhere (open/claim are atomic); unused `avatarShop` i18n strings and old DB avatar fields remain on purpose.
+- User to Harun (2026-12-14): offerwall login already received, security configured; payouts (Tremendous) start today. Everything is to be finished today (the user's own plan; no new promise from me).
+
 ## Harun's answers, 2026-12-14 (06:25 and 12:01; read first)
 - 06:25 (answer to the leftover-packs question): "no more packs should come when the album is full"; when the album is full the "open pack" button should become the claim button (already built); asks when the offerwall (ArcScale) is done, "you wanted to be done today".
 - 12:01: it would be good to finish the payout options today too, "everything is dragging on a lot right now".
