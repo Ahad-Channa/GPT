@@ -2,6 +2,13 @@
 
 Read this first, then continue. **Last updated 2026-12-13 (evening): start with "START HERE (2026-12-13, end of day)" directly below, then "Working rules" at the end.** Earlier header, 2026-12-04: GO-LIVE COMPLETE on taskmint.me (sections 12-14, read them first).** Corrections that override older text: staging does NOT share the live database (it shares with the Render/Vercel preview `gpt-jet-one.vercel.app`); the live API is `https://api.taskmint.me`; every push to `main` deploys live automatically. Older history below is kept for context; where sections 9, 10 and 12 disagree with 13/14, 13/14 are right.
 
+## Harun's answers, 2026-12-14 (06:25 and 12:01; read first)
+- 06:25 (answer to the leftover-packs question): "no more packs should come when the album is full"; when the album is full the "open pack" button should become the claim button (already built); asks when the offerwall (ArcScale) is done, "you wanted to be done today".
+- 12:01: it would be good to finish the payout options today too, "everything is dragging on a lot right now".
+- **Code check:** on `merge-main-test` (90eef85) a full album blocks opening (`album_full`), but earnings still add packs to the ledger and the status still shows them. Harun wants no new packs at all after a full album. NOT built: status should show 0 packs and stop counting once the album is full. Waiting for the user's go.
+- Payouts: last state was $125, paid after it is finished (not confirmed as agreed); needs a Tremendous sandbox key and the crypto provider name. Not realistic today.
+- ArcScale: needs its postback documentation (user logs in to the dashboard); not started.
+
 ## UPDATE 2026-12-14 (early morning; read together with the section below)
 
 - Staging: the user ran `git pull` on /var/www/taskmint-staging (now at 90eef85). Frontend build + restart of `taskmint-staging-backend` / `taskmint-ssl-frontend` were NOT done yet when the admin screenshot was taken: the admin page still showed the OLD layout (claims list inside Statistics, status only "hold" without a date). Needed: `pm2 restart taskmint-staging-backend; cd frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`, then Ctrl+F5.
