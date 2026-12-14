@@ -60,7 +60,7 @@ export const getProviderLogo = (id, isDarkMode = false) => {
     lootably: '/coins/LP.png',
     lp: '/coins/LP.png',
     theoremreach: '/coins/theoremreach.svg',
-    arcscale: '/coins/arcscale.svg',
+    arcscale: '/coins/arcscale.png',
     primeearn: '/coins/PS.png',
     'prime-earn': '/coins/PS.png',
     'prime surveys': '/coins/PS.png',
