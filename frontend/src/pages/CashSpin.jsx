@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
 import {
-  CASH_ICON, SPIN_MS, WIN_AT, buildStrip, burstHtml, coinsToUsd, createRun, createSpinSound, isShiny, spinTier, warmUpReel, wonCards,
+  CASH_ICON, SPIN_MS, WIN_AT, buildStrip, burstHtml, coinsToUsd, createRun, createSpinSound, isShiny, moreCards, spinTier, warmUpReel, wonCards,
 } from '../utils/spinReel';
 import './CashSpin.css';
 
@@ -44,6 +44,7 @@ export default function CashSpin() {
   const openRef = useRef(null);
   const busy = useRef(false); // no background refresh while a spin runs
   const warmUpRef = useRef(null); // ends the invisible warm-up (see warmUpReel)
+  const winAt = useRef(WIN_AT); // place of the won card (further back after a late answer)
   const spinRef = useRef(null); // the spin that is running (see beginSpin)
   busy.current = phase === 'spinning' || !collected;
 
@@ -129,7 +130,7 @@ export default function CashSpin() {
   // Keep the shown card centred when the window is resized.
   useEffect(() => {
     const onResize = () => {
-      if (phase !== 'spinning' && stripRef.current?.firstElementChild) setX(xFor(phase === 'done' ? WIN_AT : restIndex()));
+      if (phase !== 'spinning' && stripRef.current?.firstElementChild) setX(xFor(phase === 'done' ? winAt.current : restIndex()));
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -139,7 +140,7 @@ export default function CashSpin() {
 
   const finish = (result) => {
     const tier = spinTier(result.amount);
-    stripRef.current.children[WIN_AT]?.classList.add('win');
+    stripRef.current.children[winAt.current]?.classList.add('win');
     boxRef.current?.setAttribute('data-hot', isShiny(tier) ? tier : '');
     setPhase('done');
     play('win', tier);
@@ -173,13 +174,16 @@ export default function CashSpin() {
     const end = xFor(WIN_AT, (Math.random() * 2 - 1) * (cardWidth() / 2 - 12) * 0.85);
     // Last point of the run where the won card is still one card outside the reel.
     const outside = (reelRef.current.clientWidth / 2 + step * 1.5) / (start - end);
+    winAt.current = WIN_AT;
     const ctl = {
       result: null,
-      settle: xFor(WIN_AT),
+      startedAt: performance.now(),
+      answerMs: 0,
       run: createRun({
         x0: start,
         dist: end - start,
         ms: reducedMotion() ? 3800 : SPIN_MS,
+        pitch: step,
         holdAt: Math.min(0.5, Math.max(0.05, 1 - Math.min(1, outside) ** (1 / 4.2))),
       }),
     };
@@ -187,9 +191,16 @@ export default function CashSpin() {
     setX(start);
     let last = null;
     let lastIndex = null;
+    let worst = 0;
     const run = (now) => {
       if (spinRef.current !== ctl) return;
-      const x = ctl.run.advance(last === null ? 0 : now - last);
+      const gap = last === null ? 0 : now - last;
+      worst = Math.max(worst, gap);
+      const x = ctl.run.advance(gap);
+      // No answer yet: keep enough cards behind the place of the won card.
+      if (!ctl.result && stripRef.current.children.length < WIN_AT + ctl.run.rolledCards + 8) {
+        stripRef.current.insertAdjacentHTML('beforeend', moreCards({ rewards, money, tierName }, 12));
+      }
       last = now;
       setX(x);
       const index = Math.floor((reelRef.current.clientWidth / 2 - x) / step); // card under the marker
@@ -207,7 +218,9 @@ export default function CashSpin() {
         frame.current = requestAnimationFrame(run);
       } else {
         spinRef.current = null;
-        snap(ctl.settle, ctl.result);
+        // Only when something was slow: tells a late server from a busy browser.
+        if (ctl.answerMs > 2000 || worst > 60) console.info(`[spin] answer=${Math.round(ctl.answerMs)}ms longest stop=${Math.round(worst)}ms`);
+        snap(xFor(winAt.current), ctl.result);
       }
     };
     frame.current = requestAnimationFrame(run);
@@ -217,11 +230,13 @@ export default function CashSpin() {
   const deliver = (result) => {
     const ctl = spinRef.current;
     if (!ctl) return;
-    wonCards({ rewards, win: result.amount, money, tierName }).forEach((html, i) => {
-      stripRef.current.children[WIN_AT + i].outerHTML = html;
-    });
     ctl.result = result;
-    ctl.run.answer({ longer: spinTier(result.amount) === 'jackpot' && !reducedMotion() ? 1800 : 0 });
+    ctl.answerMs = performance.now() - ctl.startedAt;
+    const back = ctl.run.answer({ longer: spinTier(result.amount) === 'jackpot' && !reducedMotion() ? 1800 : 0 });
+    winAt.current = WIN_AT + back;
+    wonCards({ rewards, win: result.amount, money, tierName }).forEach((html, i) => {
+      stripRef.current.children[winAt.current + i].outerHTML = html;
+    });
   };
 
   const openCase = async () => {

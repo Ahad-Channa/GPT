@@ -27,57 +27,75 @@ test('the answer changes the won card and its neighbour only, never the whole ro
   const page = fs.readFileSync(new URL('../src/pages/CashSpin.jsx', import.meta.url), 'utf8');
   const deliver = page.slice(page.indexOf('const deliver'), page.indexOf('const openCase'));
   assert.match(deliver, /wonCards\(\{ rewards, win: result\.amount/);
-  assert.match(deliver, /children\[WIN_AT \+ i\]\.outerHTML = html/);
+  assert.match(deliver, /children\[winAt\.current \+ i\]\.outerHTML = html/);
   assert.doesNotMatch(deliver, /innerHTML|buildStrip/);
 });
 
 const X0 = -250;
-const DIST = -7000;
+const PITCH = 138;
+const DIST = -48 * PITCH + 20; // stops 20 px beside the middle of the won card
 const FRAME = 1000 / 60;
+const holdFor = (reel) => 1 - Math.min(1, (reel / 2 + PITCH * 1.5) / -DIST) ** (1 / 4.2);
 // Plays a run frame by frame; the server answers after `answerAt` ms.
-const play = ({ answerAt, longer = 0, holdAt = 0.4, gap = () => FRAME }) => {
-  const run = createRun({ x0: X0, dist: DIST, ms: SPIN_MS, holdAt });
+const play = ({ answerAt, longer = 0, reel = 1100, gap = () => FRAME }) => {
+  const run = createRun({ x0: X0, dist: DIST, ms: SPIN_MS, holdAt: holdFor(reel), pitch: PITCH });
   const path = [X0];
   let time = 0;
-  let answered = false;
+  let back = null;
+  let leftAtAnswer = null;
   for (let i = 0; i < 5000 && !run.finished; i += 1) {
-    if (!answered && time >= answerAt) { run.answer({ longer }); answered = true; }
+    if (back === null && time >= answerAt) {
+      back = run.answer({ longer });
+      leftAtAnswer = run.x() - (X0 + DIST - back * PITCH); // px until the reel stops
+    }
     const step = gap(i);
     time += step;
     path.push(run.advance(step));
   }
-  return { path, time, finished: run.finished };
+  return { path, time, back, leftAtAnswer, finished: run.finished };
 };
 
 test('with a normal answer time the run is exactly the one of the designer', () => {
-  const { path } = play({ answerAt: 1100 });
-  path.forEach((x, i) => {
-    const k = Math.min(1, (i * FRAME) / SPIN_MS);
-    assert.ok(Math.abs(x - (X0 + DIST * (1 - (1 - k) ** 4.2))) < 0.01, `frame ${i}`);
-  });
+  for (const answerAt of [300, 1100, 2000]) {
+    const { path, back } = play({ answerAt });
+    assert.equal(back, 0);
+    path.forEach((x, i) => {
+      const k = Math.min(1, (i * FRAME) / SPIN_MS);
+      assert.ok(Math.abs(x - (X0 + DIST * (1 - (1 - k) ** 4.2))) < 0.01, `frame ${i}`);
+    });
+  }
 });
 
-test('the reel starts forward at once, never goes back and always ends on the won card', () => {
-  for (const answerAt of [0, 100, 1100, 1800, 4000, 12000]) {
-    for (const longer of [0, 1800]) {
-      const { path, finished } = play({ answerAt, longer });
-      const steps = path.slice(1).map((x, i) => x - path[i]);
-      assert.ok(finished);
-      assert.ok(steps[0] < -50, 'moves in the first frame');
-      assert.ok(steps.every((d) => d <= 1e-6), `no step back (answer ${answerAt}, longer ${longer})`);
-      assert.ok(Math.abs(path.at(-1) - (X0 + DIST)) < 0.01);
-      // No jolt: the speed never changes abruptly between two frames.
-      const jolt = Math.max(...steps.slice(1).map((d, i) => Math.abs(d - steps[i])));
-      assert.ok(jolt < 8, `jolt ${jolt.toFixed(1)} px (answer ${answerAt}, longer ${longer})`);
+// Harun, 2026-12-15: "sometimes the wheel glitches forward". The reel slowed down for a
+// late answer and then got faster again.
+test('whenever the server answers, the reel never gets faster, never goes back and ends on the won card', () => {
+  for (const reel of [340, 1100, 1700, 2400]) {
+    for (let answerAt = 0; answerAt <= 12000; answerAt += 130) {
+      for (const longer of [0, 1800]) {
+        const name = `reel ${reel}, answer ${answerAt}, longer ${longer}`;
+        const { path, finished, back, leftAtAnswer } = play({ answerAt, longer, reel });
+        const speeds = path.slice(1).map((x, i) => path[i] - x);
+        assert.ok(finished, name);
+        assert.ok(speeds[0] > 50, `${name}: moves in the first frame`);
+        speeds.forEach((v, i) => {
+          assert.ok(v >= -1e-6, `${name}: goes back in frame ${i}`);
+          if (i) assert.ok(v <= speeds[i - 1] + 0.05, `${name}: faster in frame ${i} (${speeds[i - 1].toFixed(2)} -> ${v.toFixed(2)})`);
+          if (i) assert.ok(speeds[i - 1] - v < 3, `${name}: brakes hard in frame ${i}`);
+        });
+        assert.ok(Math.abs(path.at(-1) - (X0 + DIST - back * PITCH)) < 0.01, `${name}: stops on the won card`);
+        // Left edge of the won card (at most half a card beside the marker) is outside the reel.
+        assert.ok(leftAtAnswer > reel / 2 + PITCH / 2, `${name}: won card is put in off screen`);
+      }
     }
   }
 });
 
-test('without an answer the won card stays off screen', () => {
-  const run = createRun({ x0: X0, dist: DIST, ms: SPIN_MS, holdAt: 0.4 });
-  for (let i = 0; i < 5000; i += 1) run.advance(FRAME);
+test('without an answer the reel keeps rolling at one speed', () => {
+  const run = createRun({ x0: X0, dist: DIST, ms: SPIN_MS, holdAt: holdFor(1100), pitch: PITCH });
+  const xs = Array.from({ length: 3000 }, () => run.advance(FRAME));
   assert.ok(!run.finished);
-  assert.ok(run.x() >= X0 + DIST * (1 - 0.6 ** 4.2) - 0.01);
+  assert.ok(Math.abs((xs[2998] - xs[2999]) - (xs[998] - xs[999])) < 1e-6);
+  assert.ok(run.rolledCards > 100);
 });
 
 test('a hiccup of the browser does not make the reel jump ahead', () => {
