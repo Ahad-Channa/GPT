@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
 import {
-  CASH_ICON, SPIN_MS, WIN_AT, buildStrip, burstHtml, coinsToUsd, createReadyCheck, createRun, createSpinSound, isShiny, moreCards, spinTier, warmUpReel, showsWin, wonCards,
+  CASH_ICON, SPIN_MS, WIN_AT, buildStrip, burstHtml, coinsToUsd, createRun, createSpinSound, isShiny, moreCards, spinTier, warmUpReel, showsWin, wonCards,
 } from '../utils/spinReel';
 import './CashSpin.css';
 
@@ -13,7 +13,6 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const SOUND_KEY = 'tm-spin-sound';
 const REFRESH_MS = 15000;
 const COUNT_UP_MS = 900;
-const SOFT_START_MS = 200; // first spin only
 const GIFT_PATH = 'M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z';
 
 const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -24,6 +23,7 @@ export default function CashSpin() {
   const language = i18n.resolvedLanguage || i18n.language || 'en';
 
   const [status, setStatus] = useState(null);
+  const [reelReady, setReelReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [phase, setPhase] = useState('idle'); // idle | spinning | done
   const [collected, setCollected] = useState(true); // false from the result until "Collect"
@@ -46,7 +46,6 @@ export default function CashSpin() {
   const busy = useRef(false); // no background refresh while a spin runs
   const warmUpRef = useRef(null); // ends the invisible warm-up (see warmUpReel)
   const winAt = useRef(WIN_AT); // place of the won card (further back after a late answer)
-  const hasSpun = useRef(false); // the first spin after the page opens starts more carefully
   const spinRef = useRef(null); // the spin that is running (see beginSpin)
   busy.current = phase === 'spinning' || !collected;
 
@@ -119,14 +118,41 @@ export default function CashSpin() {
   // gold and jackpot graphics were made in the moment of the click. Make them now instead.
   const hasRewards = Boolean(rewards);
   useEffect(() => {
-    if (!hasRewards) return undefined;
+    if (!hasRewards) {
+      setReelReady(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setReelReady(false);
     const id = setTimeout(() => {
       if (busy.current) return;
       if (!sound.current) sound.current = createSpinSound();
       sound.current.prepare();
-      if (!reducedMotion()) warmUpRef.current = warmUpReel(reelRef.current, buildStrip({ rewards, win: rewards[rewards.length - 1], money, tierName }));
+      if (reducedMotion()) {
+        setReelReady(true);
+        return;
+      }
+      try {
+        warmUpRef.current = warmUpReel(
+          reelRef.current,
+          buildStrip({ rewards, win: rewards[rewards.length - 1], money, tierName }),
+          1500,
+          () => {
+            warmUpRef.current = null;
+            if (!cancelled) setReelReady(true);
+          },
+        );
+      } catch (err) {
+        console.warn('[Cash Spin] reel warm-up failed:', err);
+        if (!cancelled) setReelReady(true);
+      }
     }, 300);
-    return () => { clearTimeout(id); warmUpRef.current?.(); };
+    return () => {
+      cancelled = true;
+      clearTimeout(id);
+      warmUpRef.current?.();
+      warmUpRef.current = null;
+    };
   }, [hasRewards]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the shown card centred when the window is resized.
@@ -189,9 +215,6 @@ export default function CashSpin() {
     // Last point of the run where the won card is still one card outside the reel.
     const outside = (reelRef.current.clientWidth / 2 + step * 1.5) / (start - end);
     winAt.current = WIN_AT;
-    const first = !hasSpun.current;
-    hasSpun.current = true;
-    let ready = first ? createReadyCheck() : null;
     const ctl = {
       result: null,
       startedAt: performance.now(),
@@ -201,7 +224,6 @@ export default function CashSpin() {
         dist: end - start,
         ms: reducedMotion() ? 3800 : SPIN_MS,
         pitch: step,
-        softStart: first ? SOFT_START_MS : 0,
         holdAt: Math.min(0.5, Math.max(0.05, 1 - Math.min(1, outside) ** (1 / 4.2))),
       }),
     };
@@ -213,12 +235,6 @@ export default function CashSpin() {
     const run = (now) => {
       if (spinRef.current !== ctl) return;
       const gap = last === null ? 0 : now - last;
-      if (ready) {
-        last = now;
-        if (ready(gap)) ready = null;
-        frame.current = requestAnimationFrame(run);
-        return;
-      }
       worst = Math.max(worst, gap);
       const x = ctl.run.advance(gap);
       // No answer yet: keep enough cards behind the place of the won card.
@@ -265,10 +281,9 @@ export default function CashSpin() {
   };
 
   const openCase = async () => {
-    if (phase === 'spinning' || !status || status.spins < 1) return;
+    if (phase === 'spinning' || !status || status.spins < 1 || !reelReady) return;
     if (!sound.current) sound.current = createSpinSound();
     sound.current.unlock();
-    warmUpRef.current?.();
     setError('');
     setPhase('spinning');
     setCollected(false);
@@ -397,9 +412,9 @@ export default function CashSpin() {
               </div>
 
               <div className="actions">
-                <button ref={openRef} type="button" className="open" onClick={openCase} disabled={phase === 'spinning' || !collected || spins < 1}>
+                <button ref={openRef} type="button" className="open" onClick={openCase} disabled={phase === 'spinning' || !collected || spins < 1 || !reelReady}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={GIFT_PATH} /></svg>
-                  <span>{phase === 'spinning' ? t('spin.opening') : phase === 'done' ? t('spin.openAgain') : t('spin.open')}</span>
+                  <span>{!reelReady && phase === 'idle' && spins > 0 ? t('spin.preparing') : phase === 'spinning' ? t('spin.opening') : phase === 'done' ? t('spin.openAgain') : t('spin.open')}</span>
                 </button>
                 {error && <p className="message">{error}</p>}
               </div>

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createReadyCheck, createRun, createSpinSound, warmUpReel } from '../src/utils/spinReel.js';
+import { createRun, createSpinSound, warmUpReel } from '../src/utils/spinReel.js';
 
 const page = fs.readFileSync(new URL('../src/pages/CashSpin.jsx', import.meta.url), 'utf8');
 
@@ -27,7 +27,7 @@ test('the sound system is made once, before the click, and only started by the c
   } finally { delete globalThis.window; }
 });
 
-test('the invisible warm-up row removes itself, at the end and when it is ended early', () => {
+test('the invisible warm-up row signals readiness only after it completes', () => {
   const children = new Set();
   const element = () => ({ style: {}, scrollWidth: 8000, setAttribute() {}, appendChild() {}, remove() { children.delete(this); } });
   let frames = new Map();
@@ -38,28 +38,35 @@ test('the invisible warm-up row removes itself, at the end and when it is ended 
   const tick = (now) => { const due = [...frames.values()]; frames = new Map(); due.forEach((fn) => fn(now)); };
   const reel = { clientWidth: 1000, appendChild: (node) => children.add(node) };
   try {
-    warmUpReel(reel, '', 1000);
+    let completed = 0;
+    warmUpReel(reel, '', 1000, () => { completed += 1; });
     assert.equal(children.size, 1);
     [0, 500, 999].forEach(tick);
-    assert.equal(children.size, 1);
+    assert.deepEqual([children.size, completed], [1, 0]);
     tick(1000);
-    assert.deepEqual([children.size, frames.size], [0, 0]);
+    assert.deepEqual([children.size, frames.size, completed], [0, 0, 1]);
 
-    const stop = warmUpReel(reel, '', 1000);
+    const stop = warmUpReel(reel, '', 1000, () => { completed += 1; });
     tick(0);
     stop();
     stop();
-    assert.deepEqual([children.size, frames.size], [0, 0]);
-    assert.doesNotThrow(() => warmUpReel(null, '')());
+    assert.deepEqual([children.size, frames.size, completed], [0, 0, 1]);
+    let missingReelCompleted = 0;
+    warmUpReel(null, '', 1000, () => { missingReelCompleted += 1; })();
+    assert.equal(missingReelCompleted, 1);
   } finally { delete globalThis.document; delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame; }
 });
 
-test('the first spin runs the row that is on the page, and the click ends the warm-up first', () => {
+test('the first spin button waits for warm-up; the click does not cancel it or alter the demo curve', () => {
   assert.match(page, /if \(!keepRow\) stripRef\.current\.innerHTML = buildStrip/);
   assert.match(page, /const start = keepRow \? position\.current : /);
+  assert.match(page, /const \[reelReady, setReelReady\] = useState\(false\)/);
+  assert.match(page, /1500,[\s\S]*?setReelReady\(true\)/);
+  assert.match(page, /spins < 1 \|\| !reelReady/);
   const open = page.slice(page.indexOf('const openCase'));
-  assert.ok(open.indexOf('warmUpRef.current?.()') > -1);
-  assert.ok(open.indexOf('warmUpRef.current?.()') < open.indexOf('beginSpin();'));
+  assert.doesNotMatch(open, /warmUpRef\.current\?\.\(\)/);
+  assert.ok(open.indexOf('beginSpin();') < open.indexOf("method: 'POST'"));
+  assert.doesNotMatch(page, /createReadyCheck|SOFT_START_MS|softStart:/);
 });
 
 test('nothing draws the page again between the answer and the stop of the reel', () => {
@@ -73,36 +80,19 @@ test('nothing draws the page again between the answer and the stop of the reel',
   assert.match(finish, /setStatus\(/);
 });
 
-test('the first spin waits for a few even frames, but never longer than 0.3 s', () => {
-  const start = (gaps) => { const ready = createReadyCheck(); let time = 0; for (const gap of gaps) { time += gap; if (ready(gap)) return time; } return null; };
-  const frame = 1000 / 60;
-  assert.ok(Math.abs(start([0, ...Array(50).fill(frame)]) - 3 * frame) < 0.01);
-  // a busy browser: starts after the stop, when frames are even again
-  assert.ok(Math.abs(start([0, 120, 60, ...Array(50).fill(frame)]) - (180 + 3 * frame)) < 0.01);
-  // a computer that is always slow still starts
-  assert.ok(start([0, ...Array(50).fill(60)]) <= 360);
-  assert.match(page, /const first = !hasSpun\.current;/);
-  assert.match(page, /softStart: first \? SOFT_START_MS : 0/);
-});
-
-test('the soft start gets faster evenly, then the spin is the usual one and ends on the won card', () => {
+test('the spin begins with the designer curve and ends on the won card', () => {
   const frame = 1000 / 60;
   for (const answerAt of [0, 100, 1100, 4000]) {
     for (const longer of [0, 1800]) {
-      const run = createRun({ x0: 0, dist: -6600, ms: 6400, holdAt: 0.06, pitch: 138, softStart: 200 });
-      let x = 0; let time = 0; let back = null; let last = 0; const speeds = [];
+      const run = createRun({ x0: 0, dist: -6600, ms: 6400, holdAt: 0.06, pitch: 138 });
+      let x = 0; let time = 0; let back = null;
       while (!run.finished && time < 20000) {
         if (back === null && time >= answerAt) back = run.answer({ longer });
         const next = run.advance(frame);
         time += frame;
         assert.ok(next <= x + 1e-6, 'never goes back');
-        speeds.push((x - next) / frame);
         x = next;
       }
-      const top = speeds.indexOf(Math.max(...speeds));
-      assert.ok(top * frame <= 220, `full speed after ${Math.round(top * frame)} ms`);
-      for (let i = 1; i <= top; i += 1) { assert.ok(speeds[i] - last < 0.6, 'no jump in speed'); last = speeds[i]; }
-      for (let i = top + 1; i < speeds.length; i += 1) assert.ok(speeds[i] <= speeds[i - 1] + 0.05, 'never faster again');
       assert.ok(Math.abs(x - (-6600 - back * 138)) < 0.5, `${x} ${back}`);
     }
   }
