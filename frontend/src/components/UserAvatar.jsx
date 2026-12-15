@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { cardPicture } from '../utils/avatar';
 
 // Harmonious, modern color palette for default letter avatars
@@ -38,6 +38,8 @@ export default function UserAvatar({
 
   const rawUrl = cardPicture(explicitAvatarUrl || (typeof user === 'object' ? user?.avatarUrl : ''));
   const hasCustomAvatar = Boolean(rawUrl);
+  // A new picture gets a new chance, even if the previous one failed to load.
+  useEffect(() => { setImgError(false); }, [rawUrl]);
 
   // Extract display name / initial letter
   const name =

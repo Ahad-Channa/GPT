@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import PublicProfileModal from './PublicProfileModal';
 import UserAvatar from './UserAvatar';
 import { useTheme } from '../contexts/ThemeContext';
+import { useAuth } from '../contexts/AuthContext';
+import { patchOwnFeedRows } from '../utils/feedUser';
 import { io } from 'socket.io-client';
 import { getBonusFeedDisplay, getEarningDisplay, getLiveFeedDisplay, getWithdrawalFeedDisplay } from '../utils/earningDisplay';
 
@@ -39,6 +41,7 @@ const getAvatarColor = (name = '') => {
 const LiveEarningsBar = () => {
   const { isDarkMode } = useTheme();
   const { t } = useTranslation();
+  const { mongoUser } = useAuth() || {};
   const [earnings, setEarnings] = useState(() => cachedEarningsGlobal);
   const [selectedUserId, setSelectedUserId] = useState(null);
   const [hasMore, setHasMore] = useState(true);
@@ -56,6 +59,12 @@ const LiveEarningsBar = () => {
       return next;
     });
   }, []);
+
+  // The user changed the picture or name: show it in the feed chips at once (no reload).
+  useEffect(() => {
+    if (!mongoUser) return;
+    updateEarnings((prev) => patchOwnFeedRows(prev, mongoUser));
+  }, [mongoUser, updateEarnings]);
 
   // Initial fetch on mount (only replaces if cache is empty or refreshes)
   useEffect(() => {
