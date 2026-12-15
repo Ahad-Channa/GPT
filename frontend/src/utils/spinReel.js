@@ -57,66 +57,16 @@ export const buildStrip = ({ rewards, win, money, tierName }) => {
   return cards.join('');
 };
 
-// More cards for the end of the row, for a run that has to wait (see createRun).
+// More cards for the end of the row (only used if the won card has to be put in by the last check).
 export const moreCards = ({ rewards, money, tierName }, count) => (
   Array.from({ length: count }, () => cardHtml(pickShown(rewards), money, tierName)).join('')
 );
 
 // ---------- the run ----------
-// The designer's run: x = x0 + dist * (1 - (1 - q)^n), q goes from 0 to 1 in `ms`.
-// The reel starts at the click, the won card is only known when the server has
-// answered. `holdAt` is the last point where the won card is still off screen. If the
-// answer is later than that, the reel keeps rolling with the speed it has there and the
-// won card moves back by whole cards (`pitch` px each); after the answer the rest of the
-// designer's run follows. So the reel only ever keeps its speed or gets slower: a reel
-// that gets faster again looks like a glitch.
-export const createRun = ({ x0, dist, ms, n = 4.2, holdAt, pitch }) => {
-  let seg = { x0, dist, ms, n };
-  let q = 0;
-  let rolled = 0; // px rolled while waiting
-  let goal = null; // px to roll in total, known with the answer
-  const sign = Math.sign(dist);
-  const x = () => seg.x0 + sign * rolled + seg.dist * (1 - (1 - q) ** seg.n);
-  const speed = () => (Math.abs(seg.dist) * seg.n * (1 - q) ** (seg.n - 1)) / seg.ms; // px per ms
-  return {
-    x,
-    get finished() { return q >= 1; },
-    get rolledCards() { return Math.max(0, Math.ceil(rolled / pitch - 1e-9)); },
-    advance(gap) {
-      // A hiccup of the browser pauses the reel for a moment instead of making it jump.
-      let time = Math.min(gap, 50);
-      if (goal === null && q < holdAt) {
-        const used = Math.min(time, (holdAt - q) * seg.ms);
-        q += used / seg.ms;
-        time -= used;
-      }
-      if (time > 0 && (goal === null || rolled < goal)) {
-        const v = speed();
-        const used = goal === null ? time : Math.min(time, (goal - rolled) / v);
-        rolled += used * v;
-        time -= used;
-      }
-      if (goal !== null && time > 0) q = Math.min(1, q + time / seg.ms);
-      return x();
-    },
-    // Returns by how many cards the won card has moved back (0 with a normal answer time).
-    // `longer`: the jackpot crawls in slowly, the rest is re-planned with the same speed.
-    answer({ longer = 0 } = {}) {
-      const cards = Math.max(0, Math.ceil(rolled / pitch - 1e-9));
-      goal = cards * pitch;
-      if (longer) {
-        const from = x();
-        const rest = x0 + sign * goal + dist - from;
-        const left = Math.max(2000, (1 - q) * seg.ms + longer);
-        seg = { x0: from, dist: rest, ms: left, n: Math.min(9, Math.max(2.5, (speed() * left) / Math.abs(rest))) };
-        q = 0;
-        rolled = 0;
-        goal = 0;
-      }
-      return cards;
-    },
-  };
-};
+// The designer's run: x = start + (end - start) * (1 - (1 - k)^n), k goes from 0 to 1 over the
+// duration (n = 4.2, the jackpot 5.6). Called once the server has answered; nothing about the
+// row changes while it runs.
+export const reelX = (start, end, k, n = 4.2) => start + (end - start) * (1 - (1 - Math.min(1, Math.max(0, k))) ** n);
 
 // Runs a second, invisible row across the reel once, so the graphics card has already drawn
 // every kind of card before the first spin. Returns a function that ends it early.

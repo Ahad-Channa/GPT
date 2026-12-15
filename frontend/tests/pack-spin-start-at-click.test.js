@@ -28,13 +28,10 @@ test('the cards shown always come from the server answer, and a failed answer re
   assert.doesNotMatch(early, /Math\.random|randomInt/);
 });
 
-test('the Cash Spin reel moves at the click and the won card is swapped in when the answer arrives', () => {
+test('the Cash Spin reel starts with the server answer, like the designer\'s integration', () => {
   const source = read('src/pages/CashSpin.jsx');
   const open = source.slice(source.indexOf('const openCase'));
-  assert.ok(open.indexOf('beginSpin();') > -1);
-  assert.ok(open.indexOf('beginSpin();') < open.indexOf('fetch(`${API}/spin`'));
-  assert.ok(open.indexOf('deliver(data);') > open.indexOf('fetch(`${API}/spin`'));
-  assert.match(source, /ctl\.result = result;/);
+  assert.ok(open.indexOf('startReel(data') > open.indexOf('fetch(`${API}/spin`'));
   // the amount only ever comes from the server answer
   assert.doesNotMatch(source, /Math\.random\(\) \* rewards/);
 });

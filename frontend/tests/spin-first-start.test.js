@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createRun, createSpinSound, warmUpReel } from '../src/utils/spinReel.js';
+import { createSpinSound, reelX, warmUpReel } from '../src/utils/spinReel.js';
 
 const page = fs.readFileSync(new URL('../src/pages/CashSpin.jsx', import.meta.url), 'utf8');
 
@@ -58,53 +58,42 @@ test('the invisible warm-up row signals readiness only after it completes', () =
 });
 
 test('the first spin button waits for warm-up; the click does not cancel it or alter the demo curve', () => {
-  assert.match(page, /if \(!keepRow\) stripRef\.current\.innerHTML = buildStrip/);
+  assert.match(page, /if \(keepRow\) \{/);
   assert.match(page, /const start = keepRow \? position\.current : /);
   assert.match(page, /const \[reelReady, setReelReady\] = useState\(false\)/);
   assert.match(page, /1500,[\s\S]*?setReelReady\(true\)/);
   assert.match(page, /spins < 1 \|\| !reelReady/);
   const open = page.slice(page.indexOf('const openCase'));
   assert.doesNotMatch(open, /warmUpRef\.current\?\.\(\)/);
-  assert.ok(open.indexOf('beginSpin();') < open.indexOf("method: 'POST'"));
-  assert.doesNotMatch(page, /createReadyCheck|SOFT_START_MS|softStart:/);
+  // the designer's order: ask the server first, start the reel with the answer
+  assert.ok(open.indexOf("method: 'POST'") < open.indexOf('startReel(data'));
+  assert.doesNotMatch(page, /createReadyCheck|SOFT_START_MS|softStart:|beginSpin|deliver\(/);
 });
 
 test('nothing draws the page again between the answer and the stop of the reel', () => {
   const open = page.slice(page.indexOf('const openCase'), page.indexOf('} catch (err)', page.indexOf('const openCase')));
   const afterRequest = open.slice(open.indexOf("method: 'POST'"));
-  assert.match(afterRequest, /deliver\(data\);/);
+  assert.match(afterRequest, /startReel\(data, keepRow/);
   assert.doesNotMatch(afterRequest, /\bset[A-Z]\w*\(/);
-  const deliver = page.slice(page.indexOf('const deliver'), page.indexOf('const openCase'));
-  assert.doesNotMatch(deliver, /\bset(Status|Phase|Collected|Error|Prize)\(/);
+  const start = page.slice(page.indexOf('const startReel'), page.indexOf('const openCase'));
+  assert.doesNotMatch(start, /\bset(Status|Phase|Collected|Error|Prize)\(/);
   const finish = page.slice(page.indexOf('const finish'), page.indexOf('const snap'));
   assert.match(finish, /setStatus\(/);
 });
 
-test('the spin begins with the designer curve and ends on the won card', () => {
-  const frame = 1000 / 60;
-  for (const answerAt of [0, 100, 1100, 4000]) {
-    for (const longer of [0, 1800]) {
-      const run = createRun({ x0: 0, dist: -6600, ms: 6400, holdAt: 0.06, pitch: 138 });
-      let x = 0; let time = 0; let back = null;
-      while (!run.finished && time < 20000) {
-        if (back === null && time >= answerAt) back = run.answer({ longer });
-        const next = run.advance(frame);
-        time += frame;
-        assert.ok(next <= x + 1e-6, 'never goes back');
-        x = next;
-      }
-      assert.ok(Math.abs(x - (-6600 - back * 138)) < 0.5, `${x} ${back}`);
-    }
-  }
+test('the spin runs the designer curve with the jackpot exponent and ends on the won card', () => {
+  assert.match(page, /const exponent = jackpot \? 5\.6 : 4\.2;/);
+  assert.match(page, /SPIN_MS \+ \(jackpot \? 1800 : 0\)/);
+  assert.equal(reelX(0, -6600, 1), -6600);
+  assert.ok(reelX(0, -6600, 0.5) < -6000);
 });
 
-test('the reel loop does not force layout to tick the marker and records first-spin timing', () => {
-  const loop = page.slice(page.indexOf('const run = (now)'), page.indexOf('if (!ctl.run.finished)'));
+test('the reel loop does not force layout to tick the marker and records slow frames', () => {
+  const loop = page.slice(page.indexOf('const run = (now)'), page.indexOf('if (k < 1) {'));
   assert.match(page, /let lastIndex = initialIndex/);
   assert.doesNotMatch(loop, /\boffsetWidth\b/);
   assert.match(loop, /firstElementChild\?\.animate\?\./);
-  assert.match(page, /first-frame=\$\{Math\.round\(firstFrameDelay/);
-  assert.match(page, /first-move=\$\{Math\.round\(firstMoveDelay/);
+  assert.match(page, /longest-frame=\$\{Math\.round\(worst\)\}ms/);
 });
 
 test('a page that changes its own state does not draw header, live feed, footer and chat again', () => {
