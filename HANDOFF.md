@@ -1194,3 +1194,8 @@ All on `merge-main-test` (staging branch), nothing on `main`. Staging deploys ar
 ## UPDATE 2026-12-15: spin amounts checked in the staging database
 - User ran `node scripts/check-spin-amounts.js` on staging (database `gpt-platform`): 187 spins, 187 history entries, 0 problems. Every spin was booked with exactly the drawn amount, so the wrong card was only a display bug. (The script does not recalculate wallet balances.)
 - NEXT: user checks 5 spins + 3 packs after Ctrl+F5, then sends Harun the German reply (fixed, database checked, card check added, clicks on packs do nothing).
+
+## UPDATE 2026-12-15: first spin after opening the page still lags briefly (known, NOT being fixed for now)
+- Harun: only the first spin after newly opening the page lags for a moment at the start, every later spin is smooth.
+- User's decision: no more work on it now, only explain it to Harun (design page alone vs. our full page with backend).
+- Not the server checks: they run on every spin, and the later ones are smooth. Likely the browser preparing graphics and sound for the first time while the full page (live feed, chat, account data) loads; measured earlier: short stops of about 50 ms on the first spin, about 20 ms on the second. Not proven on Harun's PC. Open idea if it is picked up again: soft start of the reel (about 0.2 s, differs from the demo), fewer redraws in DashboardLayout.
