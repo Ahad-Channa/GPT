@@ -1199,3 +1199,8 @@ All on `merge-main-test` (staging branch), nothing on `main`. Staging deploys ar
 - Harun: only the first spin after newly opening the page lags for a moment at the start, every later spin is smooth.
 - User's decision: no more work on it now, only explain it to Harun (design page alone vs. our full page with backend).
 - Not the server checks: they run on every spin, and the later ones are smooth. Likely the browser preparing graphics and sound for the first time while the full page (live feed, chat, account data) loads; measured earlier: short stops of about 50 ms on the first spin, about 20 ms on the second. Not proven on Harun's PC. Open idea if it is picked up again: soft start of the reel (about 0.2 s, differs from the demo), fewer redraws in DashboardLayout.
+
+## UPDATE 2026-12-15: Harun wants the first-spin lag fixed
+- Harun: two days ago the first spin was smooth too, he does not think the lag is normal and asks for a fix.
+- He is right about the change: until 12-14 (before 9d7e754) the reel only started after the server answer, so sound and graphics were prepared during that wait. Since then it starts at the click, at the same moment as the preparation (likely cause, not proven on his PC). No security check was added to the spin in these days, so do not tell Harun that.
+- Proposed fix, waiting for the user's go: prepare everything first, then start the reel a moment later / softly (about 0.2 s), only on the first spin.
