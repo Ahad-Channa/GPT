@@ -69,12 +69,14 @@ export const moreCards = ({ rewards, money, tierName }, count) => (
 // answer is later than that, the reel keeps rolling with the speed it has there and the
 // won card moves back by whole cards (`pitch` px each); after the answer the rest of the
 // designer's run follows. So the reel only ever keeps its speed or gets slower: a reel
-// that gets faster again looks like a glitch.
-export const createRun = ({ x0, dist, ms, n = 4.2, holdAt, pitch }) => {
+// that gets faster again looks like a glitch. Only `softStart` (ms, first spin of the page)
+// is different: the reel takes that long to reach its full speed.
+export const createRun = ({ x0, dist, ms, n = 4.2, holdAt, pitch, softStart = 0 }) => {
   let seg = { x0, dist, ms, n };
   let q = 0;
   let rolled = 0; // px rolled while waiting
   let goal = null; // px to roll in total, known with the answer
+  let started = 0; // ms of the soft start that are over
   const sign = Math.sign(dist);
   const x = () => seg.x0 + sign * rolled + seg.dist * (1 - (1 - q) ** seg.n);
   const speed = () => (Math.abs(seg.dist) * seg.n * (1 - q) ** (seg.n - 1)) / seg.ms; // px per ms
@@ -85,6 +87,11 @@ export const createRun = ({ x0, dist, ms, n = 4.2, holdAt, pitch }) => {
     advance(gap) {
       // A hiccup of the browser pauses the reel for a moment instead of making it jump.
       let time = Math.min(gap, 50);
+      if (started < softStart) {
+        const before = started;
+        started = Math.min(softStart, started + time);
+        time += (started ** 2 - before ** 2) / (2 * softStart) - (started - before);
+      }
       if (goal === null && q < holdAt) {
         const used = Math.min(time, (holdAt - q) * seg.ms);
         q += used / seg.ms;
@@ -115,6 +122,19 @@ export const createRun = ({ x0, dist, ms, n = 4.2, holdAt, pitch }) => {
       }
       return cards;
     },
+  };
+};
+
+// The first spin after the page opens: the reel waits until the browser is done with the work
+// of the click, seen by a few even frames in a row, but never longer than `max` ms.
+// Call it once per frame with the time since the last one; true = the reel may start.
+export const createReadyCheck = ({ even = 3, max = 300 } = {}) => {
+  let inARow = 0;
+  let waited = 0;
+  return (gap) => {
+    waited += gap;
+    inARow = gap > 0 && gap < 35 ? inARow + 1 : 0;
+    return inARow >= even || waited >= max;
   };
 };
 

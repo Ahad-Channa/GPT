@@ -1,10 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Header from './Header';
 import Footer from './Footer';
 import LiveEarningsBar from '../LiveEarningsBar';
 import ChatSidebar from '../chat/ChatSidebar';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useCookieConsent } from '../../contexts/CookieConsentContext';
+
+// Same element every time: when a page changes its own state (for example at the click on
+// "Open" in Cash Spin), these big parts are not drawn again. They still update themselves.
+const liveBar = <LiveEarningsBar />;
+const footer = <Footer />;
 
 const DashboardLayout = ({ children, showLiveBar = true, fullWidth = false }) => {
   const { isDarkMode } = useTheme();
@@ -37,6 +42,9 @@ const DashboardLayout = ({ children, showLiveBar = true, fullWidth = false }) =>
     document.body.style.backgroundColor = isDarkMode ? 'rgba(12, 14, 17, 1)' : '#FAFAFA';
   }, [isDarkMode]);
 
+  const header = useMemo(() => <Header onChatToggle={() => setChatOpen((o) => !o)} chatOpen={chatOpen} />, [chatOpen]);
+  const chat = useMemo(() => <ChatSidebar isOpen={chatOpen} onClose={() => setChatOpen(false)} />, [chatOpen]);
+
   return (
     <div
       className={`relative min-h-[100dvh] overflow-x-hidden lg:overflow-x-clip flex flex-col selection:bg-[#24324D] selection:text-white transition-colors duration-300 ${
@@ -55,8 +63,8 @@ const DashboardLayout = ({ children, showLiveBar = true, fullWidth = false }) =>
           isDarkMode ? 'bg-[rgba(12,14,17,1)]' : 'bg-[#FAFAFA]'
         }`}
       >
-        <Header onChatToggle={() => setChatOpen(o => !o)} chatOpen={chatOpen} />
-        {showLiveBar && <LiveEarningsBar />}
+        {header}
+        {showLiveBar && liveBar}
       </div>
 
       {/* Main Content Wrapper (offset for fixed mobile header) */}
@@ -78,10 +86,10 @@ const DashboardLayout = ({ children, showLiveBar = true, fullWidth = false }) =>
       </div>
 
       {/* NEW FOOTER */}
-      <Footer />
+      {footer}
 
       {/* Chat Sidebar */}
-      <ChatSidebar isOpen={chatOpen} onClose={() => setChatOpen(false)} />
+      {chat}
     </div>
   );
 };

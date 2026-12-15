@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
 import {
-  CASH_ICON, SPIN_MS, WIN_AT, buildStrip, burstHtml, coinsToUsd, createRun, createSpinSound, isShiny, moreCards, spinTier, warmUpReel, showsWin, wonCards,
+  CASH_ICON, SPIN_MS, WIN_AT, buildStrip, burstHtml, coinsToUsd, createReadyCheck, createRun, createSpinSound, isShiny, moreCards, spinTier, warmUpReel, showsWin, wonCards,
 } from '../utils/spinReel';
 import './CashSpin.css';
 
@@ -13,6 +13,7 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const SOUND_KEY = 'tm-spin-sound';
 const REFRESH_MS = 15000;
 const COUNT_UP_MS = 900;
+const SOFT_START_MS = 200; // first spin only
 const GIFT_PATH = 'M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z';
 
 const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -45,6 +46,7 @@ export default function CashSpin() {
   const busy = useRef(false); // no background refresh while a spin runs
   const warmUpRef = useRef(null); // ends the invisible warm-up (see warmUpReel)
   const winAt = useRef(WIN_AT); // place of the won card (further back after a late answer)
+  const hasSpun = useRef(false); // the first spin after the page opens starts more carefully
   const spinRef = useRef(null); // the spin that is running (see beginSpin)
   busy.current = phase === 'spinning' || !collected;
 
@@ -187,6 +189,9 @@ export default function CashSpin() {
     // Last point of the run where the won card is still one card outside the reel.
     const outside = (reelRef.current.clientWidth / 2 + step * 1.5) / (start - end);
     winAt.current = WIN_AT;
+    const first = !hasSpun.current;
+    hasSpun.current = true;
+    let ready = first ? createReadyCheck() : null;
     const ctl = {
       result: null,
       startedAt: performance.now(),
@@ -196,6 +201,7 @@ export default function CashSpin() {
         dist: end - start,
         ms: reducedMotion() ? 3800 : SPIN_MS,
         pitch: step,
+        softStart: first ? SOFT_START_MS : 0,
         holdAt: Math.min(0.5, Math.max(0.05, 1 - Math.min(1, outside) ** (1 / 4.2))),
       }),
     };
@@ -207,6 +213,12 @@ export default function CashSpin() {
     const run = (now) => {
       if (spinRef.current !== ctl) return;
       const gap = last === null ? 0 : now - last;
+      if (ready) {
+        last = now;
+        if (ready(gap)) ready = null;
+        frame.current = requestAnimationFrame(run);
+        return;
+      }
       worst = Math.max(worst, gap);
       const x = ctl.run.advance(gap);
       // No answer yet: keep enough cards behind the place of the won card.
