@@ -31,8 +31,8 @@ const START_BEFORE_ANSWER = true;
 const MAX_PIXELS = 900000;
 const drawScale = (width, height, dpr) => Math.max(1, Math.min(dpr || 1, Math.sqrt(MAX_PIXELS / (width * height))));
 
-// When the cards lie on the table, and when the first one turns by itself (ms after the click).
-const DEALT_MS = 1900;
+// The cards turn by themselves, from left to right (the best card is on the right). Clicks on
+// them do nothing: only the Skip button is faster. The first one turns this long after the click.
 const FIRST_CARD_MS = 2800;
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -147,7 +147,6 @@ export default function CollectionPack() {
   const [opened, setOpened] = useState(() => new Set()); // indexes of revealed cards (HTML stage)
   const [stageFx, setStageFx] = useState({ charge: false, torn: false, dealt: false });
   const [stageMode, setStageMode] = useState('');  // '' (loading) | has-rive | fallback
-  const [hint, setHint] = useState(null);          // null = "press Open pack"
   const [hintVisible, setHintVisible] = useState(true);
   const [skipVisible, setSkipVisible] = useState(false);
   const [done, setDone] = useState(false);
@@ -158,7 +157,7 @@ export default function CollectionPack() {
   const [error, setError] = useState('');
 
   const canvasRef = useRef(null);
-  const riv = useRef({ lib: null, vm: null, ready: false, failed: false, init: null, done: [], dealt: false, early: false });
+  const riv = useRef({ lib: null, vm: null, ready: false, failed: false, init: null, done: [] });
   const run = useRef(0);
   const skipped = useRef(false);
   const revealed = useRef(0);
@@ -301,7 +300,7 @@ export default function CollectionPack() {
 
   const revealHtml = useCallback(async (index, runId) => {
     const card = cardsRef.current[index];
-    if (!card || riv.current.done[index]) return; // a card counts once, clicked or turned by itself
+    if (!card || riv.current.done[index]) return; // a card counts once
     riv.current.done[index] = 1;
     setOpened((prev) => {
       if (prev.has(index) || prev.has(`busy${index}`)) return prev;
@@ -329,16 +328,11 @@ export default function CollectionPack() {
     countReveal();
   }, [countReveal]);
 
-  // Cards always turn from left to right, wherever the click was: the best card is on the right.
-  const nextCard = () => [0, 1, 2].find((i) => !riv.current.done[i]);
-
   const openWithRive = useCallback(async () => {
     const state = riv.current;
     const { vm } = state;
     const runId = run.current;
     state.done = [];
-    state.dealt = false;
-    state.early = false;
     setStageFx({ charge: false, torn: false, dealt: false });
     const images = await Promise.all(cardsRef.current.map(async (card) => {
       const buffer = await (await fetch(cardImage(card.id, 720))).arrayBuffer();
@@ -353,12 +347,7 @@ export default function CollectionPack() {
     setHintVisible(false);
     setSkipVisible(true);
     vm.trigger('open').trigger(); // shake, tear, flash, deal (about 1.9 s)
-    await wait(1900);
-    if (!live(runId)) return;
-    state.dealt = true;
-    setHint('tap');
-    setHintVisible(true);
-    await wait(900);
+    await wait(FIRST_CARD_MS);
     for (let i = 0; i < 3; i += 1) {
       if (!live(runId)) return;
       if (!state.done[i]) { await revealRive(i); await wait(350); }
@@ -389,8 +378,6 @@ export default function CollectionPack() {
     await wait(reducedMotion() ? 0 : 650);
     if (!live(runId)) return;
     setStageFx({ charge: false, torn: true, dealt: true });
-    setHint('tap');
-    setHintVisible(true);
     await wait(1000);
     for (let i = 0; i < 3; i += 1) {
       if (!live(runId)) return;
@@ -436,8 +423,6 @@ export default function CollectionPack() {
     revealed.current = 0;
     cardsRef.current = [];
     state.done = [];
-    state.dealt = false;
-    state.early = false;
     setCards([]);
     setOpened(new Set());
     setGold(false);
@@ -495,14 +480,8 @@ export default function CollectionPack() {
       });
       console.info('[pack] answer=%dms pictures=%dms', Math.round(answered - started), Math.round(performance.now() - answered));
       setSkipVisible(true);
-      await wait(Math.max(0, DEALT_MS - (performance.now() - started)));
-      if (!live(runId)) return;
-      state.dealt = true;
-      setHint('tap');
-      setHintVisible(true);
-      // Counted from the click, not from the answer: after a late answer, or when the user
-      // already clicked on the cards, the first card turns at once.
-      if (!state.early) await wait(Math.max(0, FIRST_CARD_MS - (performance.now() - started)));
+      // Counted from the click, not from the answer: after a late answer the first card turns at once.
+      await wait(Math.max(0, FIRST_CARD_MS - (performance.now() - started)));
       for (let i = 0; i < 3; i += 1) {
         if (!live(runId)) return;
         if (!state.done[i]) { await revealRive(i); await wait(350); }
@@ -594,7 +573,6 @@ export default function CollectionPack() {
       state.vm.trigger('skip').trigger();
       [1, 2, 3].forEach((i) => state.vm.trigger(`card${i}/skip`).trigger());
       state.done = [1, 1, 1];
-      state.dealt = true;
     } else {
       setStageFx({ charge: false, torn: true, dealt: true });
       setOpened(new Set([0, 1, 2]));
@@ -610,7 +588,6 @@ export default function CollectionPack() {
       state.vm.trigger('reset').trigger();
       [1, 2, 3].forEach((i) => state.vm.trigger(`card${i}/reset`).trigger());
       state.done = [];
-      state.dealt = false;
     }
     run.current += 1;
     skipped.current = false;
@@ -623,7 +600,6 @@ export default function CollectionPack() {
     setDone(false);
     setGold(false);
     setPrize(null);
-    setHint(null);
     setHintVisible(true);
   }, []);
   resetRef.current = resetStage;
@@ -633,19 +609,10 @@ export default function CollectionPack() {
     requestAnimationFrame(() => requestAnimationFrame(openPack));
   };
 
-  const onCanvasClick = () => {
-    const state = riv.current;
-    if (!state.ready || !busyRef.current) return;
-    if (!state.dealt) { state.early = true; return; } // remembered until the cards are there
-    const next = nextCard();
-    if (next !== undefined) revealRive(next);
-  };
-
   const packs = status?.packs ?? 0;
   const progress = status ? (status.progressCoins / status.coinsPerPack) * 100 : 0;
   const stageClass = ['stage', stageMode, stageFx.charge && 'charge', stageFx.torn && 'torn', stageFx.dealt && 'dealt']
     .filter(Boolean).join(' ');
-  const hintText = hint === 'tap' ? t('collection.tapToReveal') : t('collection.pressOpen');
   const prizeText = useMemo(() => (status ? money(status.prizeCoins) : ''), [status, money]);
 
   if (status && status.enabled === false) return <Navigate to="/dashboard/earn" replace />;
@@ -680,7 +647,7 @@ export default function CollectionPack() {
               <div className="pk">
                 <div className={stageClass} id="stage" aria-live="polite" aria-busy={stageMode === ''}>
                   <div className="glow" style={gold ? { background: 'radial-gradient(circle,rgba(242,193,78,.32),transparent 65%)' } : undefined} />
-                  <canvas className="rive" ref={canvasRef} width="1080" height="1350" onClick={onCanvasClick} />
+                  <canvas className="rive" ref={canvasRef} width="1080" height="1350" />
                   <button type="button" className="skip" hidden={!skipVisible} onClick={skip} aria-label={t('collection.skipAria')}>
                     {t('collection.skip')}
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M5 5l7 7-7 7M13 5l7 7-7 7" /></svg>
@@ -699,9 +666,6 @@ export default function CollectionPack() {
                           <div
                             key={`${card.id}-${i}`}
                             className={`slot ${card.rarity}${opened.has(i) ? ' open' : ''}${opened.has(`busy${i}`) && !opened.has(i) && card.rarity !== 'common' ? ` hint-${card.rarity}` : ''}`}
-                            role="button"
-                            aria-label={t('collection.revealCard')}
-                            onClick={() => { const next = nextCard(); if (next !== undefined) revealHtml(next, run.current); }}
                           >
                             <div className="fx" />
                             <div className="flip">
@@ -715,7 +679,7 @@ export default function CollectionPack() {
                       })}
                     </div>
                     <div className="flash" />
-                    <div className="hint" style={{ opacity: hintVisible ? 1 : 0 }}>{hintText}</div>
+                    <div className="hint" style={{ opacity: hintVisible ? 1 : 0 }}>{t('collection.pressOpen')}</div>
                   </div>
                 </div>
 

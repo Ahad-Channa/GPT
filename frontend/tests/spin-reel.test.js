@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SPIN_MS, WIN_AT, buildStrip, createRun, wonCards } from '../src/utils/spinReel.js';
+import { SPIN_MS, WIN_AT, buildStrip, createRun, showsWin, wonCards } from '../src/utils/spinReel.js';
 
 // These tests RUN the reel code. On 2026-12-15 the reel stopped on $0.10 while the user
 // won $10: the tests of that time only read the source text and did not notice.
@@ -102,4 +102,26 @@ test('a hiccup of the browser does not make the reel jump ahead', () => {
   const { path } = play({ answerAt: 100, gap: (i) => (i === 30 ? 500 : FRAME) });
   const normal = path[30] - path[29];
   assert.ok((path[31] - path[30]) / normal < 3.1);
+});
+
+test('the last check before the stop replaces a wrong or missing card by the won one', () => {
+  const page = fs.readFileSync(new URL('../src/pages/CashSpin.jsx', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const code = page.slice(page.indexOf('const checkWonCard'), page.indexOf('// Starts the spin at the click, like'));
+  assert.ok(page.indexOf('checkWonCard(ctl.result);') < page.indexOf('snap(xFor(winAt.current), ctl.result);'));
+  const coinsOf = (html) => [...html.matchAll(/data-coins="(\d+)"/g)].map((m) => m[1]);
+  for (const win of rewards) {
+    for (const shown of [[win], [win === 10 ? 20 : 10], []]) {
+      const children = [];
+      const card = (coins) => ({ dataset: { coins }, set outerHTML(html) { children[children.indexOf(this)] = card(coinsOf(html)[0]); } });
+      const strip = { children, insertAdjacentHTML: (_, html) => children.push(...coinsOf(html).map(card)) };
+      children.push(...shown.map((coins) => card(String(coins))));
+      const errors = [];
+      const check = new Function('stripRef', 'winAt', 'showsWin', 'wonCards', 'rewards', 'money', 'tierName', 'console', 'moreCards', `${code} return checkWonCard;`)(
+        { current: strip }, { current: 0 }, showsWin, wonCards, rewards, look.money, look.tierName, { error: (text) => errors.push(text) }, (l, n) => buildStrip({ ...l, win: 10 }).split('<div class="card').slice(1, n + 1).map((c) => `<div class="card${c}`).join('')
+      );
+      check({ amount: win });
+      assert.equal(children[0].dataset.coins, String(win));
+      assert.equal(errors.length, shown[0] === win ? 0 : 1);
+    }
+  }
 });

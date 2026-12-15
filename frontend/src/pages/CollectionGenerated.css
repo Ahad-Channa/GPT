@@ -72,7 +72,7 @@ html:not(.dark) .tm-col .stage{background:radial-gradient(120% 80% at 50% 35%,#F
 @keyframes tmc-flash{15%{opacity:.85}100%{opacity:0}}
 .tm-col .row{position:absolute;left:4%;right:4%;top:50%;translate:0 -50%;display:flex;justify-content:center;gap:3%;perspective:1200px;pointer-events:none}
 .tm-col .slot{position:relative;width:30%;aspect-ratio:750/1050;opacity:0;transform:translateY(40%) scale(.6);transition:transform .7s cubic-bezier(.2,.9,.25,1.15),opacity .3s}
-.tm-col .stage.dealt .slot{opacity:1;transform:none;pointer-events:auto;cursor:pointer}
+.tm-col .stage.dealt .slot{opacity:1;transform:none;pointer-events:auto}
 .tm-col .stage.dealt .slot:nth-child(2){transition-delay:.12s}
 .tm-col .stage.dealt .slot:nth-child(3){transition-delay:.24s}
 .tm-col .flip{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .75s cubic-bezier(.3,1.4,.4,1)}

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
 import {
-  CASH_ICON, SPIN_MS, WIN_AT, buildStrip, burstHtml, coinsToUsd, createRun, createSpinSound, isShiny, moreCards, spinTier, warmUpReel, wonCards,
+  CASH_ICON, SPIN_MS, WIN_AT, buildStrip, burstHtml, coinsToUsd, createRun, createSpinSound, isShiny, moreCards, spinTier, warmUpReel, showsWin, wonCards,
 } from '../utils/spinReel';
 import './CashSpin.css';
 
@@ -162,6 +162,17 @@ export default function CashSpin() {
     frame.current = requestAnimationFrame(step);
   };
 
+  // The card the reel stops on must show the amount the server booked, whatever happened before.
+  const checkWonCard = (result) => {
+    const strip = stripRef.current;
+    if (showsWin(strip.children[winAt.current], result.amount)) return;
+    console.error(`[spin] wrong card corrected, won=${result.amount}`);
+    const look = { rewards, money, tierName };
+    const missing = winAt.current + 2 - strip.children.length;
+    if (missing > 0) strip.insertAdjacentHTML('beforeend', moreCards(look, missing));
+    [strip.children[winAt.current].outerHTML] = wonCards({ ...look, win: result.amount });
+  };
+
   // Starts the spin at the click, like the designer's page. The first spin runs the row that
   // is already on the page, from where it stands; after a result there is a new row. The reward is not known yet (nothing about it is decided here); the won card
   // is put in place by deliver() while it is still off screen.
@@ -221,6 +232,7 @@ export default function CashSpin() {
         spinRef.current = null;
         // Only when something was slow: tells a late server from a busy browser.
         if (ctl.answerMs > 2000 || worst > 60) console.info(`[spin] answer=${Math.round(ctl.answerMs)}ms longest stop=${Math.round(worst)}ms`);
+        checkWonCard(ctl.result);
         snap(xFor(winAt.current), ctl.result);
       }
     };

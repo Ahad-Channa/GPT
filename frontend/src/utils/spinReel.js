@@ -22,7 +22,7 @@ const cardHtml = (coins, money, tierName) => {
   const extra = tier === 'jackpot'
     ? `<span class="jfoil"></span><span class="jface"></span>${sparks}`
     : tier === 'gold' ? `<span class="glow"></span>${sparks}` : '';
-  return `<div class="card ${tier}">${extra}<span class="tier">${escapeHtml(tierName(tier))}</span>${icon}<span class="amt">${escapeHtml(money(coins))}</span></div>`;
+  return `<div class="card ${tier}" data-coins="${Number(coins)}">${extra}<span class="tier">${escapeHtml(tierName(tier))}</span>${icon}<span class="amt">${escapeHtml(money(coins))}</span></div>`;
 };
 
 // Filler cards show rare and legendary rewards more often than they are won
@@ -46,6 +46,9 @@ export const wonCards = ({ rewards, win, money, tierName }) => {
   const next = nearMiss ? big[Math.floor(Math.random() * big.length)] : pickShown(rewards);
   return [cardHtml(win, money, tierName), cardHtml(next, money, tierName)];
 };
+
+// Last check before the reel stops: does this card really show the won amount?
+export const showsWin = (card, win) => Number.isFinite(win) && card?.dataset?.coins === String(win);
 
 // A new random row of cards around the won amount (card WIN_AT).
 export const buildStrip = ({ rewards, win, money, tierName }) => {
