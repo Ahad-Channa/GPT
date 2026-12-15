@@ -142,6 +142,7 @@ export default function CashSpin() {
     const tier = spinTier(result.amount);
     stripRef.current.children[winAt.current]?.classList.add('win');
     boxRef.current?.setAttribute('data-hot', isShiny(tier) ? tier : '');
+    setStatus((prev) => ({ ...prev, ...result })); // the new spin count, now that the reel stands still
     setPhase('done');
     play('win', tier);
     timer.current = setTimeout(() => setPrize({ ...result, tier }), 550);
@@ -253,8 +254,7 @@ export default function CashSpin() {
       const res = await fetch(`${API}/spin`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
       const data = await res.json();
       if (!data.success) throw new Error(data.error);
-      setStatus((prev) => ({ ...prev, ...data }));
-      deliver(data);
+      deliver(data); // no state change here: it would draw the whole page again while the reel runs
     } catch (err) {
       console.error('[Cash Spin] spin failed:', err);
       spinRef.current = null;

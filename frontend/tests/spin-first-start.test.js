@@ -61,3 +61,14 @@ test('the first spin runs the row that is on the page, and the click ends the wa
   assert.ok(open.indexOf('warmUpRef.current?.()') > -1);
   assert.ok(open.indexOf('warmUpRef.current?.()') < open.indexOf('beginSpin();'));
 });
+
+test('nothing draws the page again between the answer and the stop of the reel', () => {
+  const open = page.slice(page.indexOf('const openCase'), page.indexOf('} catch (err)', page.indexOf('const openCase')));
+  const afterRequest = open.slice(open.indexOf("method: 'POST'"));
+  assert.match(afterRequest, /deliver\(data\);/);
+  assert.doesNotMatch(afterRequest, /\bset[A-Z]\w*\(/);
+  const deliver = page.slice(page.indexOf('const deliver'), page.indexOf('const openCase'));
+  assert.doesNotMatch(deliver, /\bset(Status|Phase|Collected|Error|Prize)\(/);
+  const finish = page.slice(page.indexOf('const finish'), page.indexOf('const snap'));
+  assert.match(finish, /setStatus\(/);
+});
