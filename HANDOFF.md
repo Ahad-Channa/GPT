@@ -1204,3 +1204,11 @@ All on `merge-main-test` (staging branch), nothing on `main`. Staging deploys ar
 - Harun: two days ago the first spin was smooth too, he does not think the lag is normal and asks for a fix.
 - He is right about the change: until 12-14 (before 9d7e754) the reel only started after the server answer, so sound and graphics were prepared during that wait. Since then it starts at the click, at the same moment as the preparation (likely cause, not proven on his PC). No security check was added to the spin in these days, so do not tell Harun that.
 - Proposed fix, waiting for the user's go: prepare everything first, then start the reel a moment later / softly (about 0.2 s), only on the first spin.
+
+## UPDATE 2026-12-15: careful start of the first Cash Spin (commit 6952c69, merge-main-test, frontend only, NOT on staging yet)
+- User gave the go for the fix Harun asked for.
+- **First spin after opening the page only:** the button reacts at once, the reel starts when the browser has shown 3 even frames (`createReadyCheck`, at most about 0.3 s) and reaches full speed in 0.2 s (`softStart` in `createRun`, small difference from the demo). Later spins are unchanged.
+- **All pages:** `DashboardLayout` no longer draws header, live feed, footer and chat again when a page changes its own state (they still update themselves). At the click on "Open": 4 redraws -> 0. After the deploy look once at chat open/close, live feed and language switch.
+- **Measured (real Edge, headless, fake API, 14 old/new pairs in turns, real layout with stand-ins for header/feed/chat; PC was at 100 % CPU because of another project's dev server, so the numbers are rough):** longest stop while the reel moves: median 43 -> 37 ms, worst 174 -> 102 ms; start after the click 85 -> 133 ms. An improvement, NOT proof that the lag is gone on Harun's PC.
+- **Checked:** 16 of 16 spins (first and second, answers 0.05-4.5 s, 1868 and 390 px) card = popup, no step back, no visible card change; error cases ok. Frontend 147 / 142 / 5 known, build ok. Backend not touched. Amounts and the won card check unchanged.
+- **NEXT:** user deploys the frontend, reloads 5 times and looks at the first spin each time; if it still lags, send the console line `[spin] answer=..ms longest stop=..ms`. Then the reply to Harun.
