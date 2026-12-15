@@ -154,6 +154,8 @@ export const createSpinSound = () => {
       prepare();
       if (context?.state === 'suspended') context.resume();
     },
+    // Makes the first oscillator now (almost silent), so the first tick of the first spin is not the one that pays for it.
+    warm() { beep(1900, 0.01, 0.0002, 'square'); },
     tick() { beep(1900, 0.03, 0.035, 'square'); },
     win(tier) {
       if (tier === 'common') {

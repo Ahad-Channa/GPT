@@ -46,6 +46,7 @@ export default function CashSpin() {
   const openRef = useRef(null);
   const busy = useRef(false); // no background refresh while a spin runs
   const warmUpRef = useRef(null); // ends the invisible warm-up (see warmUpReel)
+  const firstSpin = useRef(true); // the first spin after the page loads is always reported in the console
   const winAt = useRef(WIN_AT); // place of the won card (further back after a late answer)
   busy.current = phase === 'spinning' || !collected;
 
@@ -129,6 +130,10 @@ export default function CashSpin() {
       if (busy.current) return;
       if (!sound.current) sound.current = createSpinSound();
       sound.current.prepare();
+      sound.current.warm();
+      // First use of these costs a moment: do it now, not in the first spin.
+      markerRef.current?.firstElementChild?.animate?.([{ transform: 'translateY(0)' }, { transform: 'translateY(0)' }], { duration: 1 })?.cancel();
+      currentUser?.getIdToken?.().catch(() => {});
       if (reducedMotion()) {
         setReelReady(true);
         return;
@@ -206,7 +211,10 @@ export default function CashSpin() {
   // WIN_AT, then the reel runs one ease and nothing in the row changes until it stands still.
   // The first spin keeps the row that is already on the page (only the won card and its
   // neighbour, still off screen, are replaced); after a result there is a new row.
-  const startReel = (result, keepRow, answerMs) => {
+  const startReel = (result, keepRow, timing) => {
+    const { answerMs, tokenMs } = timing;
+    const report = firstSpin.current;
+    firstSpin.current = false;
     cancelAnimationFrame(frame.current);
     const strip = stripRef.current;
     const look = { rewards, money, tierName };
@@ -231,9 +239,13 @@ export default function CashSpin() {
     let last = null;
     let lastIndex = initialIndex;
     let worst = 0;
+    let startWorst = 0; // longest stop in the first half second of the reel
     const run = (now) => {
       if (began === null) began = now;
-      if (last !== null) worst = Math.max(worst, now - last);
+      if (last !== null) {
+        worst = Math.max(worst, now - last);
+        if (now - began < 500) startWorst = Math.max(startWorst, now - last);
+      }
       last = now;
       const k = Math.min(1, (now - began) / duration);
       const x = reelX(start, end, k, exponent);
@@ -255,7 +267,7 @@ export default function CashSpin() {
         frame.current = requestAnimationFrame(run);
       } else {
         // Only when something was slow: tells a late server from a busy browser.
-        if (answerMs > 2000 || worst > 60) console.info(`[spin] answer=${Math.round(answerMs)}ms longest-frame=${Math.round(worst)}ms`);
+        if (report || answerMs > 2000 || worst > 60) console.info(`[spin] ${report ? 'first spin: ' : ''}token=${Math.round(tokenMs)}ms answer=${Math.round(answerMs)}ms start-stop=${Math.round(startWorst)}ms longest-frame=${Math.round(worst)}ms`);
         checkWonCard(result);
         snap(xFor(WIN_AT), result);
       }
@@ -274,10 +286,11 @@ export default function CashSpin() {
     setCollected(false);
     try {
       const token = await currentUser.getIdToken();
+      const tokenMs = performance.now() - clickedAt;
       const res = await fetch(`${API}/spin`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
       const data = await res.json();
       if (!data.success) throw new Error(data.error);
-      startReel(data, keepRow, performance.now() - clickedAt); // no state change here: it would draw the whole page again while the reel runs
+      startReel(data, keepRow, { answerMs: performance.now() - clickedAt, tokenMs }); // no state change here: it would draw the whole page again while the reel runs
     } catch (err) {
       console.error('[Cash Spin] spin failed:', err);
       cancelAnimationFrame(frame.current);
