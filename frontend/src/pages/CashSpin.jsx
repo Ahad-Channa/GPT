@@ -35,6 +35,7 @@ export default function CashSpin() {
   const reelRef = useRef(null);
   const stripRef = useRef(null);
   const markerRef = useRef(null);
+  const markerTickAnimation = useRef(null);
   const position = useRef(0);
   const frame = useRef(0);
   const timer = useRef(0);
@@ -46,6 +47,7 @@ export default function CashSpin() {
   const busy = useRef(false); // no background refresh while a spin runs
   const warmUpRef = useRef(null); // ends the invisible warm-up (see warmUpReel)
   const winAt = useRef(WIN_AT); // place of the won card (further back after a late answer)
+  const hasSpun = useRef(false);
   const spinRef = useRef(null); // the spin that is running (see beginSpin)
   busy.current = phase === 'spinning' || !collected;
 
@@ -89,6 +91,7 @@ export default function CashSpin() {
   useEffect(() => () => {
     cancelAnimationFrame(frame.current);
     clearTimeout(timer.current);
+    markerTickAnimation.current?.cancel();
     sound.current?.close();
   }, []);
 
@@ -214,7 +217,12 @@ export default function CashSpin() {
     const end = xFor(WIN_AT, (Math.random() * 2 - 1) * (cardWidth() / 2 - 12) * 0.85);
     // Last point of the run where the won card is still one card outside the reel.
     const outside = (reelRef.current.clientWidth / 2 + step * 1.5) / (start - end);
+    const initialIndex = Math.floor((reelRef.current.clientWidth / 2 - start) / step);
+    const initialCard = stripRef.current.children[initialIndex];
+    boxRef.current?.setAttribute('data-hot', initialCard?.classList.contains('jackpot') ? 'jackpot' : initialCard?.classList.contains('gold') ? 'gold' : '');
     winAt.current = WIN_AT;
+    const diagnoseFirstSpin = !hasSpun.current;
+    hasSpun.current = true;
     const ctl = {
       result: null,
       startedAt: performance.now(),
@@ -230,13 +238,17 @@ export default function CashSpin() {
     spinRef.current = ctl;
     setX(start);
     let last = null;
-    let lastIndex = null;
+    let lastIndex = initialIndex;
+    let firstFrameDelay = null;
+    let firstMoveDelay = null;
     let worst = 0;
     const run = (now) => {
       if (spinRef.current !== ctl) return;
+      if (firstFrameDelay === null) firstFrameDelay = now - ctl.startedAt;
       const gap = last === null ? 0 : now - last;
       worst = Math.max(worst, gap);
       const x = ctl.run.advance(gap);
+      if (firstMoveDelay === null && Math.abs(x - start) > 0.5) firstMoveDelay = now - ctl.startedAt;
       // No answer yet: keep enough cards behind the place of the won card.
       if (!ctl.result && stripRef.current.children.length < WIN_AT + ctl.run.rolledCards + 8) {
         stripRef.current.insertAdjacentHTML('beforeend', moreCards({ rewards, money, tierName }, 12));
@@ -248,9 +260,11 @@ export default function CashSpin() {
         lastIndex = index;
         play('tick');
         const marker = markerRef.current;
-        marker.classList.remove('tick');
-        void marker.offsetWidth;
-        marker.classList.add('tick');
+        markerTickAnimation.current?.cancel();
+        markerTickAnimation.current = marker.firstElementChild?.animate?.(
+          [{ transform: 'translateY(0)' }, { transform: 'translateY(2px)' }, { transform: 'translateY(0)' }],
+          { duration: 120, easing: 'ease-out' },
+        ) || null;
         const under = stripRef.current.children[index];
         boxRef.current.setAttribute('data-hot', under?.classList.contains('jackpot') ? 'jackpot' : under?.classList.contains('gold') ? 'gold' : '');
       }
@@ -259,7 +273,10 @@ export default function CashSpin() {
       } else {
         spinRef.current = null;
         // Only when something was slow: tells a late server from a busy browser.
-        if (ctl.answerMs > 2000 || worst > 60) console.info(`[spin] answer=${Math.round(ctl.answerMs)}ms longest stop=${Math.round(worst)}ms`);
+        if (diagnoseFirstSpin || ctl.answerMs > 2000 || worst > 60) {
+          const startTiming = diagnoseFirstSpin ? `first-frame=${Math.round(firstFrameDelay || 0)}ms first-move=${Math.round(firstMoveDelay || 0)}ms ` : '';
+          console.info(`[spin] ${startTiming}answer=${Math.round(ctl.answerMs)}ms longest-frame=${Math.round(worst)}ms`);
+        }
         checkWonCard(ctl.result);
         snap(xFor(winAt.current), ctl.result);
       }

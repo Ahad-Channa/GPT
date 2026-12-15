@@ -71,8 +71,6 @@ html.dark .tm-spin .max{background:rgb(23,26,29)}
 .tm-spin .marker b{position:absolute;left:-9px;width:18px;height:11px;background:var(--marker);transition:background .2s}
 .tm-spin .marker b.t{top:0;clip-path:polygon(0 0,100% 0,50% 100%)}
 .tm-spin .marker b.btm{bottom:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
-.tm-spin .marker.tick b.t{animation:tickT .12s ease-out}
-@keyframes tickT{50%{transform:translateY(2px)}}
 .tm-spin .case[data-state="done"] .marker::before{opacity:.25;transition:opacity .4s}
 .tm-spin .case[data-hot="gold"] .marker b,.tm-spin .case[data-hot="gold"] .marker::before{background:var(--gold);box-shadow:0 0 14px var(--gold-glow)}
 

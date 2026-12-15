@@ -98,6 +98,15 @@ test('the spin begins with the designer curve and ends on the won card', () => {
   }
 });
 
+test('the reel loop does not force layout to tick the marker and records first-spin timing', () => {
+  const loop = page.slice(page.indexOf('const run = (now)'), page.indexOf('if (!ctl.run.finished)'));
+  assert.match(page, /let lastIndex = initialIndex/);
+  assert.doesNotMatch(loop, /\boffsetWidth\b/);
+  assert.match(loop, /firstElementChild\?\.animate\?\./);
+  assert.match(page, /first-frame=\$\{Math\.round\(firstFrameDelay/);
+  assert.match(page, /first-move=\$\{Math\.round\(firstMoveDelay/);
+});
+
 test('a page that changes its own state does not draw header, live feed, footer and chat again', () => {
   const layout = fs.readFileSync(new URL('../src/components/layout/DashboardLayout.jsx', import.meta.url), 'utf8');
   assert.match(layout, /const header = useMemo\(/);
