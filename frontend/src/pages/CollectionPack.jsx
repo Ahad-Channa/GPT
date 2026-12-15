@@ -31,6 +31,10 @@ const START_BEFORE_ANSWER = true;
 const MAX_PIXELS = 900000;
 const drawScale = (width, height, dpr) => Math.max(1, Math.min(dpr || 1, Math.sqrt(MAX_PIXELS / (width * height))));
 
+// When the cards lie on the table, and when the first one turns by itself (ms after the click).
+const DEALT_MS = 1900;
+const FIRST_CARD_MS = 2800;
+
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
@@ -154,7 +158,7 @@ export default function CollectionPack() {
   const [error, setError] = useState('');
 
   const canvasRef = useRef(null);
-  const riv = useRef({ lib: null, vm: null, ready: false, failed: false, init: null, done: [], dealt: false });
+  const riv = useRef({ lib: null, vm: null, ready: false, failed: false, init: null, done: [], dealt: false, early: false });
   const run = useRef(0);
   const skipped = useRef(false);
   const revealed = useRef(0);
@@ -297,7 +301,8 @@ export default function CollectionPack() {
 
   const revealHtml = useCallback(async (index, runId) => {
     const card = cardsRef.current[index];
-    if (!card) return;
+    if (!card || riv.current.done[index]) return; // a card counts once, clicked or turned by itself
+    riv.current.done[index] = 1;
     setOpened((prev) => {
       if (prev.has(index) || prev.has(`busy${index}`)) return prev;
       return new Set(prev).add(`busy${index}`);
@@ -324,12 +329,16 @@ export default function CollectionPack() {
     countReveal();
   }, [countReveal]);
 
+  // Cards always turn from left to right, wherever the click was: the best card is on the right.
+  const nextCard = () => [0, 1, 2].find((i) => !riv.current.done[i]);
+
   const openWithRive = useCallback(async () => {
     const state = riv.current;
     const { vm } = state;
     const runId = run.current;
     state.done = [];
     state.dealt = false;
+    state.early = false;
     setStageFx({ charge: false, torn: false, dealt: false });
     const images = await Promise.all(cardsRef.current.map(async (card) => {
       const buffer = await (await fetch(cardImage(card.id, 720))).arrayBuffer();
@@ -358,6 +367,8 @@ export default function CollectionPack() {
 
   const openWithHtml = useCallback(async () => {
     const runId = run.current;
+    riv.current.done = [];
+    revealed.current = 0;
     // Preload the 3 pictures before the tear, so nothing pops in late.
     // The charge already started on click; wait for the pictures, but never more than 600 ms.
     await Promise.race([
@@ -426,6 +437,7 @@ export default function CollectionPack() {
     cardsRef.current = [];
     state.done = [];
     state.dealt = false;
+    state.early = false;
     setCards([]);
     setOpened(new Set());
     setGold(false);
@@ -483,12 +495,14 @@ export default function CollectionPack() {
       });
       console.info('[pack] answer=%dms pictures=%dms', Math.round(answered - started), Math.round(performance.now() - answered));
       setSkipVisible(true);
-      await wait(Math.max(0, 1900 - (performance.now() - started)));
+      await wait(Math.max(0, DEALT_MS - (performance.now() - started)));
       if (!live(runId)) return;
       state.dealt = true;
       setHint('tap');
       setHintVisible(true);
-      await wait(900);
+      // Counted from the click, not from the answer: after a late answer, or when the user
+      // already clicked on the cards, the first card turns at once.
+      if (!state.early) await wait(Math.max(0, FIRST_CARD_MS - (performance.now() - started)));
       for (let i = 0; i < 3; i += 1) {
         if (!live(runId)) return;
         if (!state.done[i]) { await revealRive(i); await wait(350); }
@@ -619,12 +633,12 @@ export default function CollectionPack() {
     requestAnimationFrame(() => requestAnimationFrame(openPack));
   };
 
-  const onCanvasClick = (event) => {
+  const onCanvasClick = () => {
     const state = riv.current;
-    if (!state.ready || !state.dealt) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width;
-    revealRive(x < 0.355 ? 0 : x < 0.645 ? 1 : 2);
+    if (!state.ready || !busyRef.current) return;
+    if (!state.dealt) { state.early = true; return; } // remembered until the cards are there
+    const next = nextCard();
+    if (next !== undefined) revealRive(next);
   };
 
   const packs = status?.packs ?? 0;
@@ -687,7 +701,7 @@ export default function CollectionPack() {
                             className={`slot ${card.rarity}${opened.has(i) ? ' open' : ''}${opened.has(`busy${i}`) && !opened.has(i) && card.rarity !== 'common' ? ` hint-${card.rarity}` : ''}`}
                             role="button"
                             aria-label={t('collection.revealCard')}
-                            onClick={() => revealHtml(i, run.current)}
+                            onClick={() => { const next = nextCard(); if (next !== undefined) revealHtml(next, run.current); }}
                           >
                             <div className="fx" />
                             <div className="flip">

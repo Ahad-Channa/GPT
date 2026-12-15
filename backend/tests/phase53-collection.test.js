@@ -328,6 +328,18 @@ test('free packs: users registered before switch-on and a setting of 0 get none'
   assert.equal((await welcomeRun(zero, 0)).packs, 0);
 });
 
+test('free packs: opening uses the registration date the route already read, with the same result', async () => {
+  const config = { startAt: new Date(NOW.getTime() - DAY), odds: { ...DEFAULT_COLLECTION_ODDS }, prizeCoins: 250000, welcomePacks: 2 };
+  const fresh = makeDb();
+  fresh.models.User.findById = () => { throw new Error('not needed'); };
+  const opened = await run(fresh, { config, userCreatedAt: new Date(NOW.getTime() - 1000) });
+  assert.equal(opened.packs, 1);
+  assert.equal(fresh.accounts[0].welcomeGranted, true);
+  const old = makeDb();
+  old.models.User.findById = () => { throw new Error('not needed'); };
+  await assert.rejects(run(old, { config, userCreatedAt: new Date(NOW.getTime() - 5 * DAY) }), { code: 'no_packs' });
+});
+
 test('free packs: opening uses them, and a chargeback never takes them away', async () => {
   const db = makeDb({ earnings: [tx('e1', 5000)] });
   db.models.User.findById = () => ({ select: async () => ({ createdAt: new Date(NOW.getTime() - 1000) }) });

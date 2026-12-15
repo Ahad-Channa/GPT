@@ -57,3 +57,33 @@ test('the invisible warm-up ends at the click and when the page closes', () => {
   const open = source.slice(source.indexOf('const openPack = useCallback'));
   assert.ok(open.indexOf('stopWarmUp?.()') < open.indexOf('openWithRiveEarly()'));
 });
+
+test('cards turn from left to right wherever the click is, and an early click is remembered', () => {
+  const source = read('src/pages/CollectionPack.jsx');
+  const cut = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
+  const code = `${cut('const nextCard =', '\n')}\n${cut('const onCanvasClick =', 'const packs =')}`;
+  const riv = { current: { ready: true, dealt: false, early: false, done: [] } };
+  const busyRef = { current: false };
+  const turned = [];
+  const revealRive = (i) => { riv.current.done[i] = 1; turned.push(i); };
+  const click = new Function('riv', 'busyRef', 'revealRive', `${code}; return onCanvasClick;`)(riv, busyRef, revealRive);
+
+  click(); // no pack is being opened
+  assert.equal(riv.current.early, false);
+  busyRef.current = true;
+  click(); // the answer is not here yet
+  assert.equal(riv.current.early, true);
+  assert.deepEqual(turned, []);
+  riv.current.dealt = true;
+  for (let i = 0; i < 5; i += 1) click();
+  assert.deepEqual(turned, [0, 1, 2]);
+});
+
+test('a late answer is not followed by another pause, and each card counts once', () => {
+  const source = read('src/pages/CollectionPack.jsx');
+  const early = source.slice(source.indexOf('const openWithRiveEarly'), source.indexOf('const openPack = useCallback'));
+  assert.match(early, /if \(!state\.early\) await wait\(Math\.max\(0, FIRST_CARD_MS - \(performance\.now\(\) - started\)\)\)/);
+  assert.match(early, /state\.early = false;/);
+  const html = source.slice(source.indexOf('const revealHtml'), source.indexOf('const revealRive'));
+  assert.match(html, /riv\.current\.done\[index\]\) return;/);
+});

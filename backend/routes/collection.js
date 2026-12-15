@@ -53,14 +53,19 @@ router.get('/status', verifyToken, async (req, res) => {
 router.post('/open', (req, res, next) => { req.timingStart = Date.now(); next(); }, verifyToken, async (req, res) => {
   try {
     const authMs = Date.now() - req.timingStart;
-    const settings = await Settings.getSingleton();
+    // Both at once: every database round trip is time the user waits.
+    const [settings, user] = await Promise.all([
+      Settings.getSingleton(),
+      User.findOne({ firebaseUid: req.user.uid }).select('_id createdAt'),
+    ]);
     const config = resolveCollectionConfig(settings);
     if (!config.enabled) return res.status(404).json({ success: false, error: 'Card collection is not available.' });
-    const user = await User.findOne({ firebaseUid: req.user.uid }).select('_id');
     if (!user) return res.status(404).json({ success: false, error: 'User not found' });
 
     const playStart = Date.now();
-    const result = await openPack({ userId: user._id, config, settings });
+    const result = await openPack({
+      userId: user._id, userCreatedAt: user.createdAt, config, settings,
+    });
     const playMs = Date.now() - playStart;
     if (Date.now() - req.timingStart > 1000) console.warn('[timing] collection/open total=%dms auth=%dms setup=%dms play=%dms', Date.now() - req.timingStart, authMs, playStart - req.timingStart - authMs, playMs);
 

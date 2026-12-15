@@ -47,10 +47,13 @@ router.get('/status', verifyToken, async (req, res) => {
 router.post('/', (req, res, next) => { req.timingStart = Date.now(); next(); }, verifyToken, async (req, res) => {
   try {
     const authMs = Date.now() - req.timingStart;
-    const settings = await Settings.getSingleton();
+    // Both at once: every database round trip is time the user waits.
+    const [settings, user] = await Promise.all([
+      Settings.getSingleton(),
+      User.findOne({ firebaseUid: req.user.uid }).select('_id'),
+    ]);
     const config = resolveSpinConfig(settings);
     if (!config.enabled) return res.status(404).json({ success: false, error: 'Cash Spin is not available.' });
-    const user = await User.findOne({ firebaseUid: req.user.uid }).select('_id');
     if (!user) return res.status(404).json({ success: false, error: 'User not found' });
 
     const playStart = Date.now();

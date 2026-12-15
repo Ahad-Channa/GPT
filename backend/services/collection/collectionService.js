@@ -36,7 +36,7 @@ const cardList = (map) => [...map.entries()].map(([cardId, count]) => ({ cardId,
 // Reads the account and brings its packs up to date with the user's offer
 // earnings. Nothing is saved here.
 const loadSynced = async ({
-  db, userId, startAt, welcomePacks = 0, now, session,
+  db, userId, userCreatedAt, startAt, welcomePacks = 0, now, session,
 }) => {
   const account = await withSession(db.CollectionAccount.findOne({ userId }), session);
   const stored = account
@@ -55,8 +55,10 @@ const loadSynced = async ({
   // after the feature was first switched on. They do not count as earnings.
   let grant = {};
   if (welcomePacks > 0 && startAt && !account?.welcomeGranted) {
-    const user = await withSession(db.User.findById(userId).select('createdAt'), session);
-    if (user?.createdAt && new Date(user.createdAt) >= new Date(startAt)) {
+    // The registration date never changes: use it when the caller already read the user.
+    const createdAt = userCreatedAt
+      || (await withSession(db.User.findById(userId).select('createdAt'), session))?.createdAt;
+    if (createdAt && new Date(createdAt) >= new Date(startAt)) {
       const expiresAt = new Date(now.getTime() + PACK_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
       for (let i = 1; i <= welcomePacks; i += 1) synced.state.lots.push({ txId: `${FREE_LOT_PREFIX}${i}`, expiresAt });
       synced.changed = true;
@@ -125,14 +127,14 @@ const getCollectionStatus = async ({
 // Opens one pack: the server draws the cards and books them. The account is
 // written first, so two parallel requests can never open the same pack.
 const openPack = async ({
-  userId, config, settings, now = new Date(), overrides,
+  userId, userCreatedAt, config, settings, now = new Date(), overrides,
   randomInt = crypto.randomInt, atomicOptions,
 } = {}) => {
   const db = models(overrides);
   return runAtomic(async ({ session }) => {
     const t0 = Date.now();
     const { account, state, grant } = await loadSynced({
-      db, userId, startAt: config.startAt, welcomePacks: config.welcomePacks, now, session,
+      db, userId, userCreatedAt, startAt: config.startAt, welcomePacks: config.welcomePacks, now, session,
     });
     const tLoad = Date.now() - t0;
     const owned = cardMap(account?.cards);
