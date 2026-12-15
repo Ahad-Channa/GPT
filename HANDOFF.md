@@ -1154,3 +1154,13 @@ All on `merge-main-test` (staging branch), nothing on `main`. Staging deploys ar
 - Tests: frontend 140 / 135 pass / 5 known; build ok; backend not touched.
 - If a jerk is still visible: next idea is a soft start (about 0.2 s to reach full speed). That differs from the demo, so ask the user first.
 - NEXT: user deploys the frontend, checks the FIRST spin after Ctrl+F5 and 3 packs, then sends Harun the reply and a new video (not before).
+
+## UPDATE 2026-12-15: Cash Spin sometimes jumps forward (commit 7d82609, merge-main-test, frontend only, NOT on staging yet)
+- **Harun (on ec0cfb5, staging):** "funktioniert teilweise, manchmal bei einem Spin glitcht das Rad nach vorne und laeuft nicht fluessig, passiert nicht bei jedem Spin".
+- **Cause (our logic):** when the server answered later than about 1.4-1.5 s the reel slowed down and got faster again after the answer (2 s: +37-75 %, 3 s: about +100 %). The answer time differs per spin, so it was not every spin.
+- **Fix:** `createRun` in `spinReel.js`: no slow-down; up to about 2.2-2.5 s the run is exactly the demo's; later the reel keeps one speed, cards are added behind (`moreCards`), the won card moves back by whole cards (`winAt` in `CashSpin.jsx`) and the normal end follows. Rule: the reel keeps its speed or gets slower, never faster.
+- **Checked (real Edge, headless, fake API, random answers 0.3-4 s):** new code 32 spins wide + 8 mobile: never faster, never back, card = popup, no visible card change; old code in the same test: 4 of 8 spins got 72-151 % faster. Error during a long wait ok. Tests frontend 140 / 135 pass / 5 known; new test covers answers 0-12 s at four widths, with and without jackpot. Build ok.
+- **Diagnosis line** in the browser console only when something was slow: `[spin] answer=..ms longest stop=..ms` (big answer = server, big stop = browser/graphics). Ask for it if Harun still sees a jump. The real page also has live feed and chat, which the measurement did not have.
+- Staging answers slowly: an empty request from the office PC takes 1.6-2.9 s on a new connection (real spin time for Harun not known). For live: database in the same region as the server.
+- Test spins: iamitskode has 50 (done by the user); command for 50 to "Ahad" (69cb31fcdaa34d2937325a70) given, result not reported yet.
+- **NEXT:** user deploys the frontend, runs 15-20 spins in a row, then sends Harun the German reply.
