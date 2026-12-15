@@ -1145,3 +1145,12 @@ All on `merge-main-test` (staging branch), nothing on `main`. Staging deploys ar
 - **Measured in real Edge (headless, Intel UHD 620, page with FAKE API answers):** spin 36 of 36 runs card = popup, no step back, no visible card change (answers 0.1 / 1.1 / 4 s; widths 390, 1868, 2560), error case ok. Packs: 2nd and 3rd opening no stop over 50 ms (before 300-430 ms); first opening worst stop 100-150 ms in 5 A/B runs (267-633 ms without warm-up). Still slow: a click within about 1 s after the page opens (up to 2.8 s, before up to 4.4 s), and on a 4x slowed CPU.
 - **Tests:** frontend 137 / 132 pass / 5 known; build ok; backend not touched, not rerun. New `spin-reel.test.js` RUNS the reel code (older tests only read the source text, that is why the bug got through).
 - **NEXT:** user deploys the frontend to staging, hard refresh, 5 spins (the first after a reload matters most) + 3 packs, then sends Harun the German reply with a new video. Do not tell Harun "the developer's file was put back": the code is ours, with the designer's animation.
+
+## UPDATE 2026-12-15: first Cash Spin after the page loads had a jerk (commit ec0cfb5, merge-main-test, frontend only, NOT on staging yet)
+- User tested 5828b61 on staging: first spin jerks once at the start, then smooth.
+- Cause (measured): in the moment of the click the page stopped about 170 ms (sound system and 64 new cards were made), then the row jumped 138 px back before it ran.
+- Fix: sound system made 0.3 s after the page is ready (`prepare()`, the click only starts it); the first spin runs the row already on the page from where it stands; one invisible warm-up row (`warmUpReel`) so gold/jackpot graphics are already drawn. Speed and design unchanged.
+- Measured (real Edge, headless, fake API answers, median of 6-8 fresh pages): page stop at the click 168 -> 6 ms, reel moves after 210 -> 41 ms, jump back 138 -> 0 px. Short stops while starting remain, about 50 ms (second spin about 20 ms); one single 468 ms stop was seen in about 40 runs. 36 of 36 spins card = popup; sound starts with a real mouse click.
+- Tests: frontend 140 / 135 pass / 5 known; build ok; backend not touched.
+- If a jerk is still visible: next idea is a soft start (about 0.2 s to reach full speed). That differs from the demo, so ask the user first.
+- NEXT: user deploys the frontend, checks the FIRST spin after Ctrl+F5 and 3 packs, then sends Harun the reply and a new video (not before).
