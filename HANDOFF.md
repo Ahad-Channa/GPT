@@ -1164,3 +1164,11 @@ All on `merge-main-test` (staging branch), nothing on `main`. Staging deploys ar
 - Staging answers slowly: an empty request from the office PC takes 1.6-2.9 s on a new connection (real spin time for Harun not known). For live: database in the same region as the server.
 - Test spins: iamitskode has 50 (done by the user); command for 50 to "Ahad" (69cb31fcdaa34d2937325a70) given, result not reported yet.
 - **NEXT:** user deploys the frontend, runs 15-20 spins in a row, then sends Harun the German reply.
+
+## UPDATE 2026-12-15: small glitch when the answer arrives (commit 8975b0d, merge-main-test, frontend only, NOT on staging yet)
+- 7d82609 is on staging (checked in the deployed file). The user still sees a small glitch and says it comes from the server answer (the demo has no server).
+- Found: when the answer arrived, `setStatus` drew the whole page again (header, live feed, chat) in the middle of the spin. Now this happens when the reel stands still (`finish`). Page redraws caused by the answer while the reel runs: 1 -> 0.
+- NOT proven that this was the visible glitch: on the office PC no stop was measurable before or after (17-21 ms frames); with a 6x slowed CPU the numbers were too noisy to tell.
+- The prize stays decided by the server; never move that to the browser. A wait for the server does not have to cause a glitch.
+- NEXT: user deploys, 15-20 spins; if it still glitches we need the console line `[spin] answer=..ms longest stop=..ms` or a video. If no such line appears, nothing was slow in the browser. Next idea: keep header/feed/chat from redrawing at the click as well (memo in DashboardLayout; touches every page, so only with evidence).
+- Tests: frontend 141 / 136 pass / 5 known; build ok.
