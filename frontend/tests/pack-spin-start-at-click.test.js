@@ -34,8 +34,26 @@ test('the Cash Spin reel moves at the click and the won card is swapped in when 
   assert.ok(open.indexOf('beginSpin();') > -1);
   assert.ok(open.indexOf('beginSpin();') < open.indexOf('fetch(`${API}/spin`'));
   assert.ok(open.indexOf('deliver(data);') > open.indexOf('fetch(`${API}/spin`'));
-  assert.match(source, /const HOLD_AT = 0\.38;/);
   assert.match(source, /ctl\.result = result;/);
   // the amount only ever comes from the server answer
   assert.doesNotMatch(source, /Math\.random\(\) \* rewards/);
+});
+
+test('the pack is drawn at the resolution of the screen, with a limit for sharp screens', () => {
+  const source = read('src/pages/CollectionPack.jsx');
+  const code = source.match(/const MAX_PIXELS = \d+;\r?\nconst drawScale = [^;]+;/)[0];
+  const drawScale = new Function(`${code} return drawScale;`)();
+  assert.equal(drawScale(678, 848, 1), 1);
+  assert.equal(drawScale(678, 848, undefined), 1);
+  assert.equal(drawScale(340, 425, 2), 2);
+  const sharp = drawScale(678, 848, 2);
+  assert.ok(sharp > 1 && sharp * 678 * sharp * 848 < 900001);
+  assert.match(source, /resizeDrawingSurfaceToCanvas\(drawScale\(/);
+});
+
+test('the invisible warm-up ends at the click and when the page closes', () => {
+  const source = read('src/pages/CollectionPack.jsx');
+  assert.equal(source.split('stopWarmUp?.()').length - 1, 2);
+  const open = source.slice(source.indexOf('const openPack = useCallback'));
+  assert.ok(open.indexOf('stopWarmUp?.()') < open.indexOf('openWithRiveEarly()'));
 });

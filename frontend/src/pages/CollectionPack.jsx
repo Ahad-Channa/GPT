@@ -25,6 +25,12 @@ const RARITY_COLOR = { common: 'var(--common)', rare: 'var(--rare)', super: 'lin
 // (answer first, then animate), in case the card backs look wrong before the pictures are bound.
 const START_BEFORE_ANSWER = true;
 
+// Canvas pixels per CSS pixel for the Rive stage. Drawing costs grow with the pixels: at
+// twice the screen's resolution the shake and tear stopped for 0.4 s on an ordinary laptop.
+// So: the screen's own resolution, and on sharp screens not more than MAX_PIXELS in total.
+const MAX_PIXELS = 900000;
+const drawScale = (width, height, dpr) => Math.max(1, Math.min(dpr || 1, Math.sqrt(MAX_PIXELS / (width * height))));
+
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
@@ -77,6 +83,53 @@ async function loadLogo(rive) {
     console.warn('[Pack] logo could not be loaded', error);
     return null;
   }
+}
+
+// The very first opening after the page loads is slow (0.3-0.7 s stops): the graphics card
+// sees the tear and the flash for the first time. So play it once, invisibly, on a second
+// canvas as soon as the pack is ready. Returns a function that ends it early.
+function warmUp(lib, main) {
+  if (!main?.parentNode || reducedMotion()) return () => {};
+  const ghost = document.createElement('canvas');
+  ghost.width = main.width;
+  ghost.height = main.height;
+  ghost.setAttribute('aria-hidden', 'true');
+  // Not opacity 0: the browser would skip drawing it.
+  ghost.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;opacity:.01;pointer-events:none';
+  let rive = null;
+  let timer = 0;
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    clearTimeout(timer);
+    rive?.cleanup();
+    ghost.remove();
+  };
+  loadLogo(lib).then((logo) => {
+    if (stopped) { logo?.unref?.(); return; }
+    main.parentNode.appendChild(ghost);
+    rive = new lib.Rive({
+      src: '/collection/TaskMint_PackOpening.riv',
+      canvas: ghost,
+      artboard: 'PackOpening',
+      stateMachine: 'PackSM',
+      autoplay: true,
+      autoBind: true,
+      assetLoader: (asset) => {
+        if (asset.isImage && asset.name === 'tm_logo' && logo) { asset.setRenderImage(logo); logo.unref?.(); }
+        return Boolean(asset.isImage);
+      },
+      layout: new lib.Layout({ fit: lib.Fit.Contain, alignment: lib.Alignment.Center }),
+      onLoad() {
+        if (stopped) return;
+        rive.viewModelInstance?.trigger('open')?.trigger();
+        timer = setTimeout(stop, 2300);
+      },
+      onLoadError: stop,
+    });
+  });
+  return stop;
 }
 
 export default function CollectionPack() {
@@ -168,7 +221,7 @@ export default function CollectionPack() {
         const end = (ok) => { if (!finished) { finished = true; resolve(ok); } };
         const fit = () => {
           if (canvas.clientWidth && instance) {
-            instance.resizeDrawingSurfaceToCanvas(Math.min(3, Math.max(2, window.devicePixelRatio || 1)));
+            instance.resizeDrawingSurfaceToCanvas(drawScale(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio));
           }
         };
         instance = new lib.Rive({
@@ -203,12 +256,14 @@ export default function CollectionPack() {
       state.ready = ok;
       state.failed = !ok;
       if (!cancelled) setStageMode(ok ? 'has-rive' : 'fallback');
+      if (ok && !cancelled) state.stopWarmUp = warmUp(state.lib, canvasRef.current);
       return ok;
     });
 
     return () => {
       cancelled = true;
       resizeObserver?.disconnect();
+      state.stopWarmUp?.();
       instance?.cleanup?.();
       state.vm = null;
       state.ready = false;
@@ -447,6 +502,7 @@ export default function CollectionPack() {
 
   const openPack = useCallback(async () => {
     if (busyRef.current || !currentUser) return;
+    riv.current.stopWarmUp?.();
     setBusy(true);
     setError('');
     if (START_BEFORE_ANSWER && riv.current.ready && riv.current.vm) {

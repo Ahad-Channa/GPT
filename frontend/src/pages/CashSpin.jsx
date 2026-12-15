@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
 import {
-  CASH_ICON, SPIN_MS, WIN_AT, buildStrip, burstHtml, coinsToUsd, createSpinSound, isShiny, spinTier,
+  CASH_ICON, SPIN_MS, WIN_AT, buildStrip, burstHtml, coinsToUsd, createRun, createSpinSound, isShiny, spinTier, wonCards,
 } from '../utils/spinReel';
 import './CashSpin.css';
 
@@ -145,79 +145,36 @@ export default function CashSpin() {
     frame.current = requestAnimationFrame(step);
   };
 
-  // After a result the reel rests on the won card, far from where a spin starts.
-  // Put the cards that are on screen back to the start position without any visible
-  // change, so the next spin needs no long rewind across 50 cards.
-  const resetToStart = () => {
-    const strip = stripRef.current;
-    if (!strip?.firstElementChild || !reelRef.current) return;
-    const rest = restIndex();
-    const reach = Math.ceil(reelRef.current.clientWidth / pitch() / 2) + 2; // cards on screen to each side
-    const cards = [...strip.children];
-    if (rest + reach >= WIN_AT - reach) return;
-    for (let d = -reach; d <= reach; d += 1) {
-      const from = cards[WIN_AT + d];
-      const target = cards[rest + d];
-      if (!from || !target) continue;
-      const copy = from.cloneNode(true);
-      copy.classList.remove('win');
-      target.replaceWith(copy);
-    }
-    cards[WIN_AT]?.classList.remove('win');
-    setX(xFor(rest));
-  };
-
-  // The reel waits here if the server has not answered yet: the won card must never be seen
-  // being swapped in. With a normal answer time this is never reached.
-  const HOLD_AT = 0.38;
-
-  // Starts the spin at the click: a short pull-back, then the full run. The reward is not
-  // known yet; the won card sits far off screen until the end, so it is swapped in when the
-  // answer arrives (deliver). Nothing about the result is decided here.
+  // Starts the spin at the click, like the designer's page: a new row of cards, then the
+  // full run. The reward is not known yet (nothing about it is decided here); the won card
+  // is put in place by deliver() while it is still off screen.
   const beginSpin = () => {
     cancelAnimationFrame(frame.current);
-    const reduced = reducedMotion();
+    stripRef.current.innerHTML = buildStrip({ rewards, win: rewards[0], money, tierName });
     const step = pitch();
     const start = xFor(restIndex() - 1);
     // Stop somewhere on the card, not always in the middle.
     const end = xFor(WIN_AT, (Math.random() * 2 - 1) * (cardWidth() / 2 - 12) * 0.85);
-    const from = position.current;
-    const windMs = reduced ? 0 : 300;
+    // Last point of the run where the won card is still one card outside the reel.
+    const outside = (reelRef.current.clientWidth / 2 + step * 1.5) / (start - end);
     const ctl = {
       result: null,
       settle: xFor(WIN_AT),
-      seg: { x0: start, dist: end - start, t0: null, D: reduced ? 3800 : SPIN_MS, n: 4.2 },
+      run: createRun({
+        x0: start,
+        dist: end - start,
+        ms: reducedMotion() ? 3800 : SPIN_MS,
+        holdAt: Math.min(0.5, Math.max(0.05, 1 - Math.min(1, outside) ** (1 / 4.2))),
+      }),
     };
     spinRef.current = ctl;
-    if (!reduced) play('tick');
-    let began = null;
-    let lastNow = null;
+    setX(start);
+    let last = null;
     let lastIndex = null;
-    // Measurement aid: one console line after a spin that had slow frames.
-    let frames = 0;
-    let slow = 0;
-    let worst = 0;
     const run = (now) => {
       if (spinRef.current !== ctl) return;
-      if (began === null) began = now;
-      const gap = lastNow === null ? 0 : now - lastNow;
-      if (lastNow !== null) {
-        frames += 1;
-        if (gap > 50) slow += 1;
-        if (gap > worst) worst = gap;
-      }
-      lastNow = now;
-      if (now - began < windMs) {
-        const w = (now - began) / windMs;
-        setX(from + (start - from) * (1 - (1 - w) ** 3));
-        frame.current = requestAnimationFrame(run);
-        return;
-      }
-      const { seg } = ctl;
-      if (seg.t0 === null) seg.t0 = now;
-      if (!ctl.result && (now - seg.t0) / seg.D >= HOLD_AT) seg.t0 += gap; // wait for the answer
-      const k = Math.min(1, (now - seg.t0) / seg.D);
-      const x = seg.x0 + seg.dist * (1 - (1 - k) ** seg.n);
+      const x = ctl.run.advance(last === null ? 0 : now - last);
+      last = now;
       setX(x);
       const index = Math.floor((reelRef.current.clientWidth / 2 - x) / step); // card under the marker
       if (index !== lastIndex) {
@@ -230,10 +187,9 @@ export default function CashSpin() {
         const under = stripRef.current.children[index];
         boxRef.current.setAttribute('data-hot', under?.classList.contains('jackpot') ? 'jackpot' : under?.classList.contains('gold') ? 'gold' : '');
       }
-      if (k < 1) {
+      if (!ctl.run.finished) {
         frame.current = requestAnimationFrame(run);
       } else {
-        if (slow > 0) console.info(`[spin] frames=${frames} over50ms=${slow} worst=${Math.round(worst)}ms`);
         spinRef.current = null;
         snap(ctl.settle, ctl.result);
       }
@@ -241,36 +197,15 @@ export default function CashSpin() {
     frame.current = requestAnimationFrame(run);
   };
 
-  // The server answered: put the won card (and its neighbour) in place. A jackpot runs
-  // longer and slower at the end, so the rest of the run is re-planned from where the
-  // reel is now, with the same speed (no jump, no stop).
+  // The server answered: put the won card and its neighbour in place, nothing else.
   const deliver = (result) => {
     const ctl = spinRef.current;
     if (!ctl) return;
-    const fresh = document.createElement('div');
-    fresh.innerHTML = buildStrip({ rewards, win: result.amount, money, tierName });
-    [WIN_AT, WIN_AT + 1].forEach((i) => {
-      const next = fresh.children[i];
-      const old = stripRef.current.children[i];
-      if (next && old) old.replaceWith(next);
+    wonCards({ rewards, win: result.amount, money, tierName }).forEach((html, i) => {
+      stripRef.current.children[WIN_AT + i].outerHTML = html;
     });
-    if (stripRef.current.children.length !== fresh.children.length) stripRef.current.innerHTML = fresh.innerHTML;
     ctl.result = result;
-    if (spinTier(result.amount) !== 'jackpot' || reducedMotion()) return;
-    const { seg } = ctl;
-    const longD = SPIN_MS + 1800;
-    if (seg.t0 === null) {
-      Object.assign(seg, { D: longD, n: 5.6 });
-      return;
-    }
-    const now = performance.now();
-    const q = Math.min(0.95, Math.max(0, (now - seg.t0) / seg.D));
-    const xNow = seg.x0 + seg.dist * (1 - (1 - q) ** seg.n);
-    const rest = seg.dist - (xNow - seg.x0);
-    const speed = Math.abs((seg.dist * seg.n * (1 - q) ** (seg.n - 1)) / seg.D); // px per ms
-    const D2 = Math.max(2000, longD - q * seg.D);
-    const n2 = Math.min(9, Math.max(2.5, (speed * D2) / Math.abs(rest)));
-    ctl.seg = { x0: xNow, dist: rest, t0: now, D: D2, n: n2 };
+    ctl.run.answer({ longer: spinTier(result.amount) === 'jackpot' && !reducedMotion() ? 1800 : 0 });
   };
 
   const openCase = async () => {
@@ -278,7 +213,6 @@ export default function CashSpin() {
     if (!sound.current) sound.current = createSpinSound();
     sound.current.unlock();
     setError('');
-    if (phase === 'done') resetToStart();
     setPhase('spinning');
     setCollected(false);
     beginSpin(); // the reel moves at once; the reward request runs meanwhile

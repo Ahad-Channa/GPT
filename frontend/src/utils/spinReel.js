@@ -38,19 +38,58 @@ const pickShown = (rewards) => {
   return rewards[0];
 };
 
-// A new random row of cards around the won amount.
-export const buildStrip = ({ rewards, win, money, tierName }) => {
+// The won card and its right neighbour as HTML. "Near miss": a big reward often
+// stops right next to a smaller win.
+export const wonCards = ({ rewards, win, money, tierName }) => {
   const big = rewards.filter((coins) => coins >= 10000);
-  let html = '';
-  for (let i = 0; i < CARDS; i += 1) {
-    let coins;
-    if (i === WIN_AT) coins = win;
-    // "Near miss": a big reward often stops right next to a smaller win.
-    else if (i === WIN_AT + 1 && big.length && !isShiny(spinTier(win)) && Math.random() < 0.55) coins = big[Math.floor(Math.random() * big.length)];
-    else coins = pickShown(rewards);
-    html += cardHtml(coins, money, tierName);
-  }
-  return html;
+  const nearMiss = big.length > 0 && !isShiny(spinTier(win)) && Math.random() < 0.55;
+  const next = nearMiss ? big[Math.floor(Math.random() * big.length)] : pickShown(rewards);
+  return [cardHtml(win, money, tierName), cardHtml(next, money, tierName)];
+};
+
+// A new random row of cards around the won amount (card WIN_AT).
+export const buildStrip = ({ rewards, win, money, tierName }) => {
+  const cards = Array.from({ length: CARDS }, () => cardHtml(pickShown(rewards), money, tierName));
+  cards.splice(WIN_AT, 2, ...wonCards({ rewards, win, money, tierName }));
+  return cards.join('');
+};
+
+// ---------- the run ----------
+// The designer's run: x = x0 + dist * (1 - (1 - q)^n), q goes from 0 to 1 in `ms`.
+// The reel starts at the click, the won card is only known when the server has
+// answered. With a normal answer time the run is exactly the designer's. If the
+// answer is late the reel glides slower from `slowAt` on and never passes `holdAt`,
+// the last point where the won card is still off screen.
+export const createRun = ({ x0, dist, ms, n = 4.2, holdAt }) => {
+  const slowAt = holdAt * 0.6;
+  let seg = { x0, dist, ms, n };
+  let q = 0;
+  let rate = 1;
+  let answered = false;
+  const x = () => seg.x0 + seg.dist * (1 - (1 - q) ** seg.n);
+  return {
+    x,
+    get finished() { return q >= 1; },
+    advance(gap) {
+      if (answered) rate = Math.min(1, rate + gap / 500);
+      else if (q > slowAt) rate = Math.max(0, (holdAt - q) / (holdAt - slowAt));
+      // A hiccup of the browser pauses the reel for a moment instead of making it jump.
+      q = Math.min(answered ? 1 : holdAt, q + (Math.min(gap, 50) * rate) / seg.ms);
+      return x();
+    },
+    // `longer`: the jackpot crawls in slowly. The rest of the run is re-planned from
+    // where the reel is now, with the same speed.
+    answer({ longer = 0 } = {}) {
+      answered = true;
+      if (!longer) return;
+      const from = x();
+      const rest = seg.x0 + seg.dist - from;
+      const speed = (seg.dist * seg.n * (1 - q) ** (seg.n - 1)) / seg.ms;
+      const left = Math.max(2000, (1 - q) * seg.ms + longer);
+      seg = { x0: from, dist: rest, ms: left, n: Math.min(9, Math.max(2.5, (speed * left) / rest)) };
+      q = 0;
+    },
+  };
 };
 
 export const burstHtml = (tier, reduced) => {
