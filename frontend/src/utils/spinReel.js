@@ -92,6 +92,38 @@ export const createRun = ({ x0, dist, ms, n = 4.2, holdAt }) => {
   };
 };
 
+// Runs a second, invisible row across the reel once, so the graphics card has already drawn
+// every kind of card before the first spin. Returns a function that ends it early.
+export const warmUpReel = (reel, html, ms = 1500) => {
+  if (!reel) return () => {};
+  const ghost = document.createElement('div');
+  ghost.className = 'reel';
+  ghost.setAttribute('aria-hidden', 'true');
+  // Not opacity 0: the browser would skip drawing it.
+  ghost.style.cssText = 'position:absolute;inset:0;margin:0;opacity:.01;pointer-events:none';
+  const strip = document.createElement('div');
+  strip.className = 'strip';
+  strip.innerHTML = html;
+  ghost.appendChild(strip);
+  reel.appendChild(ghost);
+  const far = strip.scrollWidth - reel.clientWidth;
+  let id = 0;
+  let startedAt = null;
+  const stop = () => {
+    cancelAnimationFrame(id);
+    ghost.remove();
+  };
+  const run = (now) => {
+    if (startedAt === null) startedAt = now;
+    const k = (now - startedAt) / ms;
+    strip.style.transform = `translate3d(${(-far * k).toFixed(1)}px,0,0)`;
+    if (k < 1) id = requestAnimationFrame(run);
+    else stop();
+  };
+  id = requestAnimationFrame(run);
+  return stop;
+};
+
 export const burstHtml = (tier, reduced) => {
   if (tier === 'common') return '';
   const count = tier === 'jackpot' ? (reduced ? 24 : 64) : tier === 'gold' ? (reduced ? 18 : 40) : (reduced ? 8 : 18);
@@ -125,13 +157,17 @@ export const createSpinSound = () => {
     osc.start(at);
     osc.stop(at + duration + 0.02);
   };
+  // Making the context stops the page for about 0.1 s, so it is done before the click.
+  const prepare = () => {
+    if (context) return;
+    try { context = new (window.AudioContext || window.webkitAudioContext)(); } catch { context = null; }
+  };
   return {
+    prepare,
     // Must be called from a click, or the browser keeps audio muted.
     unlock() {
-      if (!context) {
-        try { context = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
-      }
-      if (context.state === 'suspended') context.resume();
+      prepare();
+      if (context?.state === 'suspended') context.resume();
     },
     tick() { beep(1900, 0.03, 0.035, 'square'); },
     win(tier) {

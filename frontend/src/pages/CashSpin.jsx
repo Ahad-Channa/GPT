@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
 import {
-  CASH_ICON, SPIN_MS, WIN_AT, buildStrip, burstHtml, coinsToUsd, createRun, createSpinSound, isShiny, spinTier, wonCards,
+  CASH_ICON, SPIN_MS, WIN_AT, buildStrip, burstHtml, coinsToUsd, createRun, createSpinSound, isShiny, spinTier, warmUpReel, wonCards,
 } from '../utils/spinReel';
 import './CashSpin.css';
 
@@ -43,6 +43,7 @@ export default function CashSpin() {
   const wonRef = useRef(null);
   const openRef = useRef(null);
   const busy = useRef(false); // no background refresh while a spin runs
+  const warmUpRef = useRef(null); // ends the invisible warm-up (see warmUpReel)
   const spinRef = useRef(null); // the spin that is running (see beginSpin)
   busy.current = phase === 'spinning' || !collected;
 
@@ -111,6 +112,20 @@ export default function CashSpin() {
     setX(xFor(restIndex()));
   }, [rewards?.join(), money, tierName]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The first spin after the page loads used to start with a jerk: the sound system and the
+  // gold and jackpot graphics were made in the moment of the click. Make them now instead.
+  const hasRewards = Boolean(rewards);
+  useEffect(() => {
+    if (!hasRewards) return undefined;
+    const id = setTimeout(() => {
+      if (busy.current) return;
+      if (!sound.current) sound.current = createSpinSound();
+      sound.current.prepare();
+      if (!reducedMotion()) warmUpRef.current = warmUpReel(reelRef.current, buildStrip({ rewards, win: rewards[rewards.length - 1], money, tierName }));
+    }, 300);
+    return () => { clearTimeout(id); warmUpRef.current?.(); };
+  }, [hasRewards]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Keep the shown card centred when the window is resized.
   useEffect(() => {
     const onResize = () => {
@@ -145,14 +160,15 @@ export default function CashSpin() {
     frame.current = requestAnimationFrame(step);
   };
 
-  // Starts the spin at the click, like the designer's page: a new row of cards, then the
-  // full run. The reward is not known yet (nothing about it is decided here); the won card
+  // Starts the spin at the click, like the designer's page. The first spin runs the row that
+  // is already on the page, from where it stands; after a result there is a new row. The reward is not known yet (nothing about it is decided here); the won card
   // is put in place by deliver() while it is still off screen.
   const beginSpin = () => {
     cancelAnimationFrame(frame.current);
-    stripRef.current.innerHTML = buildStrip({ rewards, win: rewards[0], money, tierName });
+    const keepRow = phase === 'idle' && Boolean(stripRef.current.firstElementChild);
+    if (!keepRow) stripRef.current.innerHTML = buildStrip({ rewards, win: rewards[0], money, tierName });
     const step = pitch();
-    const start = xFor(restIndex() - 1);
+    const start = keepRow ? position.current : xFor(restIndex() - 1);
     // Stop somewhere on the card, not always in the middle.
     const end = xFor(WIN_AT, (Math.random() * 2 - 1) * (cardWidth() / 2 - 12) * 0.85);
     // Last point of the run where the won card is still one card outside the reel.
@@ -212,6 +228,7 @@ export default function CashSpin() {
     if (phase === 'spinning' || !status || status.spins < 1) return;
     if (!sound.current) sound.current = createSpinSound();
     sound.current.unlock();
+    warmUpRef.current?.();
     setError('');
     setPhase('spinning');
     setCollected(false);
