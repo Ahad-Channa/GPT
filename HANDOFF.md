@@ -1190,3 +1190,7 @@ All on `merge-main-test` (staging branch), nothing on `main`. Staging deploys ar
 - **Pack:** clicks on the cards do nothing (Rive and HTML stage); this replaces the click part of 0c7546e. Cards turn by themselves from left to right, only Skip is faster. Texts `tapToReveal` and `revealCard` removed in all 10 languages. This differs from the designer's demo, on Harun's wish.
 - **Checked (real Edge, headless, fake API):** 40-53 clicks per pack: same time as without clicks (7.3 s; 8.1 s with an answer after 3.5 s) at 1400 and 390 px; skip and error ok. 12 of 12 rewards card = popup with answers of 0.3-4 s, 0 corrections; a card broken on purpose was corrected. Tests: backend 740 / 736 / 4 known, frontend 144 / 139 / 5 known, build ok.
 - **NEXT:** user deploys backend + frontend, runs the check script on staging and sends the result. Only if it says OK, send Harun the reply that says the database was checked.
+
+## UPDATE 2026-12-15: spin amounts checked in the staging database
+- User ran `node scripts/check-spin-amounts.js` on staging (database `gpt-platform`): 187 spins, 187 history entries, 0 problems. Every spin was booked with exactly the drawn amount, so the wrong card was only a display bug. (The script does not recalculate wallet balances.)
+- NEXT: user checks 5 spins + 3 packs after Ctrl+F5, then sends Harun the German reply (fixed, database checked, card check added, clicks on packs do nothing).
