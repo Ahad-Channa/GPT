@@ -15,9 +15,6 @@ const SOCKET_URL = import.meta.env.VITE_API_URL
   ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
   : 'http://localhost:5000';
 
-// The socket brings new earnings at once. This is the safety net for events the page missed.
-const FEED_REFRESH_MS = 20000;
-
 // Global cache in memory so navigating across pages has ZERO delay and NO fake flash
 let cachedEarningsGlobal = [];
 
@@ -71,7 +68,8 @@ const LiveEarningsBar = () => {
   }, [mongoUser, updateEarnings]);
 
   // Newest rows from the server: on mount (the cached rows may be old), after every
-  // (re)connect of the socket, when the tab comes back and every few seconds.
+  // (re)connect of the socket and when the tab comes back. Everything else is pushed
+  // by the server when the feed changes ('newEarning', 'feedRows'): no polling.
   useEffect(() => {
     let loading = false;
     const refresh = async () => {
@@ -92,7 +90,6 @@ const LiveEarningsBar = () => {
     };
 
     refresh();
-    const interval = setInterval(refresh, FEED_REFRESH_MS);
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('online', refresh);
 
@@ -100,6 +97,9 @@ const LiveEarningsBar = () => {
     try {
       socketRef.current = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
       socketRef.current.on('connect', refresh);
+      socketRef.current.on('feedRows', (rows) => {
+        if (Array.isArray(rows)) updateEarnings((prev) => mergeFeedRows(prev, rows));
+      });
       socketRef.current.on('newEarning', (newTx) => {
         updateEarnings((prev) => {
           const updated = [newTx, ...prev.filter((t) => t._id !== newTx._id)];
@@ -111,7 +111,6 @@ const LiveEarningsBar = () => {
     }
 
     return () => {
-      clearInterval(interval);
       document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('online', refresh);
       if (socketRef.current) {

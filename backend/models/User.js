@@ -179,4 +179,18 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Name, picture and privacy are shown in the public Live Feed: push it when they change.
+const FEED_FIELDS = ['displayName', 'avatarUrl', 'isPrivate'];
+userSchema.pre('save', function () {
+  this.$locals.feedFieldsChanged = !this.isNew && FEED_FIELDS.some((field) => this.isModified(field));
+});
+userSchema.post('save', function (doc) {
+  if (doc.$locals.feedFieldsChanged) require('../utils/feedPush').feedChanged();
+});
+userSchema.post(['updateOne', 'findOneAndUpdate'], { document: false, query: true }, function () {
+  const update = this.getUpdate() || {};
+  const set = { ...update, ...update.$set };
+  if (FEED_FIELDS.some((field) => field in set)) require('../utils/feedPush').feedChanged();
+});
+
 module.exports = mongoose.model('User', userSchema);

@@ -184,4 +184,14 @@ transactionSchema.post('save', async function (doc) {
   await initDailyBonusTimer(doc);
 });
 
+// Any change to transactions may change the public Live Feed (see utils/feedPush.js).
+const feedChanged = (options) => require('../utils/feedPush').feedChanged(options);
+transactionSchema.post('save', (doc) => feedChanged({ spin: doc.transactionType === 'spin_reward' }));
+transactionSchema.post('insertMany', () => feedChanged());
+transactionSchema.post(
+  ['updateOne', 'updateMany', 'findOneAndUpdate', 'deleteOne', 'deleteMany', 'findOneAndDelete'],
+  { document: false, query: true },
+  () => feedChanged()
+);
+
 module.exports = mongoose.model('Transaction', transactionSchema);

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
+import { onUserDataChanged } from '../utils/userDataEvents';
 import {
   CARD_BY_ID, RARITIES, WORLD_BY_ID, cardImage, collectionRequest, formatCoins,
 } from '../utils/collection.jsx';
@@ -12,7 +13,6 @@ import './Collection.css';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
-const REFRESH_MS = 15000;
 // Length of the designer's reveal timelines (Rive) and the flip moment of a Super Rare card.
 const REVEAL_MS = { common: 1000, rare: 1700, super: 2700 };
 const IMPACT_MS = { super: 1370 };
@@ -204,15 +204,16 @@ export default function CollectionPack() {
     }
   }, [currentUser]);
 
-  // Fresh numbers when the page opens, when the tab comes back and every few seconds.
+  // Fresh numbers when the page opens, when the server pushes something for this user
+  // and when the tab comes back. No polling.
   useEffect(() => { loadStatus(); }, [loadStatus]);
   useEffect(() => {
     const refresh = () => { if (!document.hidden && !busyRef.current && !doneRef.current) loadStatus(); };
-    const interval = setInterval(refresh, REFRESH_MS);
+    const off = onUserDataChanged(refresh);
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
-      clearInterval(interval);
+      off();
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };

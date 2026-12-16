@@ -4,6 +4,7 @@ import { Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
+import { onUserDataChanged } from '../utils/userDataEvents';
 import {
   CASH_ICON, SPIN_MS, WIN_AT, buildStrip, burstHtml, coinsToUsd, createSpinSound, isShiny, moreCards, reelX, spinTier, warmUpReel, showsWin, wonCards,
 } from '../utils/spinReel';
@@ -11,7 +12,6 @@ import './CashSpin.css';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const SOUND_KEY = 'tm-spin-sound';
-const REFRESH_MS = 15000;
 const COUNT_UP_MS = 900;
 const GIFT_PATH = 'M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z';
 
@@ -71,17 +71,17 @@ export default function CashSpin() {
     }
   }, [currentUser]);
 
-  // Fresh numbers when the page opens, when the balance changes, when the tab
-  // comes back and every few seconds (held earnings change no balance).
+  // Fresh numbers when the page opens, when the balance changes, when the server
+  // pushes something for this user and when the tab comes back. No polling.
   const balance = mongoUser?.walletBalance;
   useEffect(() => { if (!busy.current) loadStatus(); }, [loadStatus, balance]);
   useEffect(() => {
     const refresh = () => { if (!document.hidden && !busy.current) loadStatus(); };
-    const interval = setInterval(refresh, REFRESH_MS);
+    const off = onUserDataChanged(refresh);
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
-      clearInterval(interval);
+      off();
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };

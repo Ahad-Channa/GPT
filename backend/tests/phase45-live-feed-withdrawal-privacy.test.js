@@ -35,8 +35,8 @@ test('private users: scrub then sanitize still hides the destination', () => {
 });
 
 test('recent-earnings applies the sanitizer and includes affiliate earnings', () => {
-  const src = fs.readFileSync(path.join(__dirname, '../routes/public.js'), 'utf8');
-  assert.match(src, /processedTx = sanitizePublicWithdrawal\(processedTx\)/);
+  const src = fs.readFileSync(path.join(__dirname, '../utils/feedPush.js'), 'utf8');
+  assert.match(src, /visible = sanitizePublicWithdrawal\(visible\)/);
   assert.match(src, /transactionType: \{ \$in: FEED_EARNING_TYPES \}/);
 });
 

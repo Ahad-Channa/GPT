@@ -2,12 +2,10 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { useAuth } from './AuthContext';
 import io from 'socket.io-client';
 import { EARNINGS_CHANGE_NOTIFICATION_TYPES, emitEarningsChanged } from '../utils/earningsEvents';
+import { emitUserDataChanged } from '../utils/userDataEvents';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const SOCKET_URL = API.replace(/\/api\/?$/, '');
-
-// New notifications are pushed over the socket. This is only the backup.
-const BACKUP_POLL_MS = 60000;
 
 
 const NotificationContext = createContext();
@@ -189,20 +187,23 @@ export const NotificationProvider = ({ children }) => {
             clearTimeout(timer);
             timer = setTimeout(fetchNotifications, 500);
         };
+        // No polling: load on a push from the server, after a reconnect and when the tab comes back.
+        const changed = () => {
+            soon();
+            emitUserDataChanged();
+        };
         const sock = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
         sock.on('connect', () => {
             sock.emit('identify', { firebaseUid: currentUser.uid });
-            soon();
+            changed();
         });
-        sock.on('notificationsChanged', soon);
+        sock.on('notificationsChanged', changed);
 
-        const poll = () => { if (!document.hidden) fetchNotifications(); };
-        const interval = setInterval(poll, BACKUP_POLL_MS);
-        document.addEventListener('visibilitychange', poll);
+        const onVisible = () => { if (!document.hidden) fetchNotifications(); };
+        document.addEventListener('visibilitychange', onVisible);
         return () => {
             clearTimeout(timer);
-            clearInterval(interval);
-            document.removeEventListener('visibilitychange', poll);
+            document.removeEventListener('visibilitychange', onVisible);
             sock.disconnect();
         };
     }, [currentUser, fetchNotifications]);

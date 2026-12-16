@@ -28,10 +28,11 @@ test('a changed picture of another user replaces the row, older loaded rows stay
   assert.equal(out[1], prev[1]);
 });
 
-test('the feed asks again on mount, on every connect, when the tab comes back and on a timer', () => {
+test('the feed asks again on mount, on every connect and when the tab comes back, the rest is pushed', () => {
   const src = fs.readFileSync(new URL('../src/components/LiveEarningsBar.jsx', import.meta.url), 'utf8');
   assert.match(src, /\.on\('connect', refresh\)/);
   assert.match(src, /addEventListener\('visibilitychange', refresh\)/);
-  assert.match(src, /setInterval\(refresh, FEED_REFRESH_MS\)/);
+  assert.match(src, /\.on\('feedRows'/);
+  assert.doesNotMatch(src, /setInterval/);
   assert.doesNotMatch(src, /if \(cachedEarningsGlobal\.length === 0\) \{\s*fetchInitial/);
 });

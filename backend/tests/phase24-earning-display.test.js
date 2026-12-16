@@ -530,8 +530,9 @@ test('Live Feed renders source before detail visibly inline, not only in the hov
   assert.doesNotMatch(ticker, /'from an offer'/);
 
   // REST earnings keep metadata intact, and socket events use the same tx shape.
-  const publicRoute = read('backend/routes/public.js');
-  assert.match(publicRoute, /Transaction\.find\(\{[\s\S]*?\.populate\('userId', 'displayName avatarUrl isPrivate'\)[\s\S]*?\.lean\(\)/);
+  // The feed query is shared by the REST endpoint and the push (utils/feedPush.js).
+  const publicRoute = read('backend/utils/feedPush.js');
+  assert.match(publicRoute, /model\('Transaction'\)\.find\(\{[\s\S]*?\.populate\('userId', 'displayName avatarUrl isPrivate'\)[\s\S]*?\.lean\(\)/);
   assert.doesNotMatch(publicRoute, /\.select\([^)]*metadata/);
   assert.match(bar, /socketRef\.current\.on\('newEarning', \(newTx\)/);
   assert.match(bar, /updateEarnings\(\(prev\)/);

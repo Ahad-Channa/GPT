@@ -64,7 +64,7 @@ test('test-mode rewards stay out of the public Live Feed', () => {
   const tx = { transactionType: 'direct_offer_reward', status: 'completed', amount: 5, metadata: { testOffer: true } };
   assert.equal(buildNewEarningPayload({ transaction: tx, user }), null);
   assert.ok(buildNewEarningPayload({ transaction: { ...tx, metadata: {} }, user }));
-  assert.match(read('routes/public.js'), /'metadata\.testOffer': \{ \$ne: true \}/);
+  assert.match(read('utils/feedPush.js'), /'metadata\.testOffer': \{ \$ne: true \}/);
   assert.match(read('services/rewards/rewardService.js'), /directOffer\?\.visibility === 'selected' && \{ testOffer: true \}/);
 });
 

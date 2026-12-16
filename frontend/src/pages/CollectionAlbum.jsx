@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
+import { onUserDataChanged } from '../utils/userDataEvents';
 import {
   CARDS, RARITIES, RARITY_TOTALS, WORLDS, WORLD_BY_ID, WorldIcon, cardImage, collectionRequest, formatCoins,
 } from '../utils/collection.jsx';
@@ -12,7 +13,6 @@ import './CollectionGenerated.css';
 import './Collection.css';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-const REFRESH_MS = 15000;
 const LOCK = (
   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
 );
@@ -48,10 +48,10 @@ export default function CollectionAlbum() {
   useEffect(() => { loadStatus(); }, [loadStatus]);
   useEffect(() => {
     const refresh = () => { if (!document.hidden) loadStatus(); };
-    const interval = setInterval(refresh, REFRESH_MS);
+    const off = onUserDataChanged(refresh);
     window.addEventListener('focus', refresh);
     return () => {
-      clearInterval(interval);
+      off();
       window.removeEventListener('focus', refresh);
     };
   }, [loadStatus]);

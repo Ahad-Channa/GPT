@@ -17,6 +17,7 @@ import { io } from 'socket.io-client';
 import { generateFingerprint } from '../utils/fingerprint';
 import i18n from '../i18n/i18n';
 import { localizeNotification } from '../utils/notificationLocalizer';
+import { emitUserDataChanged } from '../utils/userDataEvents';
 
 // Global fetch interceptor to inject 2FA token
 const originalFetch = window.fetch;
@@ -373,10 +374,16 @@ export const AuthProvider = ({ children }) => {
                 }
 
                 socketRef.current.emit('identify', { firebaseUid: user.uid });
+                // After a reconnect (server restart, lost wifi) the server has to be told again.
+                socketRef.current.off('connect');
+                socketRef.current.on('connect', () => {
+                    socketRef.current?.emit('identify', { firebaseUid: user.uid });
+                });
 
                 socketRef.current.off('walletUpdate'); // remove any stale listener first
                 socketRef.current.on('walletUpdate', ({ walletBalance }) => {
                     setMongoUser(prev => prev ? { ...prev, walletBalance } : prev);
+                    emitUserDataChanged();
                 });
 
                 socketRef.current.off('vipLevelUp');

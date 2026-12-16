@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cardPicture } from '../utils/avatar';
+import { mergeFeedRows } from '../utils/feedMerge';
 import { Link, useNavigate } from 'react-router-dom';
 import { getBonusFeedDisplay, getLiveFeedDisplay, getWithdrawalFeedDisplay } from '../utils/earningDisplay';
 import { useTranslation } from 'react-i18next';
@@ -307,7 +308,7 @@ const Landing = () => {
     };
   }, []);
 
-  // Fetch live payouts / earnings feed + socket + 30s poll
+  // Live payouts / earnings feed: loaded once, then pushed by the server
   useEffect(() => {
     let active = true;
     let freshTimer = 0;
@@ -324,11 +325,16 @@ const Landing = () => {
       }
     };
     fetchFeed();
-    const pollId = setInterval(fetchFeed, 30000);
+    const onVisible = () => { if (!document.hidden) fetchFeed(); };
+    document.addEventListener('visibilitychange', onVisible);
 
     let socket;
     try {
       socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+      socket.io.on('reconnect', fetchFeed);
+      socket.on('feedRows', (rows) => {
+        if (active && Array.isArray(rows)) setRawFeed((prev) => mergeFeedRows(prev, rows).slice(0, 50));
+      });
       socket.on('newEarning', (newTx) => {
         if (!active || !newTx) return;
         setRawFeed((prev) => [newTx, ...prev.filter((t) => t._id !== newTx._id)].slice(0, 50));

@@ -9,15 +9,8 @@ const {
 } = require('../utils/earningTypes');
 const Faq = require('../models/Faq');
 
-const {
-  FEED_EARNING_TYPES,
-  FEED_STATUSES,
-  FEED_WITHDRAWAL_STATUSES,
-  scrubTransaction,
-  sanitizePublicWithdrawal,
-} = require('../utils/earningFeed');
-const { SPIN_FEED_DELAY_MS, SPIN_FEED_MIN_COINS } = require('../utils/cashSpin');
-const { COLLECTION_FEED_MIN_COINS } = require('../utils/collection');
+const { scrubTransaction } = require('../utils/earningFeed');
+const { loadRecentFeed } = require('../utils/feedPush');
 const { getOfferImages } = require('../utils/offerImages');
 
 // ── GET /api/public/user/:id ──────────────────────────────────────────────────
@@ -140,58 +133,7 @@ router.get('/recent-earnings', async (req, res) => {
     const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 50);
     const skip = Math.max(parseInt(req.query.skip) || 0, 0);
 
-    // Same rule as the live socket broadcast (utils/earningFeed.js).
-    // FEED_EARNING_TYPES includes referral_reward (affiliate earnings).
-    let recentEarnings = await Transaction.find({
-      $or: [
-        {
-          transactionType: { $in: FEED_EARNING_TYPES },
-          status: { $in: FEED_STATUSES },
-          amount: { $gt: 0 },
-          // Rewards from test-mode offers are not shown publicly.
-          'metadata.testOffer': { $ne: true }
-        },
-        {
-          transactionType: 'spin_reward',
-          status: { $in: FEED_STATUSES },
-          amount: { $gte: SPIN_FEED_MIN_COINS },
-          // Not before the reel has stopped (same delay as the socket event).
-          createdAt: { $lte: new Date(Date.now() - SPIN_FEED_DELAY_MS) }
-        },
-        {
-          transactionType: 'collection_reward',
-          status: { $in: FEED_STATUSES },
-          amount: { $gte: COLLECTION_FEED_MIN_COINS }
-        },
-        {
-          transactionType: 'withdrawal',
-          status: { $in: FEED_WITHDRAWAL_STATUSES }
-        }
-      ]
-    })
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .populate('userId', 'displayName avatarUrl isPrivate')
-      .lean();
-
-    // Scrub data for users who have their profile set to private
-    recentEarnings = recentEarnings.map(tx => {
-      // If the user was deleted, handle gracefully
-      if (!tx.userId) {
-        tx.userId = { displayName: 'Unknown', avatarUrl: '', isPrivate: true };
-      }
-
-      let processedTx = tx;
-      if (tx.userId.isPrivate) {
-        processedTx = scrubTransaction(tx);
-      }
-      // Withdrawals never expose the payout destination (email / wallet address).
-      if (tx.transactionType === 'withdrawal') {
-        processedTx = sanitizePublicWithdrawal(processedTx);
-      }
-      return processedTx;
-    });
+    const recentEarnings = await loadRecentFeed({ limit, skip });
 
     res.status(200).json({ success: true, earnings: recentEarnings });
 

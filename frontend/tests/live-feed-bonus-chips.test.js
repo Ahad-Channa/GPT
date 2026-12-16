@@ -58,7 +58,7 @@ test('live feed uses bonus chips without popup and supports mouse dragging', () 
 test('backend feed includes affiliate earnings', () => {
   const feed = fs.readFileSync(path.join(here, '../../backend/utils/earningFeed.js'), 'utf8');
   assert.match(feed, /'vip_reward',\s*'referral_reward',/);
-  const pub = fs.readFileSync(path.join(here, '../../backend/routes/public.js'), 'utf8');
+  const pub = fs.readFileSync(path.join(here, '../../backend/utils/feedPush.js'), 'utf8');
   assert.match(pub, /transactionType: \{ \$in: FEED_EARNING_TYPES \}/);
 });
 
