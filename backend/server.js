@@ -168,6 +168,7 @@ scheduleCron('0 0 1 * *', async () => {
 const ChatMessage = require('./models/ChatMessage');
 const User = require('./models/User');
 const { registerSocket } = require('./utils/walletEvents');
+const socketAuth = require('./utils/socketAuth').createSocketAuth();
 const { normalizeChatLanguage, getChatRoomName } = require('./utils/chatLanguages');
 
 const broadcastRoomLiveCount = (lang) => {
@@ -182,8 +183,10 @@ io.on('connection', (socket) => {
 
   // ── Identity registration (wallet push) ─────────────────────────────────
   // Client emits this immediately after connecting so we can target them by UID
-  socket.on('identify', ({ firebaseUid }) => {
-    if (firebaseUid) registerSocket(firebaseUid, socket);
+  // The uid comes from the verified token, never from the browser's word.
+  socket.on('identify', async (payload) => {
+    const auth = await socketAuth.authenticate(payload);
+    if (auth) registerSocket(auth.uid, socket);
   });
 
   // ── Language-scoped live chat rooms ─────────────────────────────────────
@@ -204,20 +207,23 @@ io.on('connection', (socket) => {
     broadcastRoomLiveCount(nextLang);
   });
 
-  socket.on('joinAdminChat', () => {
-    socket.join('adminChat');
+  socket.on('joinAdminChat', async (payload) => {
+    if (await socketAuth.canJoinAdminChat(payload)) socket.join('adminChat');
   });
 
   // ── Global live chat (per language room) ────────────────────────────────
   socket.on('sendMessage', async (data) => {
     try {
-      if (!data.userId || !data.message) return;
-      const user = await User.findById(data.userId);
-      if (!user) return;
+      const text = typeof data?.message === 'string' ? data.message.trim().slice(0, 500) : '';
+      if (!text) return;
+      // The author is the logged-in user of the token. A userId in the payload is ignored.
+      const auth = await socketAuth.authenticate(data);
+      if (!auth) return;
+      const user = auth.user;
       const msgLang = normalizeChatLanguage(data.language || socket.data.chatLanguage);
       const newMsg = new ChatMessage({
         userId: user._id,
-        message: data.message.trim().slice(0, 500),
+        message: text,
         language: msgLang
       });
       await newMsg.save();
@@ -244,21 +250,23 @@ io.on('connection', (socket) => {
 
   // ── Support ticket rooms ─────────────────────────────────────
   // Client emits this to subscribe to a specific ticket's real-time feed
-  socket.on('joinSupportRoom', ({ ticketId }) => {
-    if (ticketId) {
-      socket.join(`support:${ticketId}`);
+  // Only the ticket's owner and support staff may listen to a ticket.
+  socket.on('joinSupportRoom', async (payload) => {
+    try {
+      const ticketId = await socketAuth.canJoinTicket(payload);
+      if (ticketId) socket.join(`support:${ticketId}`);
+    } catch (err) {
+      console.error('Socket join support room error:', err);
     }
   });
 
-  socket.on('leaveSupportRoom', ({ ticketId }) => {
-    if (ticketId) {
-      socket.leave(`support:${ticketId}`);
-    }
+  socket.on('leaveSupportRoom', (payload) => {
+    if (payload?.ticketId) socket.leave(`support:${payload.ticketId}`);
   });
 
   // Admin joins a room to watch all ticket updates
-  socket.on('joinAdminSupport', () => {
-    socket.join('adminSupport');
+  socket.on('joinAdminSupport', async (payload) => {
+    if (await socketAuth.canJoinAdminSupport(payload)) socket.join('adminSupport');
   });
 
   socket.on('disconnect', () => {

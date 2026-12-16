@@ -118,7 +118,7 @@ router.post('/message', requireAuth, async (req, res) => {
         }
       });
       // Notify admin panel of new/updated ticket
-      io.emit('supportTicketUpdate', {
+      io.to('adminSupport').emit('supportTicketUpdate', {
         ticketId: ticket._id,
         userId: req.authUser._id,
         status: ticket.status,
@@ -249,7 +249,7 @@ router.post('/tickets/:id/reply', requireAdmin, async (req, res) => {
         }
       });
       // Notify ticket list update
-      io.emit('supportTicketUpdate', {
+      io.to('adminSupport').emit('supportTicketUpdate', {
         ticketId: ticket._id,
         userId: ticket.userId._id,
         status: ticket.status,
@@ -289,7 +289,7 @@ router.patch('/tickets/:id/status', requireAdmin, async (req, res) => {
     }
     // Always broadcast ticket update
     if (io) {
-      io.emit('supportTicketUpdate', {
+      io.to('adminSupport').emit('supportTicketUpdate', {
         ticketId: ticket._id,
         userId: ticket.userId._id,
         status: ticket.status,

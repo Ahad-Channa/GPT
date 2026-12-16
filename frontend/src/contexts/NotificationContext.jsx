@@ -1,3 +1,4 @@
+import { emitAuthed, IDENTIFY_EVENT } from '../utils/socketAuth';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from './AuthContext';
 import io from 'socket.io-client';
@@ -194,9 +195,11 @@ export const NotificationProvider = ({ children }) => {
         };
         const sock = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
         sock.on('connect', () => {
-            sock.emit('identify', { firebaseUid: currentUser.uid });
+            emitAuthed(sock, 'identify', currentUser);
             changed();
         });
+        const identifyAgain = () => emitAuthed(sock, 'identify', currentUser);
+        window.addEventListener(IDENTIFY_EVENT, identifyAgain);
         sock.on('notificationsChanged', changed);
 
         const onVisible = () => { if (!document.hidden) fetchNotifications(); };
@@ -204,6 +207,7 @@ export const NotificationProvider = ({ children }) => {
         return () => {
             clearTimeout(timer);
             document.removeEventListener('visibilitychange', onVisible);
+            window.removeEventListener(IDENTIFY_EVENT, identifyAgain);
             sock.disconnect();
         };
     }, [currentUser, fetchNotifications]);

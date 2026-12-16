@@ -1,3 +1,4 @@
+import { emitAuthed, IDENTIFY_EVENT } from '../utils/socketAuth';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { 
     onAuthStateChanged, 
@@ -54,6 +55,12 @@ export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
     const [currentUser, setCurrentUser] = useState(null);
+    useEffect(() => {
+        if (!currentUser) return undefined;
+        const identifyAgain = () => emitAuthed(socketRef.current, 'identify', currentUser);
+        window.addEventListener(IDENTIFY_EVENT, identifyAgain);
+        return () => window.removeEventListener(IDENTIFY_EVENT, identifyAgain);
+    }, [currentUser]);
     const [mongoUser, setMongoUser] = useState(null);
     const [twoFactorRequired, setTwoFactorRequired] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -274,6 +281,7 @@ export const AuthProvider = ({ children }) => {
             const data = await res.json();
             if (data.success) {
                 localStorage.setItem('twoFactorToken', data.twoFactorToken);
+                window.dispatchEvent(new Event(IDENTIFY_EVENT));
                 setTwoFactorRequired(false);
                 setMongoUser(data.user);
                 return { success: true };
@@ -311,6 +319,7 @@ export const AuthProvider = ({ children }) => {
             const data = await res.json();
             if (data.success) {
                 localStorage.setItem('twoFactorToken', data.twoFactorToken);
+                window.dispatchEvent(new Event(IDENTIFY_EVENT));
                 setMongoUser(data.user);
                 return { success: true };
             }
@@ -373,11 +382,11 @@ export const AuthProvider = ({ children }) => {
                     socketRef.current = io(socketUrl, { transports: ['websocket', 'polling'] });
                 }
 
-                socketRef.current.emit('identify', { firebaseUid: user.uid });
+                emitAuthed(socketRef.current, 'identify', user);
                 // After a reconnect (server restart, lost wifi) the server has to be told again.
                 socketRef.current.off('connect');
                 socketRef.current.on('connect', () => {
-                    socketRef.current?.emit('identify', { firebaseUid: user.uid });
+                    emitAuthed(socketRef.current, 'identify', user);
                 });
 
                 socketRef.current.off('walletUpdate'); // remove any stale listener first

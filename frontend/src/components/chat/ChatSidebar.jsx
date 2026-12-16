@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react
 import io from 'socket.io-client';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
+import { emitAuthed } from '../../utils/socketAuth';
 import { useNotifications } from '../../contexts/NotificationContext';
 import SupportChat from '../SupportChat';
 import { FiX, FiSend, FiTrash2, FiMessageSquare } from 'react-icons/fi';
@@ -508,7 +509,7 @@ const ChatSidebar = ({ isOpen, onClose }) => {
   const sendMessage = (e) => {
     e.preventDefault();
     if (!newMsg.trim() || !socket || !mongoUser) return;
-    socket.emit('sendMessage', { userId: mongoUser._id, message: newMsg.trim(), language: chatLang });
+    emitAuthed(socket, 'sendMessage', currentUser, { message: newMsg.trim(), language: chatLang });
     setNewMsg('');
     setTimeout(() => scrollToBottom('smooth'), 50);
   };

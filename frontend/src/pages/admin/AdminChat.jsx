@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import io from 'socket.io-client';
 import { useAuth } from '../../contexts/AuthContext';
+import { emitAuthed } from '../../utils/socketAuth';
 import {
   FiMessageSquare, FiTrash2, FiRefreshCw, FiSearch,
   FiClock, FiAlertCircle, FiCheck
@@ -61,7 +62,7 @@ const AdminChat = () => {
     const socket = io(SOCKET_URL);
     socketRef.current = socket;
 
-    const joinAdminRoom = () => socket.emit('joinAdminChat');
+    const joinAdminRoom = () => emitAuthed(socket, 'joinAdminChat', currentUser);
     socket.on('connect', joinAdminRoom);
     if (socket.connected) joinAdminRoom();
 

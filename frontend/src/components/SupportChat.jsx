@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
+import { emitAuthed } from '../utils/socketAuth';
 import { FiHeadphones } from 'react-icons/fi';
 import { getLevelFromEarned, LEVEL_BADGES } from '../utils/vipLevels';
 import UserAvatar from './UserAvatar';
@@ -379,7 +380,9 @@ const SupportChat = ({ socket, chatLang }) => {
   useEffect(() => {
     if (!socket || !ticket) return;
 
-    socket.emit('joinSupportRoom', { ticketId: ticket._id });
+    const join = () => emitAuthed(socket, 'joinSupportRoom', currentUser, { ticketId: ticket._id });
+    join();
+    socket.on('connect', join); // rooms are gone after a reconnect
 
     const onMsg = ({ ticketId, message }) => {
       if (ticketId !== ticket._id) return;
@@ -398,10 +401,11 @@ const SupportChat = ({ socket, chatLang }) => {
 
     return () => {
       socket.emit('leaveSupportRoom', { ticketId: ticket._id });
+      socket.off('connect', join);
       socket.off('supportMessage', onMsg);
       socket.off('ticketClosed', onClosed);
     };
-  }, [socket, ticket]);
+  }, [socket, ticket, currentUser]);
 
   useLayoutEffect(() => {
     if (messages.length === 0) return;

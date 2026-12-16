@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { emitAuthed } from '../../utils/socketAuth';
 import {
   FiHeadphones, FiSend, FiClock, FiCheckCircle,
   FiAlertCircle, FiRefreshCw, FiUser
@@ -60,13 +61,18 @@ const AdminSupport = () => {
   const [loadingTicket, setLoadingTicket] = useState(false);
   const [counts, setCounts]         = useState({});
   const [socket, setSocket]         = useState(null);
+  const selectedIdRef = useRef(null);
   const endRef = useRef(null);
   const inputRef = useRef(null);
 
   // socket setup
   useEffect(() => {
     const sock = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
-    sock.emit('joinAdminSupport');
+    // Runs on every (re)connect: the admin room and the open ticket's room.
+    sock.on('connect', () => {
+      emitAuthed(sock, 'joinAdminSupport', currentUser);
+      if (selectedIdRef.current) emitAuthed(sock, 'joinSupportRoom', currentUser, { ticketId: selectedIdRef.current });
+    });
     setSocket(sock);
     sock.on('supportTicketUpdate', (update) => {
       setTickets(prev => {
@@ -94,7 +100,7 @@ const AdminSupport = () => {
       });
     });
     return () => sock.disconnect();
-  }, []);
+  }, [currentUser]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (endRef.current) endRef.current.scrollIntoView({ behavior: 'smooth' });
@@ -138,7 +144,8 @@ const AdminSupport = () => {
     // Join socket room for this ticket
     if (socket) {
       if (selected) socket.emit('leaveSupportRoom', { ticketId: selected._id });
-      socket.emit('joinSupportRoom', { ticketId: ticket._id });
+      selectedIdRef.current = ticket._id;
+      emitAuthed(socket, 'joinSupportRoom', currentUser, { ticketId: ticket._id });
     }
     try {
       const token = await getToken();

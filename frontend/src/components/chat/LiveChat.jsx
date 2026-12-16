@@ -3,6 +3,7 @@ import { cardPicture } from '../../utils/avatar';
 import io from 'socket.io-client';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
+import { emitAuthed } from '../../utils/socketAuth';
 import { FiX, FiSend, FiMessageSquare, FiTrash2, FiUsers, FiSmile } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
@@ -121,7 +122,7 @@ const LiveChat = ({ isOpen, onClose }) => {
   const handleSend = (e) => {
     e.preventDefault();
     if (!newMessage.trim() || !socket || !mongoUser) return;
-    socket.emit('sendMessage', { userId: mongoUser._id, message: newMessage.trim() });
+    emitAuthed(socket, 'sendMessage', currentUser, { message: newMessage.trim() });
     setNewMessage('');
   };
 

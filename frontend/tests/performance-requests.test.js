@@ -8,7 +8,7 @@ test('notifications are pushed, there is no polling', () => {
   const src = read('contexts/NotificationContext.jsx');
   assert.doesNotMatch(src, /setInterval/);
   assert.match(src, /sock\.on\('notificationsChanged', changed\)/);
-  assert.match(src, /emit\('identify', \{ firebaseUid: currentUser\.uid \}\)/);
+  assert.match(src, /emitAuthed\(sock, 'identify', currentUser\)/);
 });
 
 test('spin, pack and album pages reload on a push instead of a timer', () => {
@@ -18,7 +18,7 @@ test('spin, pack and album pages reload on a push instead of a timer', () => {
     assert.doesNotMatch(src, /setInterval\(refresh/, page);
   }
   assert.doesNotMatch(read('pages/Landing.jsx'), /setInterval\(fetchFeed/);
-  assert.match(read('contexts/AuthContext.jsx'), /on\('connect', \(\) => \{\s*socketRef\.current\?\.emit\('identify'/);
+  assert.match(read('contexts/AuthContext.jsx'), /on\('connect', \(\) => \{\s*emitAuthed\(socketRef\.current, 'identify', user\)/);
 });
 
 test('a card picture is fetched in one place, and hidden pictures are not rendered', () => {

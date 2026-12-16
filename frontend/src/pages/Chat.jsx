@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import io from 'socket.io-client';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
+import { emitAuthed } from '../utils/socketAuth';
 import Header from '../components/layout/Header';
 import SupportChat from '../components/SupportChat';
 import { FiSend, FiTrash2, FiUsers, FiMessageSquare, FiZap, FiHeadphones, FiShield, FiStar } from 'react-icons/fi';
@@ -198,7 +199,7 @@ const Chat = () => {
   const sendMessage = (e) => {
     e.preventDefault();
     if (!newMsg.trim() || !socket || !mongoUser) return;
-    socket.emit('sendMessage', { userId: mongoUser._id, message: newMsg.trim(), language: 'en' });
+    emitAuthed(socket, 'sendMessage', currentUser, { message: newMsg.trim(), language: 'en' });
     setNewMsg('');
   };
 
