@@ -3,12 +3,9 @@ const router = express.Router();
 const User = require('../models/User');
 const Settings = require('../models/Settings');
 const { verifyToken } = require('../middlewares/authMiddleware');
-const { SPIN_REWARDS, resolveSpinConfig } = require('../utils/cashSpin');
+const { SPIN_FEED_DELAY_MS, SPIN_REWARDS, resolveSpinConfig } = require('../utils/cashSpin');
 const { broadcastNewEarning } = require('../utils/earningFeed');
 const { getSpinStatus, playSpin } = require('../services/spin/spinService');
-
-// The reel needs about 8 seconds; the Live Feed must not reveal the win earlier.
-const FEED_DELAY_MS = 9000;
 
 const fail = (res, error, label) => {
   if (error.status) {
@@ -62,7 +59,7 @@ router.post('/', (req, res, next) => { req.timingStart = Date.now(); next(); }, 
     if (Date.now() - req.timingStart > 1000) console.warn('[timing] spin total=%dms auth=%dms setup=%dms play=%dms', Date.now() - req.timingStart, authMs, playStart - req.timingStart - authMs, playMs);
 
     // No wallet socket push here: the page refreshes the balance after "Collect".
-    setTimeout(() => broadcastNewEarning({ transaction: result.transaction, user: result.user }), FEED_DELAY_MS).unref?.();
+    setTimeout(() => broadcastNewEarning({ transaction: result.transaction, user: result.user }), SPIN_FEED_DELAY_MS).unref?.();
 
     res.json({
       success: true,

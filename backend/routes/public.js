@@ -16,7 +16,7 @@ const {
   scrubTransaction,
   sanitizePublicWithdrawal,
 } = require('../utils/earningFeed');
-const { SPIN_FEED_MIN_COINS } = require('../utils/cashSpin');
+const { SPIN_FEED_DELAY_MS, SPIN_FEED_MIN_COINS } = require('../utils/cashSpin');
 const { COLLECTION_FEED_MIN_COINS } = require('../utils/collection');
 const { getOfferImages } = require('../utils/offerImages');
 
@@ -154,7 +154,9 @@ router.get('/recent-earnings', async (req, res) => {
         {
           transactionType: 'spin_reward',
           status: { $in: FEED_STATUSES },
-          amount: { $gte: SPIN_FEED_MIN_COINS }
+          amount: { $gte: SPIN_FEED_MIN_COINS },
+          // Not before the reel has stopped (same delay as the socket event).
+          createdAt: { $lte: new Date(Date.now() - SPIN_FEED_DELAY_MS) }
         },
         {
           transactionType: 'collection_reward',

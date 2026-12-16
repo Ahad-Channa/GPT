@@ -6,6 +6,7 @@ import UserAvatar from './UserAvatar';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { patchOwnFeedRows } from '../utils/feedUser';
+import { mergeFeedRows } from '../utils/feedMerge';
 import { io } from 'socket.io-client';
 import { getBonusFeedDisplay, getEarningDisplay, getLiveFeedDisplay, getWithdrawalFeedDisplay } from '../utils/earningDisplay';
 
@@ -13,6 +14,9 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const SOCKET_URL = import.meta.env.VITE_API_URL
   ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
   : 'http://localhost:5000';
+
+// The socket brings new earnings at once. This is the safety net for events the page missed.
+const FEED_REFRESH_MS = 20000;
 
 // Global cache in memory so navigating across pages has ZERO delay and NO fake flash
 let cachedEarningsGlobal = [];
@@ -66,28 +70,36 @@ const LiveEarningsBar = () => {
     updateEarnings((prev) => patchOwnFeedRows(prev, mongoUser));
   }, [mongoUser, updateEarnings]);
 
-  // Initial fetch on mount (only replaces if cache is empty or refreshes)
+  // Newest rows from the server: on mount (the cached rows may be old), after every
+  // (re)connect of the socket, when the tab comes back and every few seconds.
   useEffect(() => {
-    const fetchInitial = async () => {
+    let loading = false;
+    const refresh = async () => {
+      if (loading || document.hidden) return;
+      loading = true;
       try {
         const res = await fetch(`${API}/public/recent-earnings?limit=20&skip=0`);
         const data = await res.json();
         if (data.success && Array.isArray(data.earnings)) {
-          updateEarnings(data.earnings);
-          if (data.earnings.length < 20) setHasMore(false);
+          if (cachedEarningsGlobal.length === 0 && data.earnings.length < 20) setHasMore(false);
+          updateEarnings((prev) => mergeFeedRows(prev, data.earnings));
         }
       } catch (err) {
         console.error('Failed to load recent earnings', err);
+      } finally {
+        loading = false;
       }
     };
 
-    if (cachedEarningsGlobal.length === 0) {
-      fetchInitial();
-    }
+    refresh();
+    const interval = setInterval(refresh, FEED_REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('online', refresh);
 
     // Socket listener for real-time live feed updates
     try {
       socketRef.current = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+      socketRef.current.on('connect', refresh);
       socketRef.current.on('newEarning', (newTx) => {
         updateEarnings((prev) => {
           const updated = [newTx, ...prev.filter((t) => t._id !== newTx._id)];
@@ -99,6 +111,9 @@ const LiveEarningsBar = () => {
     }
 
     return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('online', refresh);
       if (socketRef.current) {
         socketRef.current.disconnect();
         socketRef.current = null;

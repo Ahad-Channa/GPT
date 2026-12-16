@@ -10,6 +10,8 @@ const DEFAULT_SPIN_WEIGHTS = Object.freeze([32, 24, 17, 12, 7, 4, 1.6, 1.2, 0.7,
 const COINS_PER_SPIN = 5000;        // one spin per $5 of offer earnings
 const SPIN_EXPIRY_DAYS = 30;
 const SPIN_FEED_MIN_COINS = 1000;   // only wins from $1 appear in the Live Feed
+// The reel needs about 8 seconds; the Live Feed must not show the win earlier.
+const SPIN_FEED_DELAY_MS = 9000;
 
 // Weights have at most two decimals, so they are handled as whole hundredths.
 const WEIGHT_SCALE = 100;
@@ -65,6 +67,7 @@ module.exports = {
   COINS_PER_SPIN,
   DEFAULT_SPIN_WEIGHTS,
   SPIN_EXPIRY_DAYS,
+  SPIN_FEED_DELAY_MS,
   SPIN_FEED_MIN_COINS,
   SPIN_REWARDS,
   WEIGHT_TOTAL,
