@@ -35,6 +35,27 @@ const drawScale = (width, height, dpr) => Math.max(1, Math.min(dpr || 1, Math.sq
 // them do nothing: only the Skip button is faster. The first one turns this long after the click.
 const FIRST_CARD_MS = 2800;
 
+// Each card picture is downloaded once per visit: Rive gets the bytes, the "You got" list
+// shows the same bytes (also when the server sends no cache headers).
+const pictures = new Map();
+const pictureUrls = new Map();
+const cardPicture = (id) => {
+  if (!pictures.has(id)) {
+    const loading = fetch(cardImage(id, 720))
+      .then((res) => {
+        if (!res.ok) throw new Error(`Card picture ${id}: ${res.status}`);
+        return res.blob();
+      })
+      .then((blob) => {
+        pictureUrls.set(id, URL.createObjectURL(blob));
+        return blob.arrayBuffer();
+      });
+    loading.catch(() => pictures.delete(id));
+    pictures.set(id, loading);
+  }
+  return pictures.get(id);
+};
+
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
@@ -335,8 +356,7 @@ export default function CollectionPack() {
     state.done = [];
     setStageFx({ charge: false, torn: false, dealt: false });
     const images = await Promise.all(cardsRef.current.map(async (card) => {
-      const buffer = await (await fetch(cardImage(card.id, 720))).arrayBuffer();
-      return state.lib.decodeImage(new Uint8Array(buffer));
+      return state.lib.decodeImage(new Uint8Array(await cardPicture(card.id)));
     }));
     cardsRef.current.forEach((card, i) => {
       const prefix = `card${i + 1}`;
@@ -467,10 +487,9 @@ export default function CollectionPack() {
     };
 
     try {
-      const images = await Promise.all(data.cards.map(async (card) => {
-        const buffer = await (await fetch(cardImage(card.id, 720))).arrayBuffer();
-        return state.lib.decodeImage(new Uint8Array(buffer));
-      }));
+      const images = await Promise.all(data.cards.map(async (card) => (
+        state.lib.decodeImage(new Uint8Array(await cardPicture(card.id)))
+      )));
       if (run.current !== runId || !state.vm) return;
       data.cards.forEach((card, i) => {
         const prefix = `card${i + 1}`;
@@ -660,7 +679,8 @@ export default function CollectionPack() {
                       </div>
                     </div>
                     <div className="row">
-                      {cards.map((card, i) => {
+                      {/* Only without Rive: hidden pictures would be downloaded for nothing. */}
+                      {stageMode === 'fallback' && cards.map((card, i) => {
                         const world = WORLD_BY_ID[CARD_BY_ID[card.id].world];
                         return (
                           <div
@@ -746,9 +766,9 @@ export default function CollectionPack() {
                   <div className="panel got">
                     <h3>{t('collection.youGot')}</h3>
                     <ul>
-                      {cards.map((card, i) => (
+                      {done && cards.map((card, i) => (
                         <li key={`${card.id}-${i}`}>
-                          <img src={cardImage(card.id, 440)} alt="" />
+                          <img src={pictureUrls.get(card.id) || cardImage(card.id, 720)} alt="" />
                           <div>
                             <span className={`r-chip r-${card.rarity}`}>{rarityName(card.rarity)}</span>
                             <div className="w">{WORLD_BY_ID[CARD_BY_ID[card.id].world].name}</div>

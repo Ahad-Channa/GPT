@@ -25,17 +25,21 @@ const models = (overrides = {}) => ({
 // Reads the account and brings it up to date with the user's offer earnings.
 // Nothing is saved here.
 const loadSynced = async ({ db, userId, startAt, now, session }) => {
-  const account = await withSession(db.SpinAccount.findOne({ userId }), session);
-  const stored = account
-    ? { counted: account.counted, lots: account.lots, debt: account.debt }
-    : emptyState();
-  const rows = startAt
-    ? await withSession(db.Transaction.find({
+  const readAccount = () => withSession(db.SpinAccount.findOne({ userId }), session);
+  const readRows = () => (startAt
+    ? withSession(db.Transaction.find({
       userId,
       transactionType: { $in: REAL_OFFER_EARNING_TYPES },
       createdAt: { $gte: startAt },
     }).select('amount status createdAt'), session)
-    : [];
+    : []);
+  // Outside a transaction both reads run at once; a session takes one query at a time.
+  const [account, rows] = session
+    ? [await readAccount(), await readRows()]
+    : await Promise.all([readAccount(), readRows()]);
+  const stored = account
+    ? { counted: account.counted, lots: account.lots, debt: account.debt }
+    : emptyState();
   return { account, ...syncSpinState(stored, rows, now) };
 };
 

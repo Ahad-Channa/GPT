@@ -7,6 +7,17 @@ const { SPIN_FEED_DELAY_MS, SPIN_REWARDS, resolveSpinConfig } = require('../util
 const { broadcastNewEarning } = require('../utils/earningFeed');
 const { getSpinStatus, playSpin } = require('../services/spin/spinService');
 
+// Starts reading the settings while the login is being checked: every database
+// round trip is time the user waits.
+const withSettings = (req, res, next) => {
+  if (req.headers?.authorization) {
+    req.settingsPromise = Settings.getSingleton();
+    req.settingsPromise.catch(() => {}); // awaited (and reported) by the route
+  }
+  next();
+};
+const readSettings = (req) => req.settingsPromise || Settings.getSingleton();
+
 const fail = (res, error, label) => {
   if (error.status) {
     return res.status(error.status).json({ success: false, error: error.message, code: error.code });
@@ -26,11 +37,11 @@ router.get('/config', verifyToken, async (req, res) => {
 });
 
 // GET /api/spin/status - the user's spins and the possible rewards
-router.get('/status', verifyToken, async (req, res) => {
+router.get('/status', withSettings, verifyToken, async (req, res) => {
   try {
-    const config = resolveSpinConfig(await Settings.getSingleton());
+    const config = resolveSpinConfig(await readSettings(req));
     if (!config.enabled) return res.json({ success: true, enabled: false });
-    const user = await User.findOne({ firebaseUid: req.user.uid }).select('_id');
+    const user = req.userRecord || await User.findOne({ firebaseUid: req.user.uid }).select('_id');
     if (!user) return res.status(404).json({ success: false, error: 'User not found' });
     const summary = await getSpinStatus({ userId: user._id, startAt: config.startAt });
     res.json({ success: true, enabled: true, rewards: SPIN_REWARDS, ...summary });
@@ -41,13 +52,13 @@ router.get('/status', verifyToken, async (req, res) => {
 
 // POST /api/spin - use one spin. The request body is ignored on purpose: the
 // server alone decides the reward.
-router.post('/', (req, res, next) => { req.timingStart = Date.now(); next(); }, verifyToken, async (req, res) => {
+router.post('/', (req, res, next) => { req.timingStart = Date.now(); next(); }, withSettings, verifyToken, async (req, res) => {
   try {
     const authMs = Date.now() - req.timingStart;
     // Both at once: every database round trip is time the user waits.
     const [settings, user] = await Promise.all([
-      Settings.getSingleton(),
-      User.findOne({ firebaseUid: req.user.uid }).select('_id'),
+      readSettings(req),
+      req.userRecord || User.findOne({ firebaseUid: req.user.uid }).select('_id'),
     ]);
     const config = resolveSpinConfig(settings);
     if (!config.enabled) return res.status(404).json({ success: false, error: 'Cash Spin is not available.' });

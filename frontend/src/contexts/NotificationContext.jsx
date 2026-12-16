@@ -6,6 +6,9 @@ import { EARNINGS_CHANGE_NOTIFICATION_TYPES, emitEarningsChanged } from '../util
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const SOCKET_URL = API.replace(/\/api\/?$/, '');
 
+// New notifications are pushed over the socket. This is only the backup.
+const BACKUP_POLL_MS = 60000;
+
 
 const NotificationContext = createContext();
 
@@ -111,6 +114,10 @@ export const NotificationProvider = ({ children }) => {
     const prevNotifsRef = useRef([]);
     // True after the first successful load: everything already there is not "new".
     const loadedOnceRef = useRef(false);
+    // One request at a time (two at once could play the sound twice); a push that
+    // arrives meanwhile asks for one more.
+    const loadingRef = useRef(false);
+    const againRef = useRef(false);
 
     const fetchNotifications = useCallback(async () => {
         if (!currentUser) {
@@ -120,6 +127,11 @@ export const NotificationProvider = ({ children }) => {
             loadedOnceRef.current = false;
             return;
         }
+        if (loadingRef.current) {
+            againRef.current = true;
+            return;
+        }
+        loadingRef.current = true;
 
         try {
             const token = await currentUser.getIdToken();
@@ -158,16 +170,46 @@ export const NotificationProvider = ({ children }) => {
             }
         } catch (error) {
             console.error("Failed to fetch notifications:", error);
+        } finally {
+            loadingRef.current = false;
+            if (againRef.current) {
+                againRef.current = false;
+                fetchNotifications();
+            }
         }
     }, [currentUser]);
 
     useEffect(() => {
         fetchNotifications();
-        
-        // Polling every 5 seconds for a near real-time feel
-        const BarlowvalId = setInterval(fetchNotifications, 5000);
-        return () => clearInterval(BarlowvalId);
-    }, [fetchNotifications]);
+        if (!currentUser) return undefined;
+
+        let timer = 0;
+        // A short delay: several notifications of one event become one request.
+        const soon = () => {
+            clearTimeout(timer);
+            timer = setTimeout(fetchNotifications, 500);
+        };
+        const sock = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+        sock.on('connect', () => {
+            sock.emit('identify', { firebaseUid: currentUser.uid });
+            soon();
+        });
+        sock.on('notificationsChanged', soon);
+
+        const poll = () => { if (!document.hidden) fetchNotifications(); };
+        const interval = setInterval(poll, BACKUP_POLL_MS);
+        document.addEventListener('visibilitychange', poll);
+        return () => {
+            clearTimeout(timer);
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', poll);
+            sock.disconnect();
+        };
+    }, [currentUser, fetchNotifications]);
+
+    useEffect(() => {
+        if (isPanelOpen) fetchNotifications();
+    }, [isPanelOpen, fetchNotifications]);
 
     const markAsRead = async () => {
         if (!currentUser || unreadCount === 0) return;

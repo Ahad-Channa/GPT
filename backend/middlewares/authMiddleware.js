@@ -65,6 +65,8 @@ const verifyToken = async (req, res, next) => {
     }
 
     req.user = decodedToken;
+    // Read above anyway: routes can use it instead of asking the database again.
+    req.userRecord = userRecord || null;
     next();
   } catch (error) {
     console.error('Firebase Token Verification Error:', error.message);

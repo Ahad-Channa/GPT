@@ -75,4 +75,26 @@ const notificationSchema = new mongoose.Schema(
 // Compound index for fast per-user queries (newest first)
 notificationSchema.index({ userId: 1, createdAt: -1 });
 
+// A new notification tells the user's open tabs to load their notifications now
+// (no content is sent). The pages only poll once a minute as a backup.
+const announce = async (userIds) => {
+  try {
+    const ids = [...new Set(userIds.filter(Boolean).map(String))];
+    if (!ids.length) return;
+    const { emitToUser } = require('../utils/walletEvents');
+    const users = await mongoose.model('User').find({ _id: { $in: ids } }).select('firebaseUid').lean();
+    for (const user of users) emitToUser(user.firebaseUid, 'notificationsChanged', {});
+  } catch (error) {
+    console.warn('[Notification] push failed:', error.message);
+  }
+};
+notificationSchema.pre('save', function () { this.$locals.wasNew = this.isNew; });
+notificationSchema.post('save', function (doc) {
+  if (doc.$locals.wasNew) announce([doc.userId]);
+});
+notificationSchema.post('insertMany', (docs) => {
+  announce((Array.isArray(docs) ? docs : [docs]).map((doc) => doc.userId));
+});
+notificationSchema.statics.announce = announce;
+
 module.exports = mongoose.model('Notification', notificationSchema);
