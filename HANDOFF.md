@@ -1308,3 +1308,10 @@ All code on `merge-main-test` (last code commit 996dbc7), frontend only, nothing
 - **Also:** offer popup keys that were still English in es/pt/ru/pl/tr translated; the Turkish offer and Goodpicks texts contained a lot of Italian, replaced with Turkish.
 - **Checked:** real modal in headless Edge (fake offer with old instructions text): es desktop incl. error + successful submit, de and ur on mobile width. Backend 749 / 745 / 4 known, frontend 157 / 152 / 5 known, build ok.
 - **NEXT:** user deploys the staging frontend, then the German reply to Harun.
+
+## UPDATE 2026-12-16: database distance measured, live vs staging (no code change)
+- **Harun:** "which database? it should already all be in the same region". He is right for live.
+- **Measured** from the office PC (read-only GETs, ~25 pairs, reused connection, median): `/api/health` (no DB) against `/api/public/r/ZZZZZZZZ` (one `User.findOne`). **Live** `api.taskmint.me`: 190 ms vs 195 ms = **about 5 ms server to DB**. **Staging** `taskmint.itskode.com`: 193 ms vs 359 ms = **about 166 ms server to DB**.
+- **This corrects the older notes in this file:** "database far away / move the database into the server's region before live" is true for **staging only**. Live needs no database move. Slow API times measured on staging do not carry over to live.
+- **Also clarified:** Harun's multi-user question was about many different users using spin/packs at once (no problem by design, own accounts per user; real load test still not done, offered before launch), not about double use. The user wants Harun told that the same user in several tabs is protected too.
+- German reply with all three points given to the user (not known yet whether sent).
