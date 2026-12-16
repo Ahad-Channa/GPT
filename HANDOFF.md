@@ -1266,3 +1266,8 @@ All code on `merge-main-test` (last code commit 996dbc7), frontend only, nothing
 ## UPDATE 2026-12-16: "send proofs via support live chat" in a manual offer popup (no code change)
 - Harun asked why the popup still says to send proof via live chat and whether it is because the offer is older than the fix.
 - Cause: it is the offer's own "Proof Instructions" text, typed in the admin when the offer was created (not in the code). Answer for Harun: edit the offer in Admin > Direct Offers > Proof Instructions, in every language it is filled in. Nothing to deploy.
+
+## UPDATE 2026-12-16: Harun after testing (spin better, packs ok, daily bonus question)
+- Harun: the spin runs better but the pictures still stutter a bit while it runs; pack opening is fine again; asked what happens to the daily bonus on a chargeback.
+- Staging was checked at that moment: it still does NOT serve 996dbc7 (no `first spin: token` in the bundle), so his spin test was on the older build. NEXT: user deploys the frontend, spins, sends the `[spin] first spin: ...` console line; no "fixed" message to Harun before that.
+- Daily bonus + chargeback (read in `routes/wallet.js`): before the claim the charged-back offer no longer counts, so progress drops and the bonus can lock again. After the claim the bonus stays (a held bonus is not cancelled either), the streak stays, today stays at 100 %, no second claim that day; the next day needs new earnings. No code change.
