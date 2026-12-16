@@ -1315,3 +1315,9 @@ All code on `merge-main-test` (last code commit 996dbc7), frontend only, nothing
 - **This corrects the older notes in this file:** "database far away / move the database into the server's region before live" is true for **staging only**. Live needs no database move. Slow API times measured on staging do not carry over to live.
 - **Also clarified:** Harun's multi-user question was about many different users using spin/packs at once (no problem by design, own accounts per user; real load test still not done, offered before launch), not about double use. The user wants Harun told that the same user in several tabs is protected too.
 - German reply with all three points given to the user (not known yet whether sent).
+
+## UPDATE 2026-12-16: Harun asks what is missing for taskmint.me (no code change)
+- **Harun:** what is still missing until everything goes to taskmint.me, payouts must be done too, and does everything still update without a reload? Also asked what Cloudflare is (explained: free account + nameserver change, not urgent, he should not switch anything himself).
+- **This is NOT a go-ahead for `main`.**
+- **List given to the user for Harun:** staging deploy + his test; chat security fix; gzip/cache; load test; ArcScale real conversion + chargeback; CPX test mode off + new Security Hash; TheoremReach real survey; keys and postback URLs on live; his decision on casino hold / age-country rules; landing text (other dev); payouts (Tremendous + crypto, separate job). Asked him whether to go live before or after payouts.
+- **Without reload:** notifications, balance, live feed, profile picture/name, spins/packs by push; leaderboard about every minute.
