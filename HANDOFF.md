@@ -1332,3 +1332,15 @@ All code on `merge-main-test` (last code commit 996dbc7), frontend only, nothing
 - **Payouts, his requirements:** automatic via the Tremendous API; admin setting for the amount up to which a payout is automatic, above it manual approval (this replaces "admin approves every payout"); every payout needs a unique transaction id so double clicks cannot pay the same coins twice.
 - **Album list, his request (important to him, $999 reserves):** admin list of users with their card count (e.g. 87/100), sorted from closest to 100 down to fewest. Exists already: Admin > Card collection > Statistics with counts per missing-cards group and the claims list (`collectionStats.js`). Missing: the per-user list.
 - **He asks:** can Tremendous start now? Yes, needs his Tremendous sandbox account; crypto provider still not named. Price for payouts still not confirmed.
+
+## WEITERMACHEN HIER (2026-12-16, user goes home and continues there)
+The last thing on the table: I asked "Shall I build the album card list in the admin panel and also fix the chat security hole, test both and push to `merge-main-test`?" The user answered: will do it at home. **Neither is started.**
+
+In order:
+1. **Admin list of users with their card count** (87/100 etc., closest to 100 first, down to fewest), in Admin > Card collection next to the existing Statistics. Harun says it is very important ($999 reserves).
+2. **Chat security hole:** socket `sendMessage` in `backend/server.js` trusts the client's `userId`; `identify`, `joinSupportRoom` and the admin join events have no auth check. Before live.
+3. **Payouts (Tremendous):** automatic below an admin-set amount, manual approval above, unique transaction id against double payouts. Needs Harun's sandbox account; crypto provider not named; **price not confirmed (last $125, scope is bigger now)**, user decides before starting.
+4. **Staging deploy (user, PuTTY), still pending as far as known:** merge-main-test up to `111fd60`, backend + frontend. Then two-browser test of live feed / push.
+5. Server: gzip/cache (needs the user's nginx + NODE_ENV output, staging first). Later: load test, rest of the list for Harun above. Landing animation: other developer, own branch from `merge-main-test`.
+
+German reply to Harun's last message was drafted (hold/age, landing, auto payouts, card list, Tremendous); not known whether sent. Never push to `main` without the user's explicit go-ahead.
