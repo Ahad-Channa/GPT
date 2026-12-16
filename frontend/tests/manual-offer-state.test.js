@@ -41,12 +41,26 @@ test('German user with only English proof instructions sees the English text (no
   assert.equal(i18n.t('offers.proofInstructions'), 'Nachweis-Anweisungen');
 });
 
-test('offer cards render the unavailable notice for manual offers instead of hiding the area', () => {
+test('there is no proof instructions box in the offer popups and no field for it in the admin', () => {
+  const read = (rel) => fs.readFileSync(new URL(`../src/${rel}`, import.meta.url), 'utf8');
   for (const file of ['DirectOfferCard.jsx', 'GoodpicksModal.jsx']) {
-    const src = fs.readFileSync(new URL(`../src/components/offers/${file}`, import.meta.url), 'utf8');
-    assert.match(src, /getProofInstructionsView\(offer, selectedLanguage\)/, file);
-    assert.match(src, /proofView\.text \|\| proofView\.unavailable/, file);
-    assert.match(src, /proofView\.text \|\| t\('offers\.translationUnavailable'/, file);
+    assert.doesNotMatch(read(`components/offers/${file}`), /offers\.proofInstructions|proofView/, file);
+  }
+  assert.doesNotMatch(read('pages/admin/AdminDirectOffers.jsx'), /Proof Instructions|Proof instructions \(/);
+});
+
+test('the proof upload area is translated in every language', () => {
+  const view = fs.readFileSync(new URL('../src/components/offers/ProofUploadView.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(view, /Upload Proof\s*<|Browse Files\s*<|'Submit Proof'|Drag & drop files here/);
+  const load = (l) => JSON.parse(fs.readFileSync(new URL(`../src/i18n/${l}.json`, import.meta.url), 'utf8')).offers.proof;
+  const keys = Object.keys(load('en'));
+  assert.ok(keys.length >= 25);
+  for (const l of ['de', 'es', 'fr', 'it', 'pl', 'pt', 'ru', 'tr', 'ur']) {
+    assert.deepEqual(Object.keys(load(l)), keys, l);
+    for (const key of keys) {
+      assert.ok(load(l)[key].trim(), `${l}.${key}`);
+      assert.notEqual(load(l)[key], load('en')[key], `${l}.${key} is still English`);
+    }
   }
 });
 

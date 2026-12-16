@@ -15,7 +15,7 @@ import { formatGoalRewardInstruction } from '../../utils/offerGoalDisplay.js';
 import { isOfferClickLimitReached } from '../../utils/offerClickLimit';
 import { formatGoalLabel } from '../../utils/offerGoalDisplay.js';
 import { ProofUploadView } from './ProofUploadView';
-import { closeReservedOfferTab, hasManualOfferStarted, getProofInstructionsView, navigateReservedOfferTab, rememberManualOfferStarted, reserveOfferTab } from '../../utils/manualOfferState.js';
+import { closeReservedOfferTab, hasManualOfferStarted, navigateReservedOfferTab, rememberManualOfferStarted, reserveOfferTab } from '../../utils/manualOfferState.js';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -180,7 +180,6 @@ export const GoodpicksDetailModal = ({ offer, onClose, token, onOfferStateChange
   if (!offer) return null;
 
   const isManual = offer.trackingMode === 'manual';
-  const proofView = getProofInstructionsView(offer, selectedLanguage);
   const rewardFormatted = (offer.rewardAmount || 0).toLocaleString('de-DE');
   const limitReached = isOfferClickLimitReached(offer);
 
@@ -631,38 +630,19 @@ export const GoodpicksDetailModal = ({ offer, onClose, token, onOfferStateChange
           )}
         </div>
 
-        {isManual && (proofView.text || proofView.unavailable) && (
-          <div
-            style={{
-              background: '#EFF6FF',
-              border: '1px solid rgba(59,130,246,0.25)',
-              borderRadius: '14px',
-              padding: '12px',
-            }}
-            className="shrink-0"
-          >
-            <p style={{ fontFamily: '"Poppins", sans-serif', fontWeight: 700, fontSize: '13px', color: '#0F172A', margin: '0 0 4px' }}>
-              {t('offers.proofInstructions', 'Proof Instructions')}
-            </p>
-            <p style={{ fontFamily: '"Poppins", sans-serif', fontSize: '12px', color: '#334155', margin: 0, whiteSpace: 'pre-wrap' }}>
-              {proofView.text || t('offers.translationUnavailable', 'Translation unavailable')}
-            </p>
-          </div>
-        )}
-
         {isManual && submissionStatus === 'pending' && (
           <div style={{ textAlign: 'center', color: '#0369A1', fontSize: '12px', fontWeight: 600 }}>
-            {isDe ? 'Nachweis eingereicht – wartet auf Prüfung.' : 'Proof submitted – awaiting admin review.'}
+            {t('offers.proofPending')}
           </div>
         )}
         {isManual && submissionStatus === 'approved' && (
           <div style={{ textAlign: 'center', color: '#047857', fontSize: '12px', fontWeight: 600 }}>
-            {isDe ? 'Dieses Angebot wurde bereits genehmigt.' : 'This offer has already been approved.'}
+            {t('offers.offerApproved')}
           </div>
         )}
         {isManual && submissionStatus === 'rejected' && offer.adminNote && (
           <div style={{ textAlign: 'center', color: '#BE123C', fontSize: '12px', fontWeight: 600 }}>
-            {isDe ? 'Abgelehnt' : 'Rejected'}: {offer.adminNote}
+            {t('offers.statusRejected')}: {offer.adminNote}
           </div>
         )}
         {isManual && proofStarted && submissionStatus !== 'pending' && submissionStatus !== 'approved' && (

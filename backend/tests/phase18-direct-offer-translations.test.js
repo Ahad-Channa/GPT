@@ -514,7 +514,8 @@ test('DirectOfferCard uses the display resolver (selected language, then require
   const designerModal = compact(read('frontend/src/components/offers/OfferCards.jsx'));
   assert.match(designerModal, /t\('offers\.requirements'\)/);
   assert.match(designerModal, /t\('offers\.generalRules'\)/);
-  assert.match(card, /t\('offers\.proofInstructions'\)/);
+  // There is no per-offer proof instructions box (the upload area explains it).
+  assert.doesNotMatch(card, /offers\.proofInstructions/);
   // Cards no longer show a progress/status badge.
   assert.doesNotMatch(card, /statusInProgress/);
   assert.doesNotMatch(card, /isDe/);

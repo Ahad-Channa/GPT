@@ -1,7 +1,18 @@
 import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { FiTrash2, FiLoader, FiX } from 'react-icons/fi';
+
+// The server answers in English; these are the answers a user can run into.
+const SERVER_ERROR_KEYS = {
+  'Offer has expired': 'errExpired',
+  'You must start the offer first before submitting proof.': 'errNotStarted',
+  'You have already submitted this offer': 'errAlreadySubmitted',
+  'This offer submission can no longer be resubmitted': 'errCannotResubmit',
+  'Please provide proof before submitting.': 'errMissing',
+  'Tracked click was not found. Please start the offer again.': 'errClickNotFound',
+};
 
 const compressImage = (file) => {
   return new Promise((resolve, reject) => {
@@ -35,6 +46,7 @@ const compressImage = (file) => {
 };
 
 export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, setResult, onCancel }) => {
+  const { t } = useTranslation();
   const [proof, setProof] = useState('');
   const [proofImages, setProofImages] = useState([]);
   const [previewImage, setPreviewImage] = useState(null);
@@ -45,14 +57,14 @@ export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, set
   const handleFiles = async (files) => {
     const validFiles = Array.from(files).filter(f => f.type.startsWith('image/') || f.type === 'application/pdf');
     if (validFiles.length + proofImages.length > 10) {
-      setResult({ type: 'error', message: 'You can upload a maximum of 10 files.' });
+      setResult({ type: 'error', message: t('offers.proof.maxFiles') });
       return;
     }
 
     const newImages = [];
     for (const file of validFiles) {
       if (file.size > 10 * 1024 * 1024) {
-        setResult({ type: 'error', message: `File ${file.name} exceeds 10MB limit.` });
+        setResult({ type: 'error', message: t('offers.proof.fileTooLarge', { name: file.name }) });
         continue;
       }
       try {
@@ -106,13 +118,13 @@ export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, set
       });
       const data = await res.json();
       if (data.success) {
-        setResult({ type: 'success', message: 'Proof submitted! Awaiting admin review.' });
+        setResult({ type: 'success', message: t('offers.proof.success') });
         if (onSubmitted) onSubmitted();
       } else {
-        setResult({ type: 'error', message: data.error || 'Submission failed.' });
+        setResult({ type: 'error', message: t(`offers.proof.${SERVER_ERROR_KEYS[data.error] || 'failed'}`) });
       }
     } catch {
-      setResult({ type: 'error', message: 'Network error. Please try again.' });
+      setResult({ type: 'error', message: t('offers.proof.network') });
     } finally {
       setSubmitting(false);
     }
@@ -136,7 +148,7 @@ export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, set
             color: '#0E0F0C', margin: 0, lineHeight: '1.2'
           }}
         >
-          Upload Proof
+          {t('offers.proof.title')}
         </h3>
         <p 
           className="text-[11px] lg:text-[11px]"
@@ -146,7 +158,7 @@ export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, set
             color: '#64748B', margin: 0, lineHeight: '1.4'
           }}
         >
-          Upload screenshots, receipts, or any files that prove task completion.
+          {t('offers.proof.description')}
         </p>
       </div>
 
@@ -191,13 +203,13 @@ export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, set
             className="text-[14px] lg:text-[16px]"
             style={{ fontFamily: '"Poppins", sans-serif', fontWeight: 600, color: '#24324D', lineHeight: 1.3 }}
           >
-            Drag & drop files here
+            {t('offers.proof.drop')}
           </span>
           <span 
             className="text-[11px] lg:text-[12px]"
             style={{ fontFamily: '"Poppins", sans-serif', fontWeight: 400, color: '#64748B', lineHeight: 1.3 }}
           >
-            JPG, PNG. PDF up to 10MB each (max 10 files)
+            {t('offers.proof.limits')}
           </span>
         </div>
         <button
@@ -222,7 +234,7 @@ export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, set
             boxSizing: 'border-box'
           }}
         >
-          Browse Files
+          {t('offers.proof.browse')}
         </button>
         <input 
           type="file" 
@@ -249,7 +261,7 @@ export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, set
               {img.base64.startsWith('data:image') ? (
                 <button
                   type="button"
-                  aria-label={`Preview uploaded proof ${img.name}`}
+                  aria-label={t('offers.proof.preview', { name: img.name })}
                   className="flex items-center gap-2.5 rounded-lg text-left bg-transparent border-0 cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#24324D]"
                   onClick={(event) => {
                     event.stopPropagation();
@@ -258,7 +270,7 @@ export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, set
                 >
                   <img 
                     src={img.base64} 
-                    alt={`Preview of ${img.name}`}
+                    alt={t('offers.proof.preview', { name: img.name })}
                     className="w-10 h-10 rounded-lg object-cover border border-[#EAE4D7]"
                   />
                   <span
@@ -273,7 +285,7 @@ export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, set
                   href={img.base64}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Open uploaded proof ${img.name} in a new tab`}
+                  aria-label={t('offers.proof.open', { name: img.name })}
                   className="flex items-center gap-2.5 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#24324D]"
                   onClick={(event) => event.stopPropagation()}
                 >
@@ -300,7 +312,7 @@ export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, set
                 <button 
                   type="button" 
                   onClick={() => removeImage(idx)}
-                  aria-label={`Remove ${img.name}`}
+                  aria-label={t('offers.proof.remove', { name: img.name })}
                   style={{ background: 'transparent', border: 'none', color: '#64748B', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '8px' }}
                 >
                   <FiX size={16} />
@@ -317,18 +329,18 @@ export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, set
           className="text-[14px] lg:text-[16px]"
           style={{ fontFamily: '"Bricolage Grotesque", sans-serif', fontWeight: 700, color: '#0E0F0C', margin: 0, lineHeight: '1.2' }}
         >
-          Additional Details (Optional)
+          {t('offers.proof.detailsTitle')}
         </h3>
         <p 
           className="text-[11px] lg:text-[11px]"
           style={{ fontFamily: '"Poppins", sans-serif', fontWeight: 400, color: '#64748B', margin: 0, lineHeight: '1.4' }}
         >
-          Provide any extra information that can help us verify your completion.
+          {t('offers.proof.detailsDescription')}
         </p>
         <textarea
           value={proof}
           onChange={(e) => setProof(e.target.value)}
-          placeholder="Enter your User ID, email used for registration, transaction ID, username on the platform, or any other details..."
+          placeholder={t('offers.proof.detailsPlaceholder')}
           rows={4}
           className="w-full h-[70px] lg:h-[109px] text-[15px] lg:text-[14px]"
           style={{
@@ -361,7 +373,7 @@ export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, set
           ) : (
             <img src="/coins/retik.png" alt="tick" style={{ width: '20px', height: '20px', objectFit: 'contain', filter: 'brightness(0) invert(1)' }} />
           )}
-          <span>{submitting ? 'Submitting...' : 'Submit Proof'}</span>
+          <span>{t(submitting ? 'offers.proof.submitting' : 'offers.proof.submit')}</span>
         </button>
       </div>
 
@@ -369,7 +381,7 @@ export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, set
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Image preview: ${previewImage.name}`}
+          aria-label={t('offers.proof.preview', { name: previewImage.name })}
           className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/80 p-4"
           onClick={(event) => {
             event.stopPropagation();
@@ -379,7 +391,7 @@ export const ProofUploadView = ({ offer, token, API, submitUrl, onSubmitted, set
           <div className="relative max-h-full max-w-full" onClick={(event) => event.stopPropagation()}>
             <button
               type="button"
-              aria-label="Close image preview"
+              aria-label={t('offers.proof.closePreview')}
               className="absolute -right-3 -top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#24324D] shadow-lg"
               onClick={() => setPreviewImage(null)}
             >

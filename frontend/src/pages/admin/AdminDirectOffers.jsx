@@ -355,7 +355,6 @@ export const OfferFormModal = ({ offer, onClose, onSaved, adminApi, initialLangu
             <div><label className={labelCls}>Offer Title {isRequiredLocale ? '*' : ''}</label><input className={inputCls} value={localized.title || ''} onChange={(e) => setLocalized('title', e.target.value)} required={isRequiredLocale} placeholder="Offer title" /></div>
             <div><label className={labelCls}>Description {isRequiredLocale ? '*' : ''}</label><textarea className={inputCls} rows={3} value={localized.description || ''} onChange={(e) => setLocalized('description', e.target.value)} required={isRequiredLocale} placeholder="Description shown to users" /></div>
             <div><label className={labelCls}>Requirements</label><textarea className={inputCls} rows={3} value={Array.isArray(localized.requirements) ? localized.requirements.join('\n') : (localized.requirements || '')} onChange={(e) => setLocalized('requirements', e.target.value)} placeholder="One requirement per line" /></div>
-            {isManual && <div><label className={labelCls}>Proof Instructions</label><textarea className={inputCls} rows={2} value={localized.proofInstructions || ''} onChange={(e) => setLocalized('proofInstructions', e.target.value)} placeholder="Instructions shown when submitting proof" /></div>}
           </section>
 
           <div>
@@ -1585,16 +1584,6 @@ const AdminDirectOffers = () => {
                       <p className="text-[11px] text-slate-600">
                         Users start the offer, open the external URL and submit proof. Admins review it from Manual Proofs or Conversions.
                       </p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                        <div className="bg-white/70 border border-sky-100 rounded-lg p-2">
-                          <p className="font-semibold text-slate-700 mb-0.5">Proof instructions (EN)</p>
-                          <p className="text-slate-600 whitespace-pre-wrap">{offer.proofInstructions || 'No English proof instructions set.'}</p>
-                        </div>
-                        <div className="bg-white/70 border border-sky-100 rounded-lg p-2">
-                          <p className="font-semibold text-slate-700 mb-0.5">Proof instructions (DE)</p>
-                          <p className="text-slate-600 whitespace-pre-wrap">{offer.proofInstructionsDe || 'No German proof instructions set (English fallback).'}</p>
-                        </div>
-                      </div>
                       <span className={`inline-flex text-xs font-semibold px-2 py-0.5 rounded border ${offer.postbackSecretConfigured ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-slate-600 bg-slate-50 border-slate-200'}`}>
                         S2S postback disabled for manual offers
                       </span>

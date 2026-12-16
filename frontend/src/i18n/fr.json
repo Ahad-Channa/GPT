@@ -143,6 +143,33 @@
     "es": "ES"
   },
   "offers": {
+    "proof": {
+      "title": "Envoyer une preuve",
+      "description": "Envoie des captures d’écran, des reçus ou tout fichier prouvant que la tâche est terminée.",
+      "drop": "Glisse-dépose les fichiers ici",
+      "limits": "JPG, PNG, PDF jusqu’à 10 Mo chacun (10 fichiers max)",
+      "browse": "Choisir",
+      "detailsTitle": "Détails supplémentaires (facultatif)",
+      "detailsDescription": "Ajoute toute information qui peut nous aider à vérifier ta réalisation.",
+      "detailsPlaceholder": "Ton ID utilisateur, l’e-mail utilisé à l’inscription, l’ID de transaction, ton pseudo sur la plateforme ou d’autres détails...",
+      "submit": "Envoyer la preuve",
+      "submitting": "Envoi...",
+      "success": "Preuve envoyée ! En attente de validation.",
+      "maxFiles": "Tu peux envoyer 10 fichiers maximum.",
+      "fileTooLarge": "Le fichier {{name}} dépasse la limite de 10 Mo.",
+      "failed": "L’envoi a échoué. Réessaie.",
+      "network": "Erreur réseau. Réessaie.",
+      "preview": "Aperçu de {{name}}",
+      "open": "Ouvrir {{name}} dans un nouvel onglet",
+      "remove": "Supprimer {{name}}",
+      "closePreview": "Fermer l’aperçu",
+      "errExpired": "Cette offre a expiré.",
+      "errNotStarted": "Tu dois démarrer l’offre avant d’envoyer une preuve.",
+      "errAlreadySubmitted": "Tu as déjà soumis cette offre.",
+      "errCannotResubmit": "Cet envoi ne peut plus être soumis à nouveau.",
+      "errMissing": "Ajoute une preuve avant d’envoyer.",
+      "errClickNotFound": "Le démarrage de cette offre est introuvable. Relance l’offre."
+    },
     "requirements": "Conditions",
     "defaultRequirement": "Remplissez les conditions requises pour obtenir la récompense.",
     "defaultRequirementTask": "Complétez les tâches demandées → recevez vos récompenses",
@@ -170,7 +197,7 @@
     "actionTabBlocked": "Le clic a été enregistré, mais l'onglet de destination a été bloqué. Autorisez les pop-ups avant de recommencer.",
     "actionCouldNotStart": "Impossible de démarrer cette offre.",
     "actionSignInAgain": "Reconnectez-vous pour démarrer cette offre.",
-    "actionAlreadyCompleted": "This offer is already completed. There is nothing left to earn."
+    "actionAlreadyCompleted": "Cette offre est déjà terminée. Il n’y a plus rien à gagner."
   },
   "goodpicks": {
     "support": "ASSISTANCE",

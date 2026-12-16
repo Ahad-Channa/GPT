@@ -6,7 +6,7 @@ import { ProofUploadView } from './ProofUploadView';
 import { formatGoalTimeLimit, formatGoalTimeLimitText } from '../../utils/goalTimeLimit';
 import { isOfferClickLimitReached } from '../../utils/offerClickLimit';
 import { formatGoalRewardInstruction } from '../../utils/offerGoalDisplay.js';
-import { closeReservedOfferTab, hasManualOfferStarted, getProofInstructionsView, navigateReservedOfferTab, rememberManualOfferStarted, reserveOfferTab } from '../../utils/manualOfferState.js';
+import { closeReservedOfferTab, hasManualOfferStarted, navigateReservedOfferTab, rememberManualOfferStarted, reserveOfferTab } from '../../utils/manualOfferState.js';
 import { getOfferDisplayLocale, getOfferDisplayText } from '../../utils/offerTranslations';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -76,7 +76,6 @@ export const DirectOfferModal = ({ offer, token, placement = 'featured', onClose
   const [proofMessage, setProofMessage] = useState(null);
   const [submissionStatus, setSubmissionStatus] = useState(offer.submissionStatus || null);
   const isManual = offer.trackingMode === 'manual';
-  const proofView = getProofInstructionsView(offer, selectedLanguage);
   const isExpired = offer.expirationDate && new Date(offer.expirationDate) < new Date();
   const limitReached = isOfferClickLimitReached(offer);
 
@@ -161,25 +160,6 @@ export const DirectOfferModal = ({ offer, token, placement = 'featured', onClose
   const centered = { textAlign: 'center', fontSize: '12px', fontWeight: 600, margin: 0 };
   const notice = (
     <>
-      {isManual && (proofView.text || proofView.unavailable) && (
-        <div
-          style={{
-            background: isDarkMode ? 'rgba(23, 26, 29, 1)' : 'rgba(239, 246, 255, 0.9)',
-            border: '1px solid rgba(59, 130, 246, 0.25)',
-            borderRadius: '14px',
-            padding: '12px',
-          }}
-          className="shrink-0"
-        >
-          <h4 style={{ fontFamily: '"Bricolage Grotesque", sans-serif', fontWeight: 700, fontSize: '13px', margin: '0 0 4px' }}>
-            {t('offers.proofInstructions')}
-          </h4>
-          <p style={{ fontSize: '12px', color: noticeColor, margin: 0, whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
-            {proofView.text || t('offers.translationUnavailable', 'Translation unavailable')}
-          </p>
-        </div>
-      )}
-
       {isManual && submissionStatus === 'pending' && (
         <div style={{ ...centered, color: '#0369A1' }} className="shrink-0">{t('offers.proofPending')}</div>
       )}
