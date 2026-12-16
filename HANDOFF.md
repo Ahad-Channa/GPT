@@ -1301,3 +1301,10 @@ All code on `merge-main-test` (last code commit 996dbc7), frontend only, nothing
 - **Still polling on purpose (60 s, small):** leaderboard page, landing page stats, admin panel counters.
 - **Checked:** real LiveEarningsBar + real models + temporary local MongoDB + headless Edge: 0 requests in 60 s idle; new earning, admin approval and another user's rename visible after 1.7 s; spin win after 10 s. Notifications: 0 requests in 75 s idle, sound 0.55 s after a push. Backend 749 / 745 / 4 known (new phase61), frontend 156 / 151 / 5 known, build ok.
 - **NEXT:** user deploys backend + frontend on staging, tests with two browsers. Point 4 (gzip/cache) still waits for the user's nginx output; socket `sendMessage` security hole still waits for the user's answer.
+
+## UPDATE 2026-12-16: proof instructions field removed, proof upload translated (commit 111fd60, merge-main-test, frontend only, NOT on staging yet)
+- **Harun:** delete the field where the admin types proof instructions (the fixed "Upload Proof / Upload screenshots..." text is enough) and translate the proof area into all languages.
+- **Done:** no field in Admin > Direct Offers, no "Proof Instructions" box in the offer popups (also gone for old offers; the saved text stays in the DB, backend untouched). `ProofUploadView` uses `offers.proof.*` in all 10 languages, known submit errors from the server are shown translated.
+- **Also:** offer popup keys that were still English in es/pt/ru/pl/tr translated; the Turkish offer and Goodpicks texts contained a lot of Italian, replaced with Turkish.
+- **Checked:** real modal in headless Edge (fake offer with old instructions text): es desktop incl. error + successful submit, de and ur on mobile width. Backend 749 / 745 / 4 known, frontend 157 / 152 / 5 known, build ok.
+- **NEXT:** user deploys the staging frontend, then the German reply to Harun.
