@@ -1358,3 +1358,11 @@ German reply to Harun's last message was drafted (hold/age, landing, auto payout
 - **Found on the way:** `Landing.jsx` cleanup still called `clearInterval(pollId)` after e713e9e removed the variable -> ReferenceError when leaving the landing page. Fixed (was only on merge-main-test, not on main).
 - Frontend 160 / 155 pass / 5 known, build ok; backend not touched.
 - **NEXT:** staging deploy (backend + frontend, the chat security fix 22fb50a needs both), then the reply to Harun. Live only on the user's explicit go-ahead; the chat holes are still open on live.
+
+## STATE end of 2026-12-17 (continue here)
+- **merge-main-test is at `daaa5bf`.** New since the last recorded deploy: chat security fix `22fb50a` (backend + frontend) and header / logo / landing fix `daaa5bf` (frontend). Neither is confirmed on staging.
+- **1. Deploy staging (user runs it):** `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend; cd ../frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`
+- **2. Test after Ctrl+F5:** dashboard header at ~1100 px; landing logo; public chat message; support chat user <-> admin; admin chat page; coin notification / balance updates without reload; one account with 2FA.
+- **3. Also still to look at:** profile picture in the live feed chips (seen not updating once on staging); first Cash Spin start (console line `[spin] first spin: ...` not received yet).
+- **4. Then Harun:** German reply is drafted in the chat (header + logo done, chat hole closed, asks Harun to test chat and support). Not to be sent before the deploy.
+- **5. Then live:** the chat / socket holes are still open on taskmint.me. Push to main only on the user's explicit go-ahead, backend + frontend together.
