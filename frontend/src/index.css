@@ -471,3 +471,34 @@ html.dark .custom-toast > div {
     }
   }
 }
+
+/* Desktop header on small desktop screens: at 1024-1199 px the menu ran into the logo.
+   Only there: no left shift of the menu, tighter gaps, slightly smaller text.
+   Russian has much longer labels and needs it up to 1327 px. */
+@media (min-width: 1024px) and (max-width: 1199.98px) {
+  .tm-desk-row { padding-left: 16px !important; padding-right: 16px !important; gap: 12px; }
+  .tm-desk-row .tm-desk-logo { width: auto !important; flex-shrink: 0; }
+  .tm-desk-row .tm-desk-links { left: 0 !important; gap: 16px !important; }
+  .tm-desk-row .tm-desk-links > button { font-size: 14px !important; }
+  .tm-desk-row .tm-desk-actions { min-width: 0 !important; }
+  .tm-desk-row[data-lang="ru"] { gap: 8px; }
+  .tm-desk-row[data-lang="ru"] .tm-desk-links { gap: 9px !important; }
+  .tm-desk-row[data-lang="ru"] .tm-desk-links > button { font-size: 12px !important; gap: 4px !important; }
+}
+@media (min-width: 1200px) and (max-width: 1327.98px) {
+  .tm-desk-row[data-lang="ru"] { padding-left: 16px !important; padding-right: 16px !important; gap: 12px; }
+  .tm-desk-row[data-lang="ru"] .tm-desk-logo { width: auto !important; flex-shrink: 0; }
+  .tm-desk-row[data-lang="ru"] .tm-desk-links { left: 0 !important; gap: 18px !important; }
+  .tm-desk-row[data-lang="ru"] .tm-desk-links > button { font-size: 14px !important; }
+  .tm-desk-row[data-lang="ru"] .tm-desk-actions { min-width: 0 !important; }
+}
+
+/* Landing header on desktop: keep the logo on a whole pixel, otherwise it looks soft on 1x screens. */
+@supports (width: round(down, 100%, 1px)) {
+  @media (min-width: 1024px) {
+    .tm-hdr {
+      margin-left: round(down, max(0px, (100% - 1280px) / 2), 1px) !important;
+      padding-left: round(down, clamp(20px, 4vw, 48px), 1px) !important;
+    }
+  }
+}

@@ -345,12 +345,12 @@ const Landing = () => {
         }, 900);
       });
     } catch (_) {
-      // Polling handles updates if socket unavailable
+      // Without a socket the feed still loads on page open and when the tab comes back
     }
 
     return () => {
       active = false;
-      clearInterval(pollId);
+      document.removeEventListener('visibilitychange', onVisible);
       clearTimeout(freshTimer);
       if (socket) socket.disconnect();
     };
@@ -537,7 +537,7 @@ const Landing = () => {
           }}
         >
           <a href="#signup" aria-label={t('landingPage.nav.homeAria')} style={{ display: 'flex', alignItems: 'center' }}>
-            <img src={logoSrc} alt="TaskMint" width="140" height="26" style={{ display: 'block', width: 140, height: 'auto' }} />
+            <img src={logoSrc} alt="TaskMint" width="143" height="26" style={{ display: 'block', width: 'auto', height: 26 }} />
           </a>
 
           <nav

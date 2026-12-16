@@ -873,7 +873,8 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
 
       {/* DESKTOP HEADER (Untouched desktop layout, only shown on lg screens) */}
       <div
-        className="hidden lg:flex mx-auto items-center justify-between px-4 md:px-8 lg:px-0 w-full"
+        className="tm-desk-row hidden lg:flex mx-auto items-center justify-between px-4 md:px-8 lg:px-0 w-full"
+        data-lang={(i18n.language || 'en').slice(0, 2)}
         style={{
           maxWidth: '1328px',
           height: '77px',
@@ -889,7 +890,7 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
 
         {/* Group 1: Brand / Logo */}
         <div
-          className="flex items-center max-w-[350px] w-auto lg:w-[350px]"
+          className="tm-desk-logo flex items-center max-w-[350px] w-auto lg:w-[350px]"
           style={{
             // 29px = the logo's own height, so in the 53px content row it lands on
             // whole pixels (y = 12) and is drawn 1:1. 29.95px put it on a half
@@ -924,7 +925,7 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
 
       {/* Group 2: Main Links (Desktop) */}
       <div
-        className={`hidden lg:flex items-center relative ${isPortuguese ? '-left-[82px]' : (isSpanish ? '-left-[85px]' : (isUrdu ? '-left-[60px]' : (isFrench ? '-left-[60px]' : (isGerman ? '-left-[75px]' : '-left-[70px]'))))}`}
+        className={`tm-desk-links hidden lg:flex items-center relative ${isPortuguese ? '-left-[82px]' : (isSpanish ? '-left-[85px]' : (isUrdu ? '-left-[60px]' : (isFrench ? '-left-[60px]' : (isGerman ? '-left-[75px]' : '-left-[70px]'))))}`}
         style={{
           width: 'auto',
           height: '20px',
@@ -943,7 +944,7 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
 
       {/* Group 3: User Actions */}
       <div
-        className="flex items-center justify-end shrink-0"
+        className="tm-desk-actions flex items-center justify-end shrink-0"
         style={{
           minWidth: '340px',
           width: 'auto',
