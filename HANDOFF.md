@@ -1321,3 +1321,7 @@ All code on `merge-main-test` (last code commit 996dbc7), frontend only, nothing
 - **This is NOT a go-ahead for `main`.**
 - **List given to the user for Harun:** staging deploy + his test; chat security fix; gzip/cache; load test; ArcScale real conversion + chargeback; CPX test mode off + new Security Hash; TheoremReach real survey; keys and postback URLs on live; his decision on casino hold / age-country rules; landing text (other dev); payouts (Tremendous + crypto, separate job). Asked him whether to go live before or after payouts.
 - **Without reload:** notifications, balance, live feed, profile picture/name, spins/packs by push; leaderboard about every minute.
+
+## UPDATE 2026-12-16: Harun's follow-up questions to the open-items list (no code change)
+- He asked: which chat security hole, which casino-hold / country decision (says it was never discussed), which landing page text, what about the payout system, are requests still sent every 1-2 s per user, and do WebSockets need an account.
+- Answer drafted: casino hold / age-country is only an optional suggestion from the ArcScale feed (many casino offers), **not a blocker for live**; landing text = the section about pack opening from the other developer; payouts today are manual by the admin, planned: Tremendous + one crypto provider with admin approval, needed from him: Tremendous account/sandbox key and the crypto provider; Socket.io is a free library on our own server, no account. No price in the message.
