@@ -1366,3 +1366,9 @@ German reply to Harun's last message was drafted (hold/age, landing, auto payout
 - **3. Also still to look at:** profile picture in the live feed chips (seen not updating once on staging); first Cash Spin start (console line `[spin] first spin: ...` not received yet).
 - **4. Then Harun:** German reply is drafted in the chat (header + logo done, chat hole closed, asks Harun to test chat and support). Not to be sent before the deploy.
 - **5. Then live:** the chat / socket holes are still open on taskmint.me. Push to main only on the user's explicit go-ahead, backend + frontend together.
+
+## UPDATE 2026-12-17: Tremendous sandbox key in place (no payout code yet)
+- Harun gave the Tremendous logins in Discord (sandbox testflight + production app, same login; **credentials NOT stored here**). The user created a sandbox API key (Read and write, any IP) and put it in `backend/.env` (git-ignored) and in the **staging** server `.env`: `TREMENDOUS_API_KEY`, `TREMENDOUS_BASE_URL=https://testflight.tremendous.com/api/v2`.
+- **Checked:** read-only GETs `/funding_sources` and `/products` with the key answer HTTP 200 (key works, sandbox only). Nothing was sent, no payout code exists yet.
+- **Rules:** production key only on go-live day, with "only specific IP addresses" = live server IP, into the live `.env` only, never in chat or repo. Tell Harun later: stronger password + 2FA on the Tremendous account.
+- **Still open before building payouts:** price not confirmed (last $125, scope grew: auto below an admin amount, manual above, unique transaction id); Harun's answer which methods (PayPal, gift cards) and which countries; crypto provider not named.
