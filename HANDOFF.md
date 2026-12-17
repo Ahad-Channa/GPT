@@ -1376,3 +1376,7 @@ German reply to Harun's last message was drafted (hold/age, landing, auto payout
 ## UPDATE 2026-12-17: payout price settled
 - The user says Harun agreed to pay **$125** for the payouts (Tremendous). Scope as agreed in chat: automatic below an admin-set amount, manual approval above, unique transaction id, plus a crypto provider.
 - Questions for Harun drafted (methods, countries, crypto provider, default auto limit, what happens to the existing manual methods, minimum payout). Answers pending; building starts with the sandbox key already in `.env`.
+
+## UPDATE 2026-12-17: new landing page + designer's mobile fixes v9 (just received, being checked)
+- **Other developer:** says he updated the new landing page and it is **in `merge-main-test`**; "tell the other developer later to merge it with the main branch so it becomes live". **Do NOT merge into `main`** (auto-deploys live); only the user's explicit go-ahead.
+- **Harun asks:** (1) check/merge the new landing page (into `merge-main-test`), (2) fix the mobile pack opening problems from the designer's list https://github.com/timirna/taskmint-demo/blob/main/collection/MOBILE_FIXES_v9.md (open-pack button was put at the bottom because of the bottom menu; bugs in the card view), files in `TaskMint_v9.1_changed_files.zip` (untracked in GPT, never commit it).
