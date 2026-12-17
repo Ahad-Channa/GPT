@@ -1296,6 +1296,18 @@
       "withdrawVal": "Anında",
       "withdrawSub": "istediğin zaman çek"
     },
+    "cardCollection": {
+      "chip": "Yeni · Kart koleksiyonu",
+      "titleLine1": "100 kartın hepsini topla.",
+      "titleLine2Lead": "",
+      "titleLine2Rest": " kazan.",
+      "body": "TaskMint’te kazandıkça ücretsiz kart paketleri aç. Her pakette 10 dünyadan 3 kart bulunur. Albümü tamamla, 999 $ bonus senin olsun.",
+      "statCards": "kart",
+      "statWorlds": "dünya",
+      "statRarities": "nadirlik",
+      "cta": "Hemen kayıt ol – 3 ücretsiz paket kazan",
+      "badgeLabel": "Albüm bonusu"
+    },
     "howItWorks": {
       "eyebrow": "Nasıl çalışır",
       "titleLead": "İlk ödemen için ",

@@ -928,6 +928,96 @@ const Landing = () => {
           </div>
         </section>
 
+        {/* CARD COLLECTION PROMO */}
+        <section id="card-collection-wrap" style={{ position: 'relative', borderTop: '1px solid var(--line-2)', overflow: 'hidden' }}>
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: '50%',
+              top: '50%',
+              transform: 'translate(-50%, -50%)',
+              width: '80vw',
+              height: '60vw',
+              maxWidth: 1100,
+              maxHeight: 700,
+              background: 'radial-gradient(closest-side, var(--glow), transparent)',
+              pointerEvents: 'none',
+            }}
+          />
+          <div style={{ position: 'relative', maxWidth: 1280, margin: '0 auto', padding: 'clamp(56px, 7vw, 96px) clamp(20px, 4vw, 48px)' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap' }}>
+              <article id="card-collection" data-reveal="" className="tmc" aria-labelledby="tmc-title" style={{ scrollMarginTop: 96 }}>
+                <div className="tmc-copy">
+                  <div className="tmc-chip">
+                    <span className="tmc-dot" />
+                    {t('landingPage.cardCollection.chip')}
+                  </div>
+                  <h3 id="tmc-title" className="tmc-h">
+                    {t('landingPage.cardCollection.titleLine1')}
+                    <br />
+                    {t('landingPage.cardCollection.titleLine2Lead')}
+                    <span className="tmc-amt" dir="ltr">$999</span>
+                    {t('landingPage.cardCollection.titleLine2Rest')}
+                  </h3>
+                  <p className="tmc-p">{t('landingPage.cardCollection.body')}</p>
+                  <div className="tmc-stats">
+                    <div>
+                      <b>100</b>
+                      <span>{t('landingPage.cardCollection.statCards')}</span>
+                    </div>
+                    <div>
+                      <b>10</b>
+                      <span>{t('landingPage.cardCollection.statWorlds')}</span>
+                    </div>
+                    <div>
+                      <b>3</b>
+                      <span>{t('landingPage.cardCollection.statRarities')}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="tmc-btn"
+                    onClick={() => openAuthOrDashboard('register', '/dashboard/packs')}
+                  >
+                    {t('landingPage.cardCollection.cta')} <ArrowRightIcon size={15} />
+                  </button>
+                </div>
+                <div className="tmc-stage" aria-hidden="true">
+                  <div className="tmc-in">
+                    <div className="tmc-glow" />
+                    <div className="tmc-ray" />
+                    <div className="tmc-card c1">
+                      <img src="/assets/landing/card-1.webp" alt="" width="300" height="420" />
+                    </div>
+                    <div className="tmc-card c2">
+                      <img src="/assets/landing/card-2.webp" alt="" width="300" height="420" />
+                    </div>
+                    <div className="tmc-card c3">
+                      <img src="/assets/landing/card-3.webp" alt="" width="300" height="420" />
+                    </div>
+                    <div className="tmc-card c4">
+                      <img src="/assets/landing/card-4.webp" alt="" width="300" height="420" />
+                    </div>
+                    <div className="tmc-pack">
+                      <img src="/assets/landing/card-pack.webp" alt="" width="328" height="520" />
+                      <i className="tmc-shine" />
+                    </div>
+                    <div className="tmc-spark s1" />
+                    <div className="tmc-spark s2" />
+                    <div className="tmc-spark s3" />
+                    <div className="tmc-spark s4" />
+                    <div className="tmc-badge">
+                      <span>{t('landingPage.cardCollection.badgeLabel')}</span>
+                      <b dir="ltr">$999</b>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
         {/* HOW IT WORKS */}
         <section id="how-it-works" style={{ position: 'relative', borderTop: '1px solid var(--line-2)' }}>
           <div aria-hidden="true" className="tm-grid" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
@@ -1493,77 +1583,6 @@ const Landing = () => {
                   <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)' }}>
                     {t('landingPage.benefits.dailyBody')}
                   </p>
-                </div>
-              </article>
-
-              {/* Leaderboard & prizes */}
-              <article
-                data-reveal=""
-                className="tm-benefit-card"
-                style={{
-                  position: 'relative',
-                  flex: '2 1 520px',
-                  minHeight: 280,
-                  border: '1px solid var(--line)',
-                  borderRadius: 20,
-                  background: 'var(--card)',
-                  padding: 26,
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: 32,
-                  alignItems: 'flex-end',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <div style={{ flex: '1 1 240px' }}>
-                  <h3 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.02em' }}>{t('landingPage.benefits.lbTitle')}</h3>
-                  <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)', maxWidth: '22em' }}>
-                    {t('landingPage.benefits.lbBody')}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => openAuthOrDashboard('register', '/dashboard/leaderboard')}
-                    className="tm-lb-cta"
-                    style={{
-                      marginTop: 18,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      fontSize: 14,
-                      fontWeight: 600,
-                      color: 'var(--accent-ink)',
-                      background: 'transparent',
-                      border: 0,
-                      padding: 0,
-                      cursor: 'pointer',
-                      fontFamily: 'inherit',
-                    }}
-                  >
-                    {currentUser ? t('landingPage.benefits.lbCtaAuth') : t('landingPage.benefits.lbCtaGuest')} <ArrowRightIcon size={15} />
-                  </button>
-                </div>
-
-                {/* Example rows for the design (real leaderboard requires auth) */}
-                <div className="tmh-lb" aria-label={t('landingPage.benefits.lbTitle')}>
-                  <div className="tmh-lb-row">
-                    <span style={{ font: "500 12px 'JetBrains Mono', monospace", color: 'var(--accent-ink)' }}>01</span>
-                    <span style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--accent)', color: '#0A1224', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 600 }}>K</span>
-                    <span>Kevin R.</span>
-                    <b style={{ font: "500 13px 'JetBrains Mono', monospace" }}>$412.50</b>
-                  </div>
-                  <div className="tmh-lb-row">
-                    <span style={{ font: "500 12px 'JetBrains Mono', monospace", color: 'var(--muted)' }}>02</span>
-                    <span style={{ width: 30, height: 30, borderRadius: '50%', border: '1px solid var(--line)', display: 'grid', placeItems: 'center', fontSize: 12, color: 'var(--muted)' }}>E</span>
-                    <span>Elif D.</span>
-                    <b style={{ font: "500 13px 'JetBrains Mono', monospace" }}>$356.20</b>
-                  </div>
-                  <div className="tmh-lb-row">
-                    <span style={{ font: "500 12px 'JetBrains Mono', monospace", color: 'var(--muted)' }}>03</span>
-                    <span style={{ width: 30, height: 30, borderRadius: '50%', border: '1px solid var(--line)', display: 'grid', placeItems: 'center', fontSize: 12, color: 'var(--muted)' }}>N</span>
-                    <span>Nora P.</span>
-                    <b style={{ font: "500 13px 'JetBrains Mono', monospace" }}>$298.75</b>
-                  </div>
-                  <div style={{ padding: '8px 0 4px', fontSize: 11.5, color: 'var(--faint)' }}>{t('landingPage.benefits.lbExample')}</div>
                 </div>
               </article>
             </div>

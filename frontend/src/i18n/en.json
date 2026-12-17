@@ -835,6 +835,18 @@
       "withdrawVal": "Instant",
       "withdrawSub": "withdraw any time"
     },
+    "cardCollection": {
+      "chip": "New · Card collection",
+      "titleLine1": "Collect all 100 cards.",
+      "titleLine2Lead": "Win ",
+      "titleLine2Rest": ".",
+      "body": "Open free card packs as you earn on TaskMint. Every pack has 3 cards from 10 worlds. Complete the album and the $999 bonus is yours.",
+      "statCards": "cards",
+      "statWorlds": "worlds",
+      "statRarities": "rarities",
+      "cta": "Register now – get 3 free packs",
+      "badgeLabel": "Album bonus"
+    },
     "howItWorks": {
       "eyebrow": "How it works",
       "titleLead": "Three steps to your ",

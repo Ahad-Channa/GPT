@@ -1245,6 +1245,18 @@
       "withdrawVal": "Natychmiast",
       "withdrawSub": "wypłacaj kiedy chcesz"
     },
+    "cardCollection": {
+      "chip": "Nowość · Kolekcja kart",
+      "titleLine1": "Zbierz wszystkie 100 kart.",
+      "titleLine2Lead": "Wygraj ",
+      "titleLine2Rest": ".",
+      "body": "Otwieraj darmowe paczki kart, zarabiając na TaskMint. Każda paczka zawiera 3 karty z 10 światów. Uzupełnij album, a bonus 999 $ będzie Twój.",
+      "statCards": "kart",
+      "statWorlds": "światów",
+      "statRarities": "rzadkości",
+      "cta": "Zarejestruj się teraz – odbierz 3 darmowe paczki",
+      "badgeLabel": "Bonus za album"
+    },
     "howItWorks": {
       "eyebrow": "Jak to działa",
       "titleLead": "Trzy kroki do ",
