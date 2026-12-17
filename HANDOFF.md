@@ -1372,3 +1372,7 @@ German reply to Harun's last message was drafted (hold/age, landing, auto payout
 - **Checked:** read-only GETs `/funding_sources` and `/products` with the key answer HTTP 200 (key works, sandbox only). Nothing was sent, no payout code exists yet.
 - **Rules:** production key only on go-live day, with "only specific IP addresses" = live server IP, into the live `.env` only, never in chat or repo. Tell Harun later: stronger password + 2FA on the Tremendous account.
 - **Still open before building payouts:** price not confirmed (last $125, scope grew: auto below an admin amount, manual above, unique transaction id); Harun's answer which methods (PayPal, gift cards) and which countries; crypto provider not named.
+
+## UPDATE 2026-12-17: payout price settled
+- The user says Harun agreed to pay **$125** for the payouts (Tremendous). Scope as agreed in chat: automatic below an admin-set amount, manual approval above, unique transaction id, plus a crypto provider.
+- Questions for Harun drafted (methods, countries, crypto provider, default auto limit, what happens to the existing manual methods, minimum payout). Answers pending; building starts with the sandbox key already in `.env`.
