@@ -1407,3 +1407,14 @@ In order:
 3. **Send Harun** the phase 1 update (drafted), with the questions: PayPal / gift cards / both, countries, keep the old manual methods?
 4. **Tremendous phase 2** (admin settings) after his answers. At home the `.env` needs `TREMENDOUS_API_KEY` and `TREMENDOUS_BASE_URL` for sandbox runs (not in git).
 5. Still open: album card list per user (87/100) for Harun; gzip/cache; the chat hole and the double-refund bug are **still open on live** (push to `main` only on the user's explicit go-ahead).
+
+## UPDATE 2026-12-18: Harun's answers for Tremendous (decisions for phase 2 and 3)
+- **Automatic up to $5**, above that manual approval.
+- **Methods:** PayPal, bank payout, Visa, gift cards. Everything through Tremendous; **nothing of the old manual payouts stays**. Crypto later (he has no provider yet).
+- **Countries only:** US, DE, GB, FR, IT, CA, AU, ES, NL, PL, BE, TR.
+- **Minimum per option** (each gift card / method has its own min, max or fixed amounts).
+- **Fees:** gift cards none; PayPal and bank have a payout fee; Visa he is not sure.
+- **Geo:** no country selection; the user directly sees the options for their IP country; keep the current design; label the country on the card (e.g. Amazon US / Amazon DE) because of VPN users.
+- **Checked in the sandbox (read-only):** gift cards exist in all 12 (TR only 6). PayPal and Visa: all except TR (none). Bank: US ("Bank Transfer", ACH), DE/FR/IT/ES/NL/PL/BE (EUR), GB, AU, CA; not TR. Products have their own currency and min/max in `skus` (phase 2 must send/convert correctly).
+- **To ask him:** Litecoin and book withdrawals disappear then, ok?; fee for PayPal/bank/Visa (today 5 %); TR only gift cards ok?; countries outside the list see what?
+- Scope is larger than at the $125 agreement (bank, Visa, geo-targeting, per-option minimums): user's decision.
