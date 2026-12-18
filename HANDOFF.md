@@ -1380,3 +1380,13 @@ German reply to Harun's last message was drafted (hold/age, landing, auto payout
 ## UPDATE 2026-12-17: new landing page + designer's mobile fixes v9 (just received, being checked)
 - **Other developer:** says he updated the new landing page and it is **in `merge-main-test`**; "tell the other developer later to merge it with the main branch so it becomes live". **Do NOT merge into `main`** (auto-deploys live); only the user's explicit go-ahead.
 - **Harun asks:** (1) check/merge the new landing page (into `merge-main-test`), (2) fix the mobile pack opening problems from the designer's list https://github.com/timirna/taskmint-demo/blob/main/collection/MOBILE_FIXES_v9.md (open-pack button was put at the bottom because of the bottom menu; bugs in the card view), files in `TaskMint_v9.1_changed_files.zip` (untracked in GPT, never commit it).
+
+## UPDATE 2026-12-18: Tremendous plan in phases (given to the user; no payout code yet)
+1. **Backend core:** Tremendous client (sandbox), order with `external_id` = withdrawal transaction id, status change `pending` -> `processing` atomically before sending (today `/admin/withdrawals/:id/approve` reads then saves, so two clicks can both pass), failed send = back to pending or refund; never a second send on a timeout without checking the order. Tests.
+2. **Admin:** on/off switch, auto limit (below = sent at once, above = manual approve), which products and countries; approve button really sends.
+3. **User withdrawal page:** choose PayPal / gift cards by country, 10 languages; design stays as it is.
+4. **Status and test:** Tremendous webhooks / status check, sandbox end-to-end on staging, then Harun; production key only at go-live.
+- **Crypto:** separate, provider not named.
+- **Need from Harun before phase 2/3:** methods, countries, keep the old manual methods or replace them.
+
+**Unfinished, only on the office PC (not committed):** designer's mobile fixes v9 in `GPT-merge-test` (`Collection.css`, `CollectionAlbum.jsx`, `CollectionPack.jsx`). Frontend tests 160 / 155 / 5 known, build ok. Pack page checked at 390x844 in headless Edge: touch scroll, scroll-into-view and no canvas redraw on resize work; **the Open button is still below the fold** because the buy panel is tall (next: move the button to the top of the panel on phones). Album viewer not tested in the browser yet.
