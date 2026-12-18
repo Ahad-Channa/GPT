@@ -1390,3 +1390,12 @@ German reply to Harun's last message was drafted (hold/age, landing, auto payout
 - **Need from Harun before phase 2/3:** methods, countries, keep the old manual methods or replace them.
 
 **Unfinished, only on the office PC (not committed):** designer's mobile fixes v9 in `GPT-merge-test` (`Collection.css`, `CollectionAlbum.jsx`, `CollectionPack.jsx`). Frontend tests 160 / 155 / 5 known, build ok. Pack page checked at 390x844 in headless Edge: touch scroll, scroll-into-view and no canvas redraw on resize work; **the Open button is still below the fold** because the buy panel is tall (next: move the button to the top of the panel on phones). Album viewer not tested in the browser yet.
+
+## UPDATE 2026-12-18: Tremendous phase 1 built (commit 997e17d, merge-main-test, BACKEND only, NOT on staging, NOT on main)
+- **New:** `services/payouts/tremendousClient.js` (key/URL from `.env`; live API blocked without `TREMENDOUS_ALLOW_LIVE=true`), `payoutService.js` (`sendPayout(txId, { productId })`: atomic claim, `external_id` = transaction id, state in `metadata.payout`), `scripts/tremendous-sandbox-check.js`. **Nothing in the app calls sendPayout yet**; wiring comes with phase 2.
+- **Bug fixed:** two quick clicks on admin Reject could refund a withdrawal twice (approve had the same race). **Still open on live.**
+- **Checked:** sandbox with the real key: order EXECUTED, same id again 201 same order, other amount 409, lookup by our id works. Temporary MongoDB: 10x reject = 1 refund, approve/reject mix = 1 winner, 10x send = 1 order, no reject while sending. Backend 763 / 759 / 4 known.
+- **For phase 4:** a retry after an order with status FAILED was not tried in the sandbox (same external_id may return the failed order; reject stays possible). A payout left 'unknown' blocks reject on purpose until a resend/lookup resolves it.
+- **Staging deploy (backend only):** `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend`
+- **Phase 2 needs from Harun:** PayPal / gift cards / both, countries, keep the old manual methods or replace them. Update message for Harun drafted.
+- Mobile fixes v9 still uncommitted in `GPT-merge-test` on the office PC (Open button below the fold, album viewer untested).
