@@ -28,6 +28,7 @@ const {
 const { getAlbumClaims, getCollectionStats } = require('../services/collection/collectionStats');
 const { getSpinStats, parseStatsRange } = require('../services/spin/spinStats');
 const notify = require('../utils/notify');
+const { claimAdminAction, releaseAdminAction } = require('../services/payouts/payoutService');
 const { buildChargebackNotification } = require('../services/notifications/offerRewardMessage');
 const { notifyAdmins } = require('../utils/adminNotify');
 const { emitWalletUpdate, emitToUser } = require('../utils/walletEvents');
@@ -1074,15 +1075,23 @@ router.put('/withdrawals/:id/approve', requirePermission('manage_withdrawals'), 
     if (!tx) return res.status(404).json({ success: false, error: 'Withdrawal not found' });
     if (tx.transactionType !== 'withdrawal') return res.status(400).json({ success: false, error: 'Not a withdrawal transaction' });
     if (tx.status !== 'pending') return res.status(400).json({ success: false, error: `Cannot approve a ${tx.status} withdrawal` });
+    // Atomic claim: a second click (or a reject at the same moment) gets nothing.
+    const claimed = await claimAdminAction(tx._id, 'approve');
+    if (!claimed) return res.status(409).json({ success: false, error: 'This withdrawal is already being handled' });
 
     tx.status = 'completed';
     tx.metadata = {
-      ...tx.metadata,
+      ...claimed.metadata,
       approvedBy: req.dbUser.email,
       approvedAt: new Date().toISOString(),
       ...(note && { note })
     };
-    await tx.save();
+    try {
+      await tx.save();
+    } catch (err) {
+      await releaseAdminAction(tx._id);
+      throw err;
+    }
 
     await createLog(req.dbUser._id, 'APPROVE_WITHDRAWAL', tx.userId._id, {
       txId: tx._id,
@@ -1113,11 +1122,21 @@ router.put('/withdrawals/:id/reject', requirePermission('manage_withdrawals'), a
     // Total refund = Math.abs(amount) + fee
     const refundAmount = Math.abs(tx.amount) + (tx.fee || 0);
 
-    const updatedUser = await User.findByIdAndUpdate(
-      tx.userId._id,
-      { $inc: { walletBalance: refundAmount } },
-      { returnDocument: 'after' }
-    );
+    // Atomic claim before any money moves: two quick clicks must not refund twice.
+    const claimed = await claimAdminAction(tx._id, 'reject');
+    if (!claimed) return res.status(409).json({ success: false, error: 'This withdrawal is already being handled' });
+
+    let updatedUser;
+    try {
+      updatedUser = await User.findByIdAndUpdate(
+        tx.userId._id,
+        { $inc: { walletBalance: refundAmount } },
+        { returnDocument: 'after' }
+      );
+    } catch (err) {
+      await releaseAdminAction(tx._id);
+      throw err;
+    }
 
     // Create refund transaction record
     await Transaction.create({
@@ -1130,7 +1149,7 @@ router.put('/withdrawals/:id/reject', requirePermission('manage_withdrawals'), a
     });
 
     tx.status = 'rejected';
-    tx.metadata = { ...tx.metadata, rejectedBy: req.dbUser.email, rejectedAt: new Date().toISOString(), reason: reason || 'No reason provided' };
+    tx.metadata = { ...claimed.metadata, rejectedBy: req.dbUser.email, rejectedAt: new Date().toISOString(), reason: reason || 'No reason provided' };
     await tx.save();
 
     await createLog(req.dbUser._id, 'REJECT_WITHDRAWAL', tx.userId._id, {
