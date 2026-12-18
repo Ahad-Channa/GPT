@@ -1399,3 +1399,11 @@ German reply to Harun's last message was drafted (hold/age, landing, auto payout
 - **Staging deploy (backend only):** `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend`
 - **Phase 2 needs from Harun:** PayPal / gift cards / both, countries, keep the old manual methods or replace them. Update message for Harun drafted.
 - Mobile fixes v9 still uncommitted in `GPT-merge-test` on the office PC (Open button below the fold, album viewer untested).
+
+## WEITERMACHEN HIER (2026-12-18, user continues at home)
+In order:
+1. **Finish the designer's mobile fixes.** The unfinished code is on branch **`wip-mobile-v9`** (one commit on top of `997e17d`; pushed, never deploy it as it is). At home: `git fetch && git switch wip-mobile-v9`. Open: (a) on phones the Open button is still below the fold, because the buy panel is tall; planned: put `.tm-btn` at the top of the panel at <=900px (CSS order only, design otherwise unchanged); (b) album viewer not tested in the browser (lock, touch tilt, scroll restore; test script `mob.mjs` is only in the office scratchpad); (c) then tests + build, merge into `merge-main-test`. Fix list: https://github.com/timirna/taskmint-demo/blob/main/collection/MOBILE_FIXES_v9.md (the zip `TaskMint_v9.1_changed_files.zip` is only on the office PC).
+2. **Staging deploy (user):** `merge-main-test` at `997e17d` (new landing page `9a8499d` + Tremendous phase 1), backend + frontend. Check the new landing page with Harun.
+3. **Send Harun** the phase 1 update (drafted), with the questions: PayPal / gift cards / both, countries, keep the old manual methods?
+4. **Tremendous phase 2** (admin settings) after his answers. At home the `.env` needs `TREMENDOUS_API_KEY` and `TREMENDOUS_BASE_URL` for sandbox runs (not in git).
+5. Still open: album card list per user (87/100) for Harun; gzip/cache; the chat hole and the double-refund bug are **still open on live** (push to `main` only on the user's explicit go-ahead).
