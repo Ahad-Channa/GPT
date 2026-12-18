@@ -1418,3 +1418,6 @@ In order:
 - **Checked in the sandbox (read-only):** gift cards exist in all 12 (TR only 6). PayPal and Visa: all except TR (none). Bank: US ("Bank Transfer", ACH), DE/FR/IT/ES/NL/PL/BE (EUR), GB, AU, CA; not TR. Products have their own currency and min/max in `skus` (phase 2 must send/convert correctly).
 - **To ask him:** Litecoin and book withdrawals disappear then, ok?; fee for PayPal/bank/Visa (today 5 %); TR only gift cards ok?; countries outside the list see what?
 - Scope is larger than at the $125 agreement (bank, Visa, geo-targeting, per-option minimums): user's decision.
+
+## UPDATE 2026-12-18 (leaving the office)
+- **Nothing sent to Harun after his answers** (reply drafted only). All code is pushed; continue at home with the "WEITERMACHEN HIER (2026-12-18)" list, plus his answers above (phase 2 can start).
