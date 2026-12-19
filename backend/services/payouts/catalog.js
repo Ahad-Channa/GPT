@@ -32,7 +32,19 @@ async function loadCatalog({ client, now = Date.now() } = {}) {
 
 function limitsFor(product, country, rates) {
   const skus = (product.skus || []).filter((s) => rates[s.currency_code] > 0 && Number(s.max) > 0);
-  const currency = [COUNTRY_CURRENCY[country], 'USD', skus[0]?.currency_code]
+  // Tremendous may state the limits of a product in one currency and pay it in others (PayPal: limits in AUD).
+  // Then the user still gets their own currency, with the range converted.
+  const local = COUNTRY_CURRENCY[country];
+  const base = skus.find((s) => s.currency_code === 'USD') || skus[0];
+  if (base && rates[local] > 0 && (product.currency_codes || []).includes(local)
+      && !skus.some((s) => s.currency_code === local) && Number(base.min) < Number(base.max)) {
+    const convert = (amount) => (Number(amount) / rates[base.currency_code]) * rates[local];
+    return {
+      currency: local,
+      range: { min: Math.ceil(convert(base.min) * 100) / 100, max: Math.floor(convert(base.max) * 100) / 100 },
+    };
+  }
+  const currency = [local, 'USD', skus[0]?.currency_code]
     .find((code) => skus.some((s) => s.currency_code === code));
   if (!currency) return null;
   const own = skus.filter((s) => s.currency_code === currency);

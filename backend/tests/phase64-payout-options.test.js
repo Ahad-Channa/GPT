@@ -31,6 +31,13 @@ test('options follow the country: listed brands only, own currency, Turkey gift 
   assert.deepEqual(optionsFor(catalog, 'PK'), []);
 });
 
+test('limits stated in another currency are converted into the currency of the country', () => {
+  const paypal = { ...product('PPI', 'paypal', 'PayPal International', ['DE'], [{ min: 1.5, max: 1500, currency_code: 'AUD' }]), currency_codes: ['AUD', 'EUR', 'USD'] };
+  const [option] = optionsFor({ rates: { USD: 1, EUR: 0.8, AUD: 1.5 }, products: [paypal] }, 'DE');
+  assert.equal(option.currency, 'EUR');
+  assert.deepEqual(option.range, { min: 0.8, max: 800 });
+});
+
 test('the country comes from the IP; a header or a live account cannot change it', () => {
   const headers = { ...req(), headers: { 'cf-ipcountry': 'US' } };
   assert.equal(payoutCountry(headers, { lookup: () => ({ country: 'DE' }), env: {} }), 'DE');
