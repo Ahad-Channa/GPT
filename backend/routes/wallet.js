@@ -390,8 +390,13 @@ router.post('/withdraw', verifyToken, fraudCheck('withdrawal', 'full'), async (r
       if (!withdrawUser) return res.status(404).json({ success: false, error: 'User not found' });
       const settings = await Settings.getSingleton();
       const result = await createTremendousWithdrawal({ req, settings, user: withdrawUser, body: req.body });
-      const { transaction, user, completed } = result;
+      const { transaction, user, completed, dailyCapReached } = result;
       broadcastNewEarning({ transaction, user });
+      if (dailyCapReached) {
+        await notify(user._id, 'withdrawal_update', 'Daily automatic limit reached', 'You reached the daily limit for automatic payouts. This payout is waiting for a manual review.', { txId: transaction._id });
+      } else if (!completed) {
+        await notify(user._id, 'withdrawal_submitted', 'Withdrawal Pending', `Your payout of ${Math.abs(transaction.amount)} coins is pending.`, { txId: transaction._id });
+      }
       if (completed) {
         await notify(user._id, 'withdrawal_approved', 'Withdrawal Approved!', `Your payout of ${Math.abs(transaction.amount)} coins has been sent.`, { txId: transaction._id });
       }
@@ -497,6 +502,7 @@ router.post('/withdraw', verifyToken, fraudCheck('withdrawal', 'full'), async (r
     });
     // Live Feed for everyone (payout destination is stripped by the feed).
     broadcastNewEarning({ transaction, user: updatedUser });
+    await notify(user._id, 'withdrawal_submitted', 'Withdrawal Pending', `Your payout of ${netAmount} coins is pending.`, { txId: transaction._id });
 
     res.status(200).json({
       success: true,

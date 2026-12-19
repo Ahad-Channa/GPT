@@ -18,7 +18,8 @@ test('the screen shows the same sums the server charges', () => {
 test('all options sit on the withdraw page; the old cards stay while the switch is off', () => {
   const wallet = read('pages/Wallet.jsx');
   assert.match(wallet, /\{payout && \(/);
-  assert.match(wallet, /\{payout === false && \(<>/);
+  assert.match(wallet, /\{payout === false && \(\s+<motion\.div/);
+  assert.match(wallet, /books=\{booksVisible \? books : \[\]\}/);
   assert.match(wallet, /data\.success && data\.enabled \? data : false/);
   assert.doesNotMatch(read('components/wallet/PayoutOptions.jsx'), /selectYourCountry/);
 });

@@ -143,6 +143,7 @@ async function createTremendousWithdrawal({ req, settings, user, body }, deps = 
   }
 
   // Daily cap, counted after creating: requests sent at the same moment see each other.
+  let dailyCapReached = false;
   if (auto && config.autoDailyUSD > 0) {
     const today = await Tx.find({
       userId: user._id,
@@ -155,6 +156,7 @@ async function createTremendousWithdrawal({ req, settings, user, body }, deps = 
     const sum = today.reduce((total, t) => total + (t.metadata?.tremendous?.usd || 0), 0);
     if (sum > config.autoDailyUSD + 1e-9) {
       auto = false;
+      dailyCapReached = true;
       await Tx.updateOne({ _id: transaction._id }, { $set: { 'metadata.tremendous.auto': false } });
     }
   }
@@ -170,7 +172,7 @@ async function createTremendousWithdrawal({ req, settings, user, body }, deps = 
       console.error('[payout] automatic send failed, left for the admin:', err.message);
     }
   }
-  return { transaction, user: updatedUser, quote: q, completed: sent?.completed === true };
+  return { transaction, user: updatedUser, quote: q, completed: sent?.completed === true, dailyCapReached };
 }
 
 module.exports = {

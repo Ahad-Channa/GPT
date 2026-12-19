@@ -5,7 +5,8 @@ const COUNTRY_CURRENCY = {
   US: 'USD', DE: 'EUR', GB: 'GBP', FR: 'EUR', IT: 'EUR', CA: 'CAD',
   AU: 'AUD', ES: 'EUR', NL: 'EUR', PL: 'PLN', BE: 'EUR', TR: 'TRY',
 };
-const PAYOUT_COUNTRIES = Object.keys(COUNTRY_CURRENCY);
+for (const code of ['AT', 'IE', 'PT', 'FI', 'GR', 'SK', 'SI', 'LT', 'LV', 'EE', 'LU', 'CY', 'MT', 'HR']) COUNTRY_CURRENCY[code] = 'EUR';
+COUNTRY_CURRENCY.CH = 'CHF';
 const KIND_BY_CATEGORY = {
   paypal: 'paypal', ach: 'bank', international_bank: 'bank', visa_card: 'visa', merchant_card: 'giftcard',
 };
@@ -30,13 +31,14 @@ async function loadCatalog({ client, now = Date.now() } = {}) {
   }
 }
 
-function limitsFor(product, country, rates) {
+function limitsFor(product, country, rates, { convertible }) {
   const skus = (product.skus || []).filter((s) => rates[s.currency_code] > 0 && Number(s.max) > 0);
   // Tremendous may state the limits of a product in one currency and pay it in others (PayPal: limits in AUD).
   // Then the user still gets their own currency, with the range converted.
-  const local = COUNTRY_CURRENCY[country];
+  // Countries without a currency above get dollars. Gift cards belong to one store and keep its currency.
+  const local = COUNTRY_CURRENCY[country] || 'USD';
   const base = skus.find((s) => s.currency_code === 'USD') || skus[0];
-  if (base && rates[local] > 0 && (product.currency_codes || []).includes(local)
+  if (convertible && base && rates[local] > 0 && (product.currency_codes || []).includes(local)
       && !skus.some((s) => s.currency_code === local) && Number(base.min) < Number(base.max)) {
     const convert = (amount) => (Number(amount) / rates[base.currency_code]) * rates[local];
     return {
@@ -61,7 +63,7 @@ const imageOf = (product) =>
   (product.images || []).find((i) => i.type === 'logo')?.src || (product.images || [])[0]?.src || null;
 
 function optionsFor(catalog, country, { brands = DEFAULT_BRANDS } = {}) {
-  if (!PAYOUT_COUNTRIES.includes(country)) return [];
+  if (!country) return [];
   const wanted = brands.map((b) => String(b).trim().toLowerCase()).filter(Boolean);
   const brandIndex = (name) => wanted.findIndex((b) => name.toLowerCase().includes(b));
 
@@ -69,9 +71,8 @@ function optionsFor(catalog, country, { brands = DEFAULT_BRANDS } = {}) {
     .map((product) => {
       const kind = KIND_BY_CATEGORY[product.category];
       if (!kind || !(product.countries || []).some((c) => c.abbr === country)) return null;
-      if (country === 'TR' && kind !== 'giftcard') return null; // Harun: Turkey only gets gift cards
       if (kind === 'giftcard' && brandIndex(product.name) === -1) return null;
-      const limits = limitsFor(product, country, catalog.rates);
+      const limits = limitsFor(product, country, catalog.rates, { convertible: kind !== 'giftcard' });
       if (!limits) return null;
       return { id: product.id, kind, name: product.name, image: imageOf(product), country, ...limits };
     })
@@ -81,5 +82,8 @@ function optionsFor(catalog, country, { brands = DEFAULT_BRANDS } = {}) {
       || brandIndex(a.name) - brandIndex(b.name)
       || a.name.localeCompare(b.name));
 }
+
+// The countries Harun named first; only used by the check script and for testing from elsewhere.
+const PAYOUT_COUNTRIES = ['US', 'DE', 'GB', 'FR', 'IT', 'CA', 'AU', 'ES', 'NL', 'PL', 'BE', 'TR'];
 
 module.exports = { loadCatalog, optionsFor, PAYOUT_COUNTRIES, COUNTRY_CURRENCY, DEFAULT_BRANDS };

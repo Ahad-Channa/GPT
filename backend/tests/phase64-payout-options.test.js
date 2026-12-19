@@ -22,13 +22,15 @@ const catalog = {
 const settings = (extra = {}) => ({ coinsPerUSD: 1000, tremendousPayouts: { enabled: true, ...extra } });
 const req = (fraud) => ({ fraud, app: { get: () => 1 }, ip: '1.2.3.4' });
 
-test('options follow the country: listed brands only, own currency, Turkey gift cards only', () => {
+test('options follow the country: listed brands only, own currency, every country Tremendous lists', () => {
   const de = optionsFor(catalog, 'DE', { brands: DEFAULT_BRANDS });
   assert.deepEqual(de.map((o) => o.id), ['PP', 'GIFT_DE']);
   assert.equal(de[0].currency, 'EUR');
   assert.deepEqual(de[1].fixed, [10, 20]);
-  assert.deepEqual(optionsFor(catalog, 'TR').map((o) => o.id), ['GIFT_TR']);
-  assert.deepEqual(optionsFor(catalog, 'PK'), []);
+  assert.deepEqual(optionsFor(catalog, 'TR').map((o) => o.id), ['PP', 'GIFT_TR']);
+  assert.equal(optionsFor(catalog, 'TR')[0].currency, 'USD');
+  assert.deepEqual(optionsFor(catalog, 'PK'), []); // nothing in this list serves PK
+  assert.deepEqual(optionsFor(catalog, ''), []);
 });
 
 test('limits stated in another currency are converted into the currency of the country', () => {
@@ -106,6 +108,7 @@ test('a flagged user and a used up daily cap wait for the admin', async () => {
   const r = await withdraw({ coins: 4000, earlierUSD: 8 });
   assert.equal(r.log.sent.length, 0);
   assert.equal(r.log.updates[0].$set['metadata.tremendous.auto'], false);
+  assert.equal(r.dailyCapReached, true);
 });
 
 test('wrong option, address or balance is refused before any coins move', async () => {

@@ -562,7 +562,12 @@ const Wallet = () => {
               <PayoutOptions
                 payout={payout}
                 litecoin={settings.withdrawalMethods?.some((m) => m.id === 'litecoin')}
+                books={booksVisible ? books : []}
                 balance={balance}
+                onBookOrdered={(book, newBalance, order) => {
+                  setBooks((prev) => prev.map((b) => (b._id === book._id ? { ...b, userOrder: order } : b)));
+                  handleWithdrawSuccess(newBalance);
+                }}
                 onLitecoin={() => handleOpenWithdrawal('litecoin')}
                 onSuccess={handleWithdrawSuccess}
               />
@@ -570,6 +575,7 @@ const Wallet = () => {
           )}
 
           {/* ── Withdrawal Options Cards (3 Columns) ────────────────────── */}
+          {payout === false && (
           <motion.div
             variants={item}
             className="flex flex-col lg:flex-row items-center lg:items-stretch justify-center w-full mx-auto"
@@ -581,7 +587,6 @@ const Wallet = () => {
               opacity: 1,
             }}
           >
-            {payout === false && (<>
             {/* Card 1: PayPal & Litecoin */}
             <div
               className="flex flex-col justify-between shrink-0 shadow-sm"
@@ -784,8 +789,6 @@ const Wallet = () => {
               </div>
             </div>
 
-            </>)}
-
             {/* Card 3: Your Books */}
             <div
               className="flex flex-col justify-between shrink-0 shadow-sm"
@@ -986,6 +989,7 @@ const Wallet = () => {
               </div>
             </div>
           </motion.div>
+          )}
 
           {/* ── Promo Code Redeemer ─────────────────────────────────────── */}
           <PromoCodeRedeem onSuccess={handleWithdrawSuccess} />

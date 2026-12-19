@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
-import { FiX, FiAlertCircle, FiLoader } from 'react-icons/fi';
+import { FiX, FiAlertCircle, FiLoader, FiBook } from 'react-icons/fi';
 import { FaPaypal, FaUniversity, FaCreditCard, FaGift } from 'react-icons/fa';
 import { SiLitecoin } from 'react-icons/si';
 import toast from 'react-hot-toast';
@@ -10,11 +10,12 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { formatCoins } from '../../config/platform';
 import { payoutBreakdown, minCoinsFor } from '../../utils/payoutMath';
+import { BookOrderFlow } from './MyBooksSection';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const HEADING = { fontFamily: '"Bricolage Grotesque", sans-serif' };
 const BODY = { fontFamily: '"Poppins", sans-serif' };
-const ICONS = { paypal: FaPaypal, bank: FaUniversity, visa: FaCreditCard, giftcard: FaGift, litecoin: SiLitecoin };
+const ICONS = { book: FiBook, paypal: FaPaypal, bank: FaUniversity, visa: FaCreditCard, giftcard: FaGift, litecoin: SiLitecoin };
 const ICON_COLORS = { paypal: '#00457C', bank: '#24324D', visa: '#1A1F71', giftcard: '#7C3AED', litecoin: '#345D9D' };
 
 const money = (value, currency) => `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${currency}`;
@@ -204,14 +205,20 @@ const PayoutModal = ({ option, payout, balance, onClose, onSuccess }) => {
   );
 };
 
-const PayoutOptions = ({ payout, litecoin, balance, onLitecoin, onSuccess }) => {
+const BACKEND = API.replace(/\/api\/?$/, '');
+const coverUrl = (url) => (!url || url.startsWith('data:') || url.startsWith('http') ? url : `${BACKEND}${url}`);
+
+const PayoutOptions = ({ payout, litecoin, books = [], balance, onLitecoin, onSuccess, onBookOrdered }) => {
   const { t } = useTranslation();
   const { isDarkMode } = useTheme();
   const [selected, setSelected] = useState(null);
+  const [bookId, setBookId] = useState(null);
+  const book = books.find((b) => b._id === bookId);
 
   const tiles = [
     ...payout.options.map((o) => ({ ...o, title: titleOf(o) })),
     ...(litecoin ? [{ id: 'litecoin', kind: 'litecoin', title: 'Litecoin' }] : []),
+    ...books.map((b) => ({ id: `book-${b._id}`, kind: 'book', title: b.title, image: coverUrl(b.coverImage), bookId: b._id })),
   ];
 
   return (
@@ -226,7 +233,11 @@ const PayoutOptions = ({ payout, litecoin, balance, onLitecoin, onSuccess }) => 
             <button
               key={tile.id}
               type="button"
-              onClick={() => (tile.kind === 'litecoin' ? onLitecoin() : setSelected(tile))}
+              onClick={() => {
+                if (tile.kind === 'litecoin') onLitecoin();
+                else if (tile.kind === 'book') setBookId(tile.bookId);
+                else setSelected(tile);
+              }}
               className={`flex flex-col items-center gap-2.5 p-3 rounded-[20px] border-none cursor-pointer transition-transform hover:-translate-y-0.5 ${isDarkMode ? 'bg-[rgba(34,39,48,1)] text-white' : 'bg-[#F9F7F1] text-[#0E0F0C]'}`}
             >
               <span className="w-full h-[88px] rounded-[14px] bg-white flex items-center justify-center p-3 box-border">
@@ -236,6 +247,10 @@ const PayoutOptions = ({ payout, litecoin, balance, onLitecoin, onSuccess }) => 
             </button>
           ))}
         </div>
+      )}
+
+      {book && (
+        <BookOrderFlow book={book} balance={balance} onClose={() => setBookId(null)} onOrdered={onBookOrdered} />
       )}
 
       {selected && (

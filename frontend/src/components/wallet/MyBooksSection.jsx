@@ -1551,3 +1551,17 @@ const MyBooksSection = ({ balance, onBalanceUpdate, onClose, preFetchedBooks, pr
 
 export default MyBooksSection;
 
+// One book opened from the payout tiles: the same preview and address windows as above.
+export const BookOrderFlow = ({ book, balance, onClose, onOrdered }) => {
+  const [ordering, setOrdering] = useState(false);
+  return (
+    <AnimatePresence>
+      {ordering ? (
+        <OrderModal key="order" book={book} balance={balance} onClose={onClose}
+          onSuccess={(newBalance, order) => { onOrdered(book, newBalance, order); onClose(); }} />
+      ) : (
+        <BookDetailModal key="detail" book={book} balance={balance} onClose={onClose} onOrder={() => setOrdering(true)} />
+      )}
+    </AnimatePresence>
+  );
+};
