@@ -363,6 +363,15 @@
     "noCommissionHistory": "Brak historii prowizji"
   },
   "withdraw": {
+    "poLimits": "Od {{min}} do {{max}} (co najmniej {{coins}} monet)",
+    "poFee": "Opłata",
+    "poEmailNote": "Link do wypłaty zostanie wysłany na ten adres. Sprawdź go dokładnie: wysłanej wypłaty nie można cofnąć.",
+    "poBack": "Wstecz",
+    "poClose": "Zamknij",
+    "poSent": "Wypłata została wysłana. Sprawdź pocztę.",
+    "poPending": "Otrzymaliśmy Twoje zgłoszenie i je sprawdzimy. Dostaniesz e-mail po wysłaniu.",
+    "poFailed": "Wypłata nie powiodła się. Spróbuj ponownie.",
+    "poNone": "Dla Twojego kraju nie ma jeszcze opcji wypłaty.",
     "pageTitle": "Wypłata",
     "pageSubtitle": "Wybierz preferowaną metodę wypłaty i wymień monety na prawdziwe nagrody.",
     "yourBalance": "Twoje saldo",

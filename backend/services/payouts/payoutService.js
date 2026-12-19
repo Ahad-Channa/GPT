@@ -6,7 +6,7 @@ const { createTremendousClient } = require('./tremendousClient');
 
 const STALE_SENDING_MS = 2 * 60 * 1000; // a "sending" older than this was interrupted (server restart)
 const IN_FLIGHT = ['sending', 'sent', 'unknown']; // money may be on its way
-const PAYABLE_METHODS = ['paypal', 'giftcard'];
+const PAYABLE_METHODS = ['paypal', 'giftcard', 'bank', 'visa'];
 // Answers that prove Tremendous did not take the order.
 const REFUSED = [400, 401, 402, 403, 404, 422, 429];
 
@@ -74,8 +74,10 @@ async function sendPayout(txId, { productId, client, delivery, now = Date.now() 
   const externalId = String(tx._id);
   const base = { externalId, attempts, claimedAt: new Date(now), error: null };
 
+  // A withdrawal made through the Tremendous options names its product, amount and currency itself.
+  const chosen = tx.metadata?.tremendous;
   const amountUSD = usdOf(tx);
-  const email = tx.method === 'paypal' ? tx.payoutDestination : tx.userId?.email;
+  const email = chosen || tx.method === 'paypal' ? tx.payoutDestination : tx.userId?.email;
   if (!(amountUSD > 0) || !email) {
     await savePayout(tx, { ...base, state: 'failed', error: 'Missing amount or recipient email' });
     return { state: 'failed', tx };
@@ -88,6 +90,7 @@ async function sendPayout(txId, { productId, client, delivery, now = Date.now() 
       ({ order } = await tremendous.createOrder({
         externalId,
         amountUSD,
+        ...(chosen && { value: chosen.value, currency: chosen.currency }),
         productId,
         delivery,
         recipient: { name: tx.userId?.displayName || email, email },
@@ -116,4 +119,20 @@ async function sendPayout(txId, { productId, client, delivery, now = Date.now() 
   return { state: 'sent', completed: false, tx };
 }
 
-module.exports = { sendPayout, claimAdminAction, releaseAdminAction, usdOf, PayoutError, IN_FLIGHT, STALE_SENDING_MS };
+// An order that waits at Tremendous: ask again and complete the withdrawal once it went through.
+async function refreshPayout(txId, { client } = {}) {
+  const tremendous = client || createTremendousClient();
+  const tx = await Transaction.findOne({ _id: txId, status: 'pending', 'metadata.payout.state': 'sent' });
+  if (!tx) return null;
+  const order = await tremendous.getOrder(String(tx._id));
+  if (!order) return { state: 'sent', completed: false, tx };
+  if (order.status === 'EXECUTED') {
+    await savePayout(tx, { orderStatus: order.status }, 'completed');
+    return { state: 'sent', completed: true, tx };
+  }
+  const failed = order.status === 'FAILED' || order.status === 'CANCELED';
+  await savePayout(tx, { orderStatus: order.status, ...(failed && { state: 'failed', error: `Order ${order.status}` }) });
+  return { state: failed ? 'failed' : 'sent', completed: false, tx };
+}
+
+module.exports = { refreshPayout, sendPayout, claimAdminAction, releaseAdminAction, usdOf, PayoutError, IN_FLIGHT, STALE_SENDING_MS };

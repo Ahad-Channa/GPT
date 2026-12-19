@@ -53,18 +53,27 @@ function createTremendousClient({ env = process.env, fetchImpl = globalThis.fetc
   return {
     sandbox,
     // externalId makes the order idempotent: the same id never creates a second order.
-    async createOrder({ externalId, amountUSD, productId, recipient, delivery = 'EMAIL' }) {
+    async createOrder({ externalId, amountUSD, value, currency = 'USD', productId, recipient, delivery = 'EMAIL' }) {
       const { status, data } = await request('POST', '/orders', {
         external_id: String(externalId),
         payment: { funding_source_id: fundingSourceId },
         reward: {
           products: [productId],
-          value: { denomination: amountUSD, currency_code: 'USD' },
+          value: { denomination: value ?? amountUSD, currency_code: currency },
           recipient: { name: recipient.name, email: recipient.email },
           delivery: { method: delivery },
         },
       });
       return { httpStatus: status, order: data.order };
+    },
+    async listProducts() {
+      const { data } = await request('GET', '/products');
+      return data.products || [];
+    },
+    // Units of each currency per 1 USD.
+    async getForex() {
+      const { data } = await request('GET', '/forex?base=USD');
+      return data.forex || {};
     },
     // Returns null when Tremendous has no order with this id.
     async getOrder(externalId) {

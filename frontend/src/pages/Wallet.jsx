@@ -6,6 +6,7 @@ import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import WithdrawalModal from '../components/wallet/WithdrawalModal';
+import PayoutOptions from '../components/wallet/PayoutOptions';
 import MyBooksSection from '../components/wallet/MyBooksSection';
 import CoinDisplay from '../components/CoinDisplay';
 import { FiCheck, FiFeather, FiTruck } from 'react-icons/fi';
@@ -283,6 +284,8 @@ const Wallet = () => {
   const [txRefresh, setTxRefresh] = useState(0);
   const [settingsLoad, setSettingsLoad] = useState(false);
   const [showBookSelector, setShowBookSelector] = useState(false);
+  // Tremendous options of the user's country; null or disabled keeps the two cards below.
+  const [payout, setPayout] = useState(null);
   const [books, setBooks] = useState([]);
   const [booksVisible, setBooksVisible] = useState(false);
   const [booksLoading, setBooksLoading] = useState(true);
@@ -307,6 +310,22 @@ const Wallet = () => {
       }
     };
     if (currentUser) fetchSettings();
+  }, [currentUser]);
+
+  useEffect(() => {
+    const fetchPayoutOptions = async () => {
+      try {
+        const token = await currentUser.getIdToken();
+        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/wallet/payout-options`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json();
+        if (data.success && data.enabled) setPayout(data);
+      } catch (err) {
+        console.error('Failed to load payout options:', err);
+      }
+    };
+    if (currentUser) fetchPayoutOptions();
   }, [currentUser]);
 
   // Load books in the background
@@ -536,6 +555,18 @@ const Wallet = () => {
           className="w-full max-w-[1328px] mx-auto px-2 sm:px-4 md:px-8 lg:px-0 py-8 sm:py-10 flex flex-col gap-8"
         >
 
+          {payout && (
+            <motion.div variants={item} className="w-full">
+              <PayoutOptions
+                payout={payout}
+                litecoin={settings.withdrawalMethods?.some((m) => m.id === 'litecoin')}
+                balance={balance}
+                onLitecoin={() => handleOpenWithdrawal('litecoin')}
+                onSuccess={handleWithdrawSuccess}
+              />
+            </motion.div>
+          )}
+
           {/* ── Withdrawal Options Cards (3 Columns) ────────────────────── */}
           <motion.div
             variants={item}
@@ -548,6 +579,7 @@ const Wallet = () => {
               opacity: 1,
             }}
           >
+            {!payout && (<>
             {/* Card 1: PayPal & Litecoin */}
             <div
               className="flex flex-col justify-between shrink-0 shadow-sm"
@@ -749,6 +781,8 @@ const Wallet = () => {
                 </button>
               </div>
             </div>
+
+            </>)}
 
             {/* Card 3: Your Books */}
             <div

@@ -23,6 +23,7 @@ const {
   getEarningHoldDecision,
 } = require('../utils/earningTypes');
 const { sortOfferwallProviders } = require('../utils/offerwallOrder');
+const { createTremendousWithdrawal, payoutOptions, payoutConfig, WithdrawalError } = require('../services/payouts/withdrawal');
 
 /* ─────────────────────────────────────────────────────────────────
    UTILITY: Fetch live USD rates via CoinGecko (free, no key needed)
@@ -347,6 +348,21 @@ router.get('/history', verifyToken, async (req, res) => {
 });
 
 /* ─────────────────────────────────────────────────────────────────
+   GET /api/wallet/payout-options
+   Tremendous options for the country of the caller's IP, with limits.
+───────────────────────────────────────────────────────────────── */
+router.get('/payout-options', verifyToken, async (req, res) => {
+  try {
+    const settings = await Settings.getSingleton();
+    const { catalog, config, ...payload } = await payoutOptions(req, settings);
+    res.status(200).json({ success: true, ...payload });
+  } catch (error) {
+    console.error('[/api/wallet/payout-options] Error:', error.message);
+    res.status(502).json({ success: false, error: 'Payout options are not available right now' });
+  }
+});
+
+/* ─────────────────────────────────────────────────────────────────
    POST /api/wallet/withdraw
    Body: { method, amount (in coins), payoutDestination }
    
@@ -369,6 +385,31 @@ router.post('/withdraw', verifyToken, fraudCheck('withdrawal', 'full'), async (r
       return res.status(403).json({ success: false, error: 'Your account has been flagged for suspicious activity. Please contact support.' });
     }
 
+    // --- Tremendous option: the browser names the product, the server checks everything else ---
+    if (req.body.productId) {
+      if (!withdrawUser) return res.status(404).json({ success: false, error: 'User not found' });
+      const settings = await Settings.getSingleton();
+      const result = await createTremendousWithdrawal({ req, settings, user: withdrawUser, body: req.body });
+      const { transaction, user, completed } = result;
+      broadcastNewEarning({ transaction, user });
+      if (completed) {
+        await notify(user._id, 'withdrawal_approved', 'Withdrawal Approved!', `Your payout of ${Math.abs(transaction.amount)} coins has been sent.`, { txId: transaction._id });
+      }
+      return res.status(200).json({
+        success: true,
+        message: completed ? 'Payout sent' : 'Withdrawal request submitted',
+        transaction: {
+          _id: transaction._id,
+          amount: Math.abs(transaction.amount),
+          fee: transaction.fee,
+          method: transaction.method,
+          payoutDestination: transaction.payoutDestination,
+          status: completed ? 'completed' : 'pending',
+        },
+        newBalance: user.walletBalance,
+      });
+    }
+
     // --- 1. Basic input validation ---
     if (!method || !amount || !payoutDestination) {
       return res.status(400).json({ success: false, error: 'method, amount, and payoutDestination are required' });
@@ -382,7 +423,8 @@ router.post('/withdraw', verifyToken, fraudCheck('withdrawal', 'full'), async (r
     // --- 2. Load settings ---
     const settings = await Settings.getSingleton();
     const methodConfig = settings.withdrawalMethods.find((m) => m.id === method && m.enabled);
-    if (!methodConfig) {
+    // With Tremendous on, PayPal and gift cards only go through its options.
+    if (!methodConfig || (method !== 'litecoin' && payoutConfig(settings).enabled)) {
       return res.status(400).json({ success: false, error: `Withdrawal method "${method}" is not available` });
     }
 
@@ -470,6 +512,9 @@ router.post('/withdraw', verifyToken, fraudCheck('withdrawal', 'full'), async (r
       newBalance: updatedUser.walletBalance,
     });
   } catch (error) {
+    if (error instanceof WithdrawalError) {
+      return res.status(error.status).json({ success: false, error: error.message });
+    }
     console.error('[/api/wallet/withdraw] Error:', error);
     res.status(500).json({ success: false, error: 'Failed to process withdrawal' });
   }

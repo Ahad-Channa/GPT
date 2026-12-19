@@ -275,6 +275,15 @@
     "noPendingHolds": "Aucun gain d'affiliation en attente actuellement."
   },
   "withdraw": {
+    "poLimits": "De {{min}} à {{max}} (au moins {{coins}} pièces)",
+    "poFee": "Frais",
+    "poEmailNote": "Le lien de paiement est envoyé à cette adresse. Vérifiez-la bien : un paiement envoyé ne peut pas être annulé.",
+    "poBack": "Retour",
+    "poClose": "Fermer",
+    "poSent": "Votre paiement a été envoyé. Consultez vos e-mails.",
+    "poPending": "Votre demande a été reçue et sera vérifiée. Vous recevrez un e-mail dès son envoi.",
+    "poFailed": "Le retrait a échoué. Veuillez réessayer.",
+    "poNone": "Il n’y a pas encore d’options de paiement pour votre pays.",
     "pageTitle": "Retirer",
     "pageSubtitle": "Choisissez votre méthode de retrait préférée et convertissez vos pièces en récompenses réelles.",
     "yourBalance": "Votre Solde",

@@ -28,7 +28,8 @@ const {
 const { getAlbumClaims, getCollectionStats } = require('../services/collection/collectionStats');
 const { getSpinStats, parseStatsRange } = require('../services/spin/spinStats');
 const notify = require('../utils/notify');
-const { claimAdminAction, releaseAdminAction } = require('../services/payouts/payoutService');
+const { claimAdminAction, sendPayout, refreshPayout, PayoutError, releaseAdminAction } = require('../services/payouts/payoutService');
+const { payoutConfig } = require('../services/payouts/withdrawal');
 const { buildChargebackNotification } = require('../services/notifications/offerRewardMessage');
 const { notifyAdmins } = require('../utils/adminNotify');
 const { emitWalletUpdate, emitToUser } = require('../utils/walletEvents');
@@ -1075,6 +1076,26 @@ router.put('/withdrawals/:id/approve', requirePermission('manage_withdrawals'), 
     if (!tx) return res.status(404).json({ success: false, error: 'Withdrawal not found' });
     if (tx.transactionType !== 'withdrawal') return res.status(400).json({ success: false, error: 'Not a withdrawal transaction' });
     if (tx.status !== 'pending') return res.status(400).json({ success: false, error: `Cannot approve a ${tx.status} withdrawal` });
+    // A withdrawal with a Tremendous option is paid by this click; older ones stay manual.
+    const productId = tx.metadata?.tremendous?.productId;
+    if (productId) {
+      const result = tx.metadata?.payout?.state === 'sent'
+        ? await refreshPayout(tx._id)
+        : await sendPayout(tx._id, { productId });
+      if (!result || result.state !== 'sent') {
+        return res.status(502).json({ success: false, error: `Tremendous did not send it: ${result?.tx?.metadata?.payout?.error || 'unknown result'}` });
+      }
+      await createLog(req.dbUser._id, 'APPROVE_WITHDRAWAL', tx.userId._id, {
+        txId: tx._id, amount: tx.amount, method: tx.method, destination: tx.payoutDestination, ...(note && { note })
+      });
+      if (!result.completed) {
+        return res.status(409).json({ success: false, error: 'Tremendous has the order but has not sent it yet. Approve it in Tremendous, then click again.' });
+      }
+      await Transaction.updateOne({ _id: tx._id }, { $set: { 'metadata.approvedBy': req.dbUser.email, 'metadata.approvedAt': new Date().toISOString(), ...(note && { 'metadata.note': note }) } });
+      await notify(tx.userId._id, 'withdrawal_approved', 'Withdrawal Approved!', `Your payout of ${Math.abs(tx.amount)} coins has been sent.`, { txId: tx._id });
+      return res.json({ success: true, transaction: result.tx });
+    }
+
     // Atomic claim: a second click (or a reject at the same moment) gets nothing.
     const claimed = await claimAdminAction(tx._id, 'approve');
     if (!claimed) return res.status(409).json({ success: false, error: 'This withdrawal is already being handled' });
@@ -1105,6 +1126,7 @@ router.put('/withdrawals/:id/approve', requirePermission('manage_withdrawals'), 
 
     res.json({ success: true, transaction: tx });
   } catch (error) {
+    if (error instanceof PayoutError) return res.status(409).json({ success: false, error: error.message });
     res.status(500).json({ success: false, error: 'Failed to approve withdrawal' });
   }
 });
@@ -1237,7 +1259,7 @@ router.get('/settings', requirePermission('manage_withdrawals'), async (req, res
 // PUT update platform settings
 router.put('/settings', requirePermission('manage_withdrawals'), async (req, res) => {
   try {
-    const { withdrawalFeePercent, withdrawalMethods, coinsPerUSD, rewardEngine, referralConfig, earningHoldConfig, showGlobalStats } = req.body;
+    const { withdrawalFeePercent, withdrawalMethods, coinsPerUSD, rewardEngine, referralConfig, earningHoldConfig, showGlobalStats, tremendousPayouts } = req.body;
     const settings = await Settings.getSingleton();
 
     if (showGlobalStats !== undefined) {
@@ -1284,6 +1306,23 @@ router.put('/settings', requirePermission('manage_withdrawals'), async (req, res
       settings.withdrawalMethods = withdrawalMethods;
     }
 
+    if (tremendousPayouts !== undefined) {
+      const current = payoutConfig(settings);
+      const bounded = (value, fallback, max) => {
+        const n = Number(value);
+        return value !== '' && value !== null && Number.isFinite(n) && n >= 0 && n <= max ? n : fallback;
+      };
+      settings.set('tremendousPayouts', {
+        enabled: tremendousPayouts.enabled !== undefined ? tremendousPayouts.enabled === true : current.enabled,
+        autoLimitUSD: bounded(tremendousPayouts.autoLimitUSD, current.autoLimitUSD, 1000),
+        autoDailyUSD: bounded(tremendousPayouts.autoDailyUSD, current.autoDailyUSD, 10000),
+        fees: Object.fromEntries(Object.entries(current.fees).map(([kind, fee]) => [kind, bounded(tremendousPayouts.fees?.[kind], fee, 50)])),
+        brands: Array.isArray(tremendousPayouts.brands)
+          ? tremendousPayouts.brands.map((b) => String(b).trim()).filter(Boolean).slice(0, 50)
+          : current.brands,
+      });
+    }
+
     if (rewardEngine !== undefined) {
       settings.rewardEngine = { ...settings.rewardEngine, ...rewardEngine };
     }
@@ -1292,7 +1331,7 @@ router.put('/settings', requirePermission('manage_withdrawals'), async (req, res
 
     await createLog(req.dbUser._id, 'ADJUST_BALANCE', null, {
       action: 'UPDATE_SETTINGS',
-      changes: { withdrawalFeePercent, coinsPerUSD, withdrawalMethods, rewardEngine },
+      changes: { withdrawalFeePercent, coinsPerUSD, withdrawalMethods, rewardEngine, tremendousPayouts },
     });
 
     res.json({ success: true, settings: withoutCashSpin(settings) });

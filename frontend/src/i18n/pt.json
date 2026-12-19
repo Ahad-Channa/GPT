@@ -276,6 +276,15 @@
     "noPendingHolds": "Nenhum ganho de afiliados retido no momento."
   },
   "withdraw": {
+    "poLimits": "De {{min}} a {{max}} (pelo menos {{coins}} moedas)",
+    "poFee": "Taxa",
+    "poEmailNote": "O link de pagamento é enviado para este endereço. Confira com atenção: um pagamento enviado não pode ser desfeito.",
+    "poBack": "Voltar",
+    "poClose": "Fechar",
+    "poSent": "O seu pagamento foi enviado. Verifique o seu e-mail.",
+    "poPending": "O seu pedido foi recebido e será analisado. Receberá um e-mail quando for enviado.",
+    "poFailed": "O levantamento falhou. Tente novamente.",
+    "poNone": "Ainda não há opções de pagamento para o seu país.",
     "pageTitle": "Levantar",
     "pageSubtitle": "Escolha o seu método de levantamento preferido e converta as suas moedas em recompensas reais.",
     "yourBalance": "O Seu Saldo",

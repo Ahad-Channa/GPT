@@ -250,7 +250,7 @@ export const getBonusFeedDisplay = (tx = {}) => {
 
 // Live Feed chip for a withdrawal (Harun): only the payout name, no popup,
 // except book orders, whose hover shows the book title.
-const WITHDRAWAL_METHOD_LABELS = { litecoin: 'Litecoin', paypal: 'PayPal', giftcard: 'Gift Card', book: 'Book' };
+const WITHDRAWAL_METHOD_LABELS = { litecoin: 'Litecoin', paypal: 'PayPal', giftcard: 'Gift Card', bank: 'Bank', visa: 'Visa', book: 'Book' };
 
 export const getWithdrawalFeedDisplay = (tx = {}) => {
   if (tx.transactionType !== 'withdrawal' && !tx.isWithdrawal) return null;

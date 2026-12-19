@@ -275,6 +275,15 @@
     "noPendingHolds": "No hay ganancias de afiliados retenidas en este momento."
   },
   "withdraw": {
+    "poLimits": "De {{min}} a {{max}} (mínimo {{coins}} monedas)",
+    "poFee": "Comisión",
+    "poEmailNote": "El enlace de pago se envía a esta dirección. Revísala bien: un pago enviado no se puede deshacer.",
+    "poBack": "Atrás",
+    "poClose": "Cerrar",
+    "poSent": "Tu pago se ha enviado. Revisa tu correo.",
+    "poPending": "Hemos recibido tu solicitud y la revisaremos. Recibirás un correo cuando se envíe.",
+    "poFailed": "El retiro ha fallado. Inténtalo de nuevo.",
+    "poNone": "Todavía no hay opciones de pago para tu país.",
     "pageTitle": "Retirar",
     "pageSubtitle": "Elige tu método de retiro preferido y canjea tus monedas por recompensas reales.",
     "yourBalance": "Tu Saldo",

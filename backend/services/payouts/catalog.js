@@ -1,0 +1,73 @@
+// Which Tremendous payout options a user sees: by the country of their IP, with the limits Tremendous gives.
+const { createTremendousClient } = require('./tremendousClient');
+
+const COUNTRY_CURRENCY = {
+  US: 'USD', DE: 'EUR', GB: 'GBP', FR: 'EUR', IT: 'EUR', CA: 'CAD',
+  AU: 'AUD', ES: 'EUR', NL: 'EUR', PL: 'PLN', BE: 'EUR', TR: 'TRY',
+};
+const PAYOUT_COUNTRIES = Object.keys(COUNTRY_CURRENCY);
+const KIND_BY_CATEGORY = {
+  paypal: 'paypal', ach: 'bank', international_bank: 'bank', visa_card: 'visa', merchant_card: 'giftcard',
+};
+const KIND_ORDER = ['paypal', 'bank', 'visa', 'giftcard'];
+const DEFAULT_BRANDS = ['Amazon', 'Netflix', 'Google Play', 'Steam', 'PlayStation', 'Xbox', 'Spotify', 'Apple'];
+const CACHE_MS = 60 * 60 * 1000;
+
+let cache = null;
+
+// Products and exchange rates (units of a currency per 1 USD), fetched at most once an hour.
+async function loadCatalog({ client, now = Date.now() } = {}) {
+  if (!client && cache && now - cache.at < CACHE_MS) return cache;
+  const tremendous = client || createTremendousClient();
+  try {
+    const [products, forex] = await Promise.all([tremendous.listProducts(), tremendous.getForex()]);
+    const loaded = { at: now, products, rates: { ...forex, USD: 1 }, sandbox: tremendous.sandbox };
+    if (!client) cache = loaded;
+    return loaded;
+  } catch (err) {
+    if (!client && cache) return cache; // keep the last good list if Tremendous is briefly away
+    throw err;
+  }
+}
+
+function limitsFor(product, country, rates) {
+  const skus = (product.skus || []).filter((s) => rates[s.currency_code] > 0 && Number(s.max) > 0);
+  const currency = [COUNTRY_CURRENCY[country], 'USD', skus[0]?.currency_code]
+    .find((code) => skus.some((s) => s.currency_code === code));
+  if (!currency) return null;
+  const own = skus.filter((s) => s.currency_code === currency);
+  if (own.every((s) => Number(s.min) === Number(s.max))) {
+    return { currency, fixed: [...new Set(own.map((s) => Number(s.min)))].sort((a, b) => a - b) };
+  }
+  return {
+    currency,
+    range: { min: Math.min(...own.map((s) => Number(s.min))), max: Math.max(...own.map((s) => Number(s.max))) },
+  };
+}
+
+const imageOf = (product) =>
+  (product.images || []).find((i) => i.type === 'logo')?.src || (product.images || [])[0]?.src || null;
+
+function optionsFor(catalog, country, { brands = DEFAULT_BRANDS } = {}) {
+  if (!PAYOUT_COUNTRIES.includes(country)) return [];
+  const wanted = brands.map((b) => String(b).trim().toLowerCase()).filter(Boolean);
+  const brandIndex = (name) => wanted.findIndex((b) => name.toLowerCase().includes(b));
+
+  return catalog.products
+    .map((product) => {
+      const kind = KIND_BY_CATEGORY[product.category];
+      if (!kind || !(product.countries || []).some((c) => c.abbr === country)) return null;
+      if (country === 'TR' && kind !== 'giftcard') return null; // Harun: Turkey only gets gift cards
+      if (kind === 'giftcard' && brandIndex(product.name) === -1) return null;
+      const limits = limitsFor(product, country, catalog.rates);
+      if (!limits) return null;
+      return { id: product.id, kind, name: product.name, image: imageOf(product), country, ...limits };
+    })
+    .filter(Boolean)
+    .sort((a, b) =>
+      KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)
+      || brandIndex(a.name) - brandIndex(b.name)
+      || a.name.localeCompare(b.name));
+}
+
+module.exports = { loadCatalog, optionsFor, PAYOUT_COUNTRIES, COUNTRY_CURRENCY, DEFAULT_BRANDS };

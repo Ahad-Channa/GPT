@@ -556,6 +556,15 @@
     "networkError": "Bağlantı hatası. Lütfen tekrar deneyin."
   },
   "withdraw": {
+    "poLimits": "{{min}} ile {{max}} arası (en az {{coins}} coin)",
+    "poFee": "Ücret",
+    "poEmailNote": "Ödeme bağlantısı bu adrese gönderilir. Lütfen dikkatle kontrol edin: gönderilen ödeme geri alınamaz.",
+    "poBack": "Geri",
+    "poClose": "Kapat",
+    "poSent": "Ödemeniz gönderildi. E-postanızı kontrol edin.",
+    "poPending": "Talebiniz alındı ve incelenecek. Gönderildiğinde e-posta alacaksınız.",
+    "poFailed": "Çekim başarısız oldu. Lütfen tekrar deneyin.",
+    "poNone": "Ülkeniz için henüz ödeme seçeneği yok.",
     "pageTitle": "Kazançları Çek",
     "pageSubtitle": "Puanlarınızı nakit paraya, kriptoya veya hediye kartlarına dönüştürün.",
     "yourBalance": "Kullanılabilir Bakiye",

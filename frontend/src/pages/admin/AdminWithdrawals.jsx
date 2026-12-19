@@ -11,6 +11,8 @@ const METHOD_LABELS = {
   litecoin: { label: 'Ł Litecoin',   color: '#D97706' },
   paypal:   { label: '💳 PayPal',    color: '#2563EB' },
   giftcard: { label: '🎁 Gift Card', color: '#7C3AED' },
+  bank:     { label: '🏦 Bank',      color: '#0F766E' },
+  visa:     { label: '💳 Visa',      color: '#1A1F71' },
 };
 
 const statusBadgeClass = (status) => {
@@ -285,7 +287,11 @@ const AdminWithdrawals = () => {
               Confirm processing payout to <strong style={{ color: '#0E0F0C' }}>{approveTarget.userId?.displayName || approveTarget.userId?.email}</strong>.
               <br />
               <span style={{ color: '#6B7280', fontSize: '0.85rem' }}>
-                Please ensure you have sent the funds to {approveTarget.method} destination: <strong style={{ color: '#0E0F0C' }}>{approveTarget.payoutDestination}</strong>.
+                {approveTarget.metadata?.tremendous ? (
+                  <>Approving sends <strong style={{ color: '#0E0F0C' }}>{approveTarget.metadata.tremendous.value} {approveTarget.metadata.tremendous.currency} ({approveTarget.metadata.tremendous.productName}, {approveTarget.metadata.tremendous.country})</strong> through Tremendous to <strong style={{ color: '#0E0F0C' }}>{approveTarget.payoutDestination}</strong>. Do not send it by hand.</>
+                ) : (
+                  <>Please ensure you have sent the funds to {approveTarget.method} destination: <strong style={{ color: '#0E0F0C' }}>{approveTarget.payoutDestination}</strong>.</>
+                )}
               </span>
             </p>
             <textarea

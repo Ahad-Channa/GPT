@@ -132,8 +132,8 @@ const WithdrawalModal = ({ settings, balance, onClose, onSuccess, filterType }) 
   const { isDarkMode } = useTheme();
 
   // Steps: 1 = select method/country, 2 = enter details/brand, 3 = confirm, 4 = done
-  const [step,        setStep]        = useState(1);
-  const [method,      setMethod]      = useState('');
+  const [step,        setStep]        = useState(filterType === 'litecoin' ? 2 : 1);
+  const [method,      setMethod]      = useState(filterType === 'litecoin' ? 'litecoin' : '');
   const [amount,      setAmount]      = useState('');
   const [destination, setDestination] = useState('');
   const [country,     setCountry]     = useState('');
@@ -150,6 +150,7 @@ const WithdrawalModal = ({ settings, balance, onClose, onSuccess, filterType }) 
   const filteredMethods = withdrawalMethods.filter(m => {
     if (filterType === 'paypal_litecoin') return m.id === 'paypal' || m.id === 'litecoin';
     if (filterType === 'giftcards') return m.id === 'giftcard';
+    if (filterType === 'litecoin') return m.id === 'litecoin';
     return true;
   });
 

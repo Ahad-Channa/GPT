@@ -36,6 +36,19 @@ const settingsSchema = new mongoose.Schema(
         { id: 'giftcard', label: 'Gift Card', minUSD: 10.0, feePercent: 5, enabled: true, icon: '🎁' },
       ],
     },
+    // Automatic payouts through Tremendous. Off = the manual methods above work as before.
+    tremendousPayouts: {
+      enabled: { type: Boolean, default: false },
+      autoLimitUSD: { type: Number, default: 5, min: 0 },   // up to this per request is sent without an admin
+      autoDailyUSD: { type: Number, default: 10, min: 0 },  // per user in 24 hours; 0 = no daily cap
+      fees: {
+        paypal: { type: Number, default: 5, min: 0, max: 50 },
+        bank: { type: Number, default: 5, min: 0, max: 50 },
+        visa: { type: Number, default: 5, min: 0, max: 50 },
+        giftcard: { type: Number, default: 0, min: 0, max: 50 },
+      },
+      brands: { type: [String], default: ['Amazon', 'Netflix', 'Google Play', 'Steam', 'PlayStation', 'Xbox', 'Spotify', 'Apple'] },
+    },
     // Coins-per-USD rate — how many platform coins = $1 USD
     // e.g. 1000 = 1,000 coins per dollar. This only drives withdrawals and
     // display; it is NOT used by offerwall crediting. The default applies to

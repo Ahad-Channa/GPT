@@ -70,6 +70,15 @@ const NumberInput = ({ value, onChange, min, max, step = 1, prefix, suffix, disa
   </div>
 );
 
+const TREMENDOUS_FEES = { paypal: 'PayPal', bank: 'Bank', visa: 'Visa', giftcard: 'Gift cards' };
+const tremendousForm = (saved) => ({
+  enabled: saved?.enabled === true,
+  autoLimitUSD: saved?.autoLimitUSD ?? 5,
+  autoDailyUSD: saved?.autoDailyUSD ?? 10,
+  fees: { paypal: 5, bank: 5, visa: 5, giftcard: 0, ...saved?.fees },
+  brands: (saved?.brands || ['Amazon', 'Netflix', 'Google Play', 'Steam', 'PlayStation', 'Xbox', 'Spotify', 'Apple']).join(', '),
+});
+
 const AdminSettings = () => {
   const { currentUser, isPrimaryAdmin } = useAuth();
 
@@ -84,6 +93,7 @@ const AdminSettings = () => {
   const [earnGate, setEarnGate] = useState([]);
   const [earnReward, setEarnReward] = useState([]);
   const [showGlobalStats, setShowGlobalStats] = useState(false);
+  const [tremendous, setTremendous] = useState(tremendousForm());
   const [earnHoldEnabled, setEarnHoldEnabled] = useState(false);
   const [earnHoldThreshold, setEarnHoldThreshold] = useState('');
   const [earnHoldDays, setEarnHoldDays] = useState('');
@@ -119,6 +129,7 @@ const AdminSettings = () => {
       setEarnHoldThreshold(String(data.settings.earningHoldConfig?.threshold ?? 5000));
       setEarnHoldDays(String(data.settings.earningHoldConfig?.holdDays ?? 30));
       setShowGlobalStats(Boolean(data.settings.showGlobalStats));
+      setTremendous(tremendousForm(data.settings.tremendousPayouts));
       setDirty(false);
     } catch (err) {
       setError(err.message || 'Failed to load settings');
@@ -131,6 +142,11 @@ const AdminSettings = () => {
 
   /* ── Dirty tracking ─────────────────────────── */
   const markDirty = () => { setDirty(true); setSuccess(''); setError(''); };
+
+  const updateTremendous = (field, value) => {
+    setTremendous((prev) => ({ ...prev, [field]: value }));
+    markDirty();
+  };
 
   /* ── Method helpers ─────────────────────────── */
   const updateMethod = (id, field, value) => {
@@ -184,6 +200,7 @@ const AdminSettings = () => {
             dailyBonusReward: earnReward.map(Number),
           },
           showGlobalStats,
+          tremendousPayouts: { ...tremendous, brands: tremendous.brands.split(',').map((b) => b.trim()).filter(Boolean) },
         }),
       });
       const data = await res.json();
@@ -579,6 +596,31 @@ const AdminSettings = () => {
           </div>
         </div>
         
+        {/* Tremendous automatic payouts */}
+        <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, padding: '1.25rem', marginBottom: '1.25rem' }}>
+          <h3 style={{ color: '#0E0F0C', fontSize: '0.95rem', fontWeight: 700, margin: 0, fontFamily: "'Bricolage Grotesque', sans-serif" }}>Tremendous Payouts</h3>
+          <p style={{ color: '#6B7280', fontSize: '0.75rem', margin: '4px 0 12px' }}>When on, users see the options of their IP country. PayPal and gift cards below are then not used; Litecoin stays.</p>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#0E0F0C', fontWeight: 600, marginBottom: 12 }}>
+            <input id="tremendous-enabled" type="checkbox" checked={tremendous.enabled} onChange={(e) => updateTremendous('enabled', e.target.checked)} /> Automatic payouts on
+          </label>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.75rem' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600 }}>Automatic up to ($ per request)
+              <input type="number" min="0" value={tremendous.autoLimitUSD} onChange={(e) => updateTremendous('autoLimitUSD', e.target.value)} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600 }}>Automatic per user in 24 h ($, 0 = no cap)
+              <input type="number" min="0" value={tremendous.autoDailyUSD} onChange={(e) => updateTremendous('autoDailyUSD', e.target.value)} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />
+            </label>
+            {Object.entries(TREMENDOUS_FEES).map(([kind, name]) => (
+              <label key={kind} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600 }}>Fee {name} (%)
+                <input type="number" min="0" max="50" value={tremendous.fees[kind]} onChange={(e) => updateTremendous('fees', { ...tremendous.fees, [kind]: e.target.value })} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />
+              </label>
+            ))}
+          </div>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600, marginTop: 12 }}>Gift card brands shown (comma separated)
+            <input type="text" value={tremendous.brands} onChange={(e) => updateTremendous('brands', e.target.value)} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />
+          </label>
+        </div>
+
         {/* ── Section 5: Withdrawal Methods ──────── */}
         <div className="admin-card" style={{ marginBottom: 0, gridColumn: '1 / -1' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid #E5E7EB' }}>

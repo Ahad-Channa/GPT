@@ -363,6 +363,15 @@
     "noPendingHolds": "Nessun guadagno affiliato attualmente in sospeso."
   },
   "withdraw": {
+    "poLimits": "Da {{min}} a {{max}} (almeno {{coins}} monete)",
+    "poFee": "Commissione",
+    "poEmailNote": "Il link di pagamento viene inviato a questo indirizzo. Controllalo bene: un pagamento inviato non può essere annullato.",
+    "poBack": "Indietro",
+    "poClose": "Chiudi",
+    "poSent": "Il tuo pagamento è stato inviato. Controlla la tua email.",
+    "poPending": "La tua richiesta è stata ricevuta e sarà controllata. Riceverai un’email quando verrà inviata.",
+    "poFailed": "Prelievo non riuscito. Riprova.",
+    "poNone": "Non ci sono ancora opzioni di pagamento per il tuo Paese.",
     "pageTitle": "Preleva Guadagni",
     "pageSubtitle": "Converti le tue monete in denaro contante, criptovalute o carte regalo.",
     "yourBalance": "Il Tuo Saldo",

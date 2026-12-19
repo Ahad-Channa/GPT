@@ -275,6 +275,15 @@
     "noPendingHolds": "Aktuell keine ausstehenden Affiliate-Verdienste."
   },
   "withdraw": {
+    "poLimits": "Von {{min}} bis {{max}} (mindestens {{coins}} Coins)",
+    "poFee": "Gebühr",
+    "poEmailNote": "Der Auszahlungslink wird an diese Adresse gesendet. Bitte prüfe sie genau: Eine gesendete Auszahlung kann nicht rückgängig gemacht werden.",
+    "poBack": "Zurück",
+    "poClose": "Schließen",
+    "poSent": "Deine Auszahlung wurde gesendet. Schau in dein E-Mail-Postfach.",
+    "poPending": "Deine Anfrage ist eingegangen und wird geprüft. Du bekommst eine E-Mail, sobald sie gesendet wurde.",
+    "poFailed": "Auszahlung fehlgeschlagen. Bitte versuche es erneut.",
+    "poNone": "Für dein Land gibt es noch keine Auszahlungsoptionen.",
     "pageTitle": "Auszahlen",
     "pageSubtitle": "Wähle deine bevorzugte Auszahlungsmethode und tausche deine Coins in echte Prämien um.",
     "yourBalance": "Dein Guthaben",
