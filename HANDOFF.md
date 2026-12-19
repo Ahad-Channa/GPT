@@ -1434,3 +1434,5 @@ In order:
 - **12-19, after the first staging catalogue run (DE, 8 options):** PayPal showed in AUD (Tremendous states its limits in AUD); fixed in 874c550 (backend only). Sandbox DE: no Steam/Spotify/Apple, Netflix from 50 EUR, Visa limits stated in USD.
 
 - **12-19 staging test:** tiles work (DE). Automatic $1.90 PayPal was refused: the Tremendous sandbox e-mails only team members. Fixed in 62a4f49: sandbox uses LINK delivery; a retry after a refused order gets a new external_id (<txId>-rN), id written before sending. Backend 773 / 769 / 4 known. Still to verify on staging: Approve on the two pending test withdrawals.
+
+- **12-19 staging: automatic payout works** (PayPal, $1.90, state Completed) when the recipient is the Tremendous account e-mail. With other addresses the sandbox refuses ("delivered by email ... members of your organization") although our request asks for LINK; a direct LINK order to an example.com address executed (USD and EUR). Sandbox-only message; test with team member e-mails. Still to verify: Approve above $5, Reject refund.
