@@ -28,7 +28,8 @@ const OptionIcon = ({ option }) => {
   return <Icon size={34} style={{ color: ICON_COLORS[option.kind] }} />;
 };
 
-const titleOf = (option) => (option.kind === 'giftcard' ? `${option.name} · ${option.country}` : option.name);
+// Gift cards carry their country (Harun: VPN users), unless the name already ends with it.
+const titleOf = (option) => (option.kind === 'giftcard' && !option.name.endsWith(` ${option.country}`) ? `${option.name} · ${option.country}` : option.name);
 
 const PayoutModal = ({ option, payout, balance, onClose, onSuccess }) => {
   const { t } = useTranslation();
