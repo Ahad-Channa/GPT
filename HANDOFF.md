@@ -1438,3 +1438,9 @@ In order:
 - **12-19 staging: automatic payout works** (PayPal, $1.90, state Completed) when the recipient is the Tremendous account e-mail. With other addresses the sandbox refuses ("delivered by email ... members of your organization") although our request asks for LINK; a direct LINK order to an example.com address executed (USD and EUR). Sandbox-only message; test with team member e-mails. Still to verify: Approve above $5, Reject refund.
 
 - **12-19 staging tests passed:** automatic payout below the limit, admin Approve above $5 (Completed), Reject refunds the coins. NEXT: Harun tests on staging (recipient must be a Tremendous team member e-mail in the sandbox). Before live: production key (live server IP only), `TREMENDOUS_ALLOW_LIVE=true` on the live server only, funding in Tremendous, merge to main only on the user's explicit go-ahead.
+
+## UPDATE 2026-12-19: Harun after the first payout test (built, commit c782794, merge-main-test, NOT on staging yet, NOT on main)
+- PayPal, bank, Visa: every country Tremendous lists (no 12-country limit any more, Turkey rule dropped); gift cards follow each product's country list, own currency; Litecoin for everyone.
+- Books are single tiles with their cover (same preview / address windows, same German-IP rule). Admin already adds books one by one.
+- Notifications: "Withdrawal Pending" on request, approved as before, "Daily automatic limit reached" when the 24 h cap holds a payout.
+- Backend 773 / 769 / 4 known, frontend 163 / 158 / 5 known, build ok. To see books from outside Germany on staging: Admin > Books, Germany-only off (switch back after).
