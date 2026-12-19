@@ -1421,3 +1421,12 @@ In order:
 
 ## UPDATE 2026-12-18 (leaving the office)
 - **Nothing sent to Harun after his answers** (reply drafted only). All code is pushed; continue at home with the "WEITERMACHEN HIER (2026-12-18)" list, plus his answers above (phase 2 can start).
+
+## UPDATE 2026-12-19: Tremendous payouts phase 2 built (commit 4983ddd, merge-main-test, BACKEND + frontend, NOT on staging, NOT on main)
+- **Harun (12-19):** existing design, no new design; all options of the user's IP country shown directly; Litecoin and books stay; user pays the fee. CSV export of all payouts for German tax records asked for (NOT built, to be decided).
+- **Built:** switch in Admin > Settings "Tremendous Payouts" (default OFF = old behaviour). On: the Withdraw page shows PayPal, bank, Visa, gift cards (listed brands) and Litecoin as tiles; country by IP (`geoip-country`, GeoLite2 data by MaxMind); limits, fixed amounts and currency from Tremendous (`/products`, `/forex`); 10 languages. Files: `services/payouts/{catalog,withdrawal}.js`, `components/wallet/PayoutOptions.jsx`.
+- **Automatic rule:** up to the per-request limit AND within a per-user 24 h cap (added by us so the limit cannot be split into many requests; 0 = no cap), no fraud flag; else admin approves and the click sends through Tremendous.
+- **Checked:** backend 771 / 767 / 4 known, frontend 163 / 158 / 5 known, build ok; tiles and amount screen in headless Edge. **Not checked against the real Tremendous catalogue** (no key on this PC): category names, bank/Visa products, images, currencies.
+- **Staging deploy (backend + frontend):** `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend; cd ../frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`
+- **Then:** `cd /var/www/taskmint-staging/backend && node scripts/tremendous-catalog-check.js DE` (read-only). Testing from a country without payouts: add `TREMENDOUS_TEST_COUNTRY=DE` to the staging `.env` (ignored with a production account), restart, switch on in Admin.
+- **Open:** users outside the 12 countries see only Litecoin (ask Harun); real Tremendous fee rates; old pending requests stay manual; status webhooks not built.
