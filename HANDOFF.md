@@ -1430,3 +1430,5 @@ In order:
 - **Staging deploy (backend + frontend):** `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend; cd ../frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`
 - **Then:** `cd /var/www/taskmint-staging/backend && node scripts/tremendous-catalog-check.js DE` (read-only). Testing from a country without payouts: add `TREMENDOUS_TEST_COUNTRY=DE` to the staging `.env` (ignored with a production account), restart, switch on in Admin.
 - **Open:** users outside the 12 countries see only Litecoin (ask Harun); real Tremendous fee rates; old pending requests stay manual; status webhooks not built.
+
+- **12-19, after the first staging catalogue run (DE, 8 options):** PayPal showed in AUD (Tremendous states its limits in AUD); fixed in 874c550 (backend only). Sandbox DE: no Steam/Spotify/Apple, Netflix from 50 EUR, Visa limits stated in USD.
