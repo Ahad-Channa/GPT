@@ -284,7 +284,8 @@ const Wallet = () => {
   const [txRefresh, setTxRefresh] = useState(0);
   const [settingsLoad, setSettingsLoad] = useState(false);
   const [showBookSelector, setShowBookSelector] = useState(false);
-  // Tremendous options of the user's country; null or disabled keeps the two cards below.
+  // Tremendous options of the user's country. null = still asking (show neither, so the old form cannot be
+  // opened by mistake), false = switched off or unavailable (the two cards below).
   const [payout, setPayout] = useState(null);
   const [books, setBooks] = useState([]);
   const [booksVisible, setBooksVisible] = useState(false);
@@ -320,9 +321,10 @@ const Wallet = () => {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await res.json();
-        if (data.success && data.enabled) setPayout(data);
+        setPayout(data.success && data.enabled ? data : false);
       } catch (err) {
         console.error('Failed to load payout options:', err);
+        setPayout(false);
       }
     };
     if (currentUser) fetchPayoutOptions();
@@ -579,7 +581,7 @@ const Wallet = () => {
               opacity: 1,
             }}
           >
-            {!payout && (<>
+            {payout === false && (<>
             {/* Card 1: PayPal & Litecoin */}
             <div
               className="flex flex-col justify-between shrink-0 shadow-sm"
