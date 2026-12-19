@@ -163,6 +163,9 @@ async function createTremendousWithdrawal({ req, settings, user, body }, deps = 
   if (auto) {
     try {
       sent = await (deps.sendPayout || sendPayout)(transaction._id, { productId: option.id });
+      if (sent?.state && sent.state !== 'sent') {
+        console.error('[payout] not sent, left for the admin:', sent.tx?.metadata?.payout?.error);
+      }
     } catch (err) {
       console.error('[payout] automatic send failed, left for the admin:', err.message);
     }

@@ -115,6 +115,21 @@ test('wrong option, address or balance is refused before any coins move', async 
   await assert.rejects(withdraw({ coins: 2000, extra: { enabled: false } }), /not available/);
 });
 
+test('a new try after a refusal gets a new order id, after no answer the same; sandbox uses links', async () => {
+  const orders = [];
+  const client = { sandbox: true, getOrder: async () => null, createOrder: async (o) => { orders.push(o); return { order: { id: 'o', status: 'EXECUTED' } }; } };
+  for (const payout of [{ state: 'failed', attempts: 1, externalId: 'tx9' }, { state: 'unknown', attempts: 2, externalId: 'tx9-r2' }]) {
+    const tx = {
+      _id: 'tx9', method: 'paypal', amount: -2000, status: 'pending', payoutDestination: 'a@test.local',
+      userId: {}, async save() {}, metadata: { coinsPerUSD: 1000, payout },
+    };
+    Transaction.findOneAndUpdate = () => ({ populate: async () => tx });
+    await sendPayout('tx9', { productId: 'P', client });
+  }
+  assert.deepEqual(orders.map((o) => o.externalId), ['tx9-r2', 'tx9-r2']);
+  assert.equal(orders[0].delivery, 'LINK');
+});
+
 test('the order is made with the chosen amount and currency', async () => {
   const tx = {
     _id: 'tx9', method: 'giftcard', amount: -12500, status: 'pending', payoutDestination: 'gift@test.local',

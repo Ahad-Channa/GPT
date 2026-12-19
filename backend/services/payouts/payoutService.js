@@ -71,7 +71,9 @@ async function sendPayout(txId, { productId, client, delivery, now = Date.now() 
   if (!tx) throw new PayoutError('This withdrawal cannot be sent (already handled, being sent, or not payable)');
   const previous = tx.metadata?.payout?.state; // 'unknown' or an old 'sending': the order may already exist
   const attempts = (tx.metadata?.payout?.attempts || 0) + 1;
-  const externalId = String(tx._id);
+  // 'failed' is proof that nothing was paid. Tremendous may still hold the failed order under its id,
+  // so a new try gets a new one. In every other case the id of the last try is kept (never pay twice).
+  const externalId = previous === 'failed' ? `${tx._id}-r${attempts}` : tx.metadata?.payout?.externalId || String(tx._id);
   const base = { externalId, attempts, claimedAt: new Date(now), error: null };
 
   // A withdrawal made through the Tremendous options names its product, amount and currency itself.
@@ -83,6 +85,9 @@ async function sendPayout(txId, { productId, client, delivery, now = Date.now() 
     return { state: 'failed', tx };
   }
 
+  // Written down before sending: after a crash this exact id is looked up.
+  await savePayout(tx, { ...base, state: 'sending' });
+
   let order;
   try {
     if (previous === 'unknown' || previous === 'sending') order = await tremendous.getOrder(externalId);
@@ -92,7 +97,8 @@ async function sendPayout(txId, { productId, client, delivery, now = Date.now() 
         amountUSD,
         ...(chosen && { value: chosen.value, currency: chosen.currency }),
         productId,
-        delivery,
+        // The sandbox only e-mails members of the Tremendous account; a link order works for any test address.
+        delivery: delivery || (tremendous.sandbox ? 'LINK' : undefined),
         recipient: { name: tx.userId?.displayName || email, email },
       }));
     }
@@ -124,7 +130,7 @@ async function refreshPayout(txId, { client } = {}) {
   const tremendous = client || createTremendousClient();
   const tx = await Transaction.findOne({ _id: txId, status: 'pending', 'metadata.payout.state': 'sent' });
   if (!tx) return null;
-  const order = await tremendous.getOrder(String(tx._id));
+  const order = await tremendous.getOrder(tx.metadata.payout.externalId || String(tx._id));
   if (!order) return { state: 'sent', completed: false, tx };
   if (order.status === 'EXECUTED') {
     await savePayout(tx, { orderStatus: order.status }, 'completed');
