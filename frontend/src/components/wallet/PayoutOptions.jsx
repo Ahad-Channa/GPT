@@ -149,6 +149,12 @@ const PayoutModal = ({ option, payout, balance, onClose, onSuccess }) => {
               </p>
             </div>
 
+            {rules.feePercent > 0 && (
+              <p className={`text-[12px] font-medium m-0 px-2 ${isDarkMode ? 'text-white/70' : 'text-black/60'}`} style={BODY}>
+                {t('withdraw.poFeeNote', { percent: rules.feePercent, defaultValue: '{{percent}}% fee' })}
+              </p>
+            )}
+
             {q && (
               <div className={`rounded-[16px] py-2 ${soft}`}>
                 {row(t('withdraw.amountYouReceive', 'Amount You Receive'), money(q.value, option.currency))}
@@ -215,38 +221,60 @@ const PayoutOptions = ({ payout, litecoin, books = [], balance, onLitecoin, onSu
   const [bookId, setBookId] = useState(null);
   const book = books.find((b) => b._id === bookId);
 
-  const tiles = [
-    ...payout.options.map((o) => ({ ...o, title: titleOf(o) })),
+  const payTiles = [
+    ...payout.options.filter((o) => o.kind !== 'giftcard').map((o) => ({ ...o, title: titleOf(o) })),
     ...(litecoin ? [{ id: 'litecoin', kind: 'litecoin', title: 'Litecoin' }] : []),
-    ...books.map((b) => ({ id: `book-${b._id}`, kind: 'book', title: b.title, image: coverUrl(b.coverImage), bookId: b._id })),
   ];
+  const giftTiles = payout.options.filter((o) => o.kind === 'giftcard').map((o) => ({ ...o, title: titleOf(o) }));
+  const bookTiles = books.map((b) => ({ id: `book-${b._id}`, kind: 'book', title: b.title, image: coverUrl(b.coverImage), bookId: b._id }));
 
-  return (
-    <div className="w-full">
-      {tiles.length === 0 ? (
-        <p className={`text-center text-[15px] ${isDarkMode ? 'text-white/70' : 'text-black/60'}`} style={BODY}>
-          {t('withdraw.poNone', 'There are no payout options for your country yet.')}
-        </p>
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-          {tiles.map((tile) => (
+  const open = (tile) => {
+    if (tile.kind === 'litecoin') onLitecoin();
+    else if (tile.kind === 'book') setBookId(tile.bookId);
+    else setSelected(tile);
+  };
+
+  const section = (key, label, list) => list.length === 0 ? null : (
+    <section key={key} className="mb-6">
+      <h3 className={`text-[18px] sm:text-[20px] font-bold m-0 mb-3 ${isDarkMode ? 'text-white' : 'text-[#0E0F0C]'}`} style={HEADING}>{label}</h3>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+        {list.map((tile) => {
+          const fee = payout.fees[tile.kind] ?? 0;
+          return (
             <button
               key={tile.id}
               type="button"
-              onClick={() => {
-                if (tile.kind === 'litecoin') onLitecoin();
-                else if (tile.kind === 'book') setBookId(tile.bookId);
-                else setSelected(tile);
-              }}
+              onClick={() => open(tile)}
               className={`flex flex-col items-center gap-2.5 p-3 rounded-[20px] border-none cursor-pointer transition-transform hover:-translate-y-0.5 ${isDarkMode ? 'bg-[rgba(34,39,48,1)] text-white' : 'bg-[#F9F7F1] text-[#0E0F0C]'}`}
             >
               <span className="w-full h-[88px] rounded-[14px] bg-white flex items-center justify-center p-3 box-border">
                 <OptionIcon option={tile} />
               </span>
               <span className="text-[15px] font-bold leading-tight text-center" style={HEADING}>{tile.title}</span>
+              {fee > 0 && tile.kind !== 'giftcard' && (
+                <span className={`text-[12px] ${isDarkMode ? 'text-white/60' : 'text-black/50'}`} style={BODY}>{t('withdraw.poFeeNote', { percent: fee, defaultValue: '{{percent}}% fee' })}</span>
+              )}
             </button>
-          ))}
-        </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+
+  const empty = payTiles.length + giftTiles.length + bookTiles.length === 0;
+
+  return (
+    <div className="w-full">
+      {empty ? (
+        <p className={`text-center text-[15px] ${isDarkMode ? 'text-white/70' : 'text-black/60'}`} style={BODY}>
+          {t('withdraw.poNone', 'There are no payout options for your country yet.')}
+        </p>
+      ) : (
+        <>
+          {section('pay', t('withdraw.poSecPay', 'Withdraw'), payTiles)}
+          {section('gift', t('withdraw.poSecGift', 'Gift cards'), giftTiles)}
+          {section('books', t('withdraw.poSecBooks', 'Books'), bookTiles)}
+        </>
       )}
 
       {book && (
