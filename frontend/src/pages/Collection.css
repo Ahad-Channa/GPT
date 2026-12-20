@@ -53,6 +53,11 @@ html.dark .tm-col .banner{background:rgb(23,26,29)}
 .tm-col .world:first-child{margin-top:24px}
 /* The mobile bottom bar of the site would hide a fixed panel: keep it in the flow. */
 @media (max-width:900px){
+  /* Pack and Open button on one screen. svh (not dvh): dvh changes while the address bar hides and would resize the pack.
+     --tm-mobile-chrome = top bar + bottom menu + Open panel + gaps; change this one number if they get taller or shorter. */
+  .tm-col{--tm-mobile-chrome:300px}
+  .tm-col .stage{width:min(100%,calc((100svh - var(--tm-mobile-chrome)) * .8));scroll-margin-top:84px}
+  .tm-col .tm-wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
   .tm-col .buy{position:static;border-radius:22px;box-shadow:var(--shadow);padding:var(--tm-panel-pad)}
   .tm-col .buy h3,.tm-col .buy p:not(.earn){display:block}
   .tm-col .buy .price b{font-size:26px}
@@ -111,3 +116,11 @@ html.dark .tm-col .stage{background:#171A1D}
 .tm-col .stat.common .k::before{background:var(--common)}
 .tm-col .stat.rare .k::before{background:var(--rare)}
 .tm-col .stat.super .k::before{background:var(--super)}
+/* Swiping over the pack scrolls the page. */
+.tm-col .stage,.tm-col .stage canvas.rive{touch-action:pan-y}
+/* Album card viewer: the finger moves the card, not the page behind it. */
+html.lb-lock{overflow:hidden}
+.tm-col .lb{touch-action:none;overscroll-behavior:contain}
+@media (max-width:900px){
+  .tm-col .lb{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(5,9,20,.92)}
+}

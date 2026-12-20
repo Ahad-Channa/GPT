@@ -28,8 +28,9 @@ export default function CollectionAlbum() {
   const [show, setShow] = useState('all');
   const [lightbox, setLightbox] = useState(null);
   const worldsRef = useDragScroll();
-  const [tilt, setTilt] = useState({ transform: '', mx: '50%', my: '30%' });
+  const tiltFrame = useRef(0);
   const lightboxCard = useRef(null);
+  const tiltCard = useRef(null);
 
   const money = useCallback((coins) => formatCoins(coins, language), [language]);
   const rarityName = useCallback((rarity) => t(`collection.${rarity}`), [t]);
@@ -60,7 +61,24 @@ export default function CollectionAlbum() {
     if (!lightbox) return undefined;
     const onKey = (event) => { if (event.key === 'Escape') setLightbox(null); };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // The page behind the open card must not move (iOS Safari needs the body pinned in place).
+    const html = document.documentElement;
+    const body = document.body;
+    const scrollY = window.scrollY;
+    const before = { position: body.style.position, top: body.style.top, width: body.style.width };
+    html.classList.add('lb-lock');
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.width = '100%';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      cancelAnimationFrame(tiltFrame.current);
+      html.classList.remove('lb-lock');
+      body.style.position = before.position;
+      body.style.top = before.top;
+      body.style.width = before.width;
+      window.scrollTo(0, scrollY);
+    };
   }, [lightbox]);
 
   const counts = useMemo(() => new Map((status?.cards || []).map((entry) => [entry.cardId, entry.count])), [status]);
@@ -99,15 +117,34 @@ export default function CollectionAlbum() {
     }).filter((section) => section.cards.length);
   }, [world, show, counts]);
 
+  // The tilt is written straight to the card, once per frame (no React render, no CSS transition while a finger moves).
   const onTilt = (event) => {
     const rect = lightboxCard.current?.getBoundingClientRect();
     if (!rect) return;
     const x = (event.clientX - rect.left) / rect.width;
     const y = (event.clientY - rect.top) / rect.height;
     if (x < -0.3 || x > 1.3 || y < -0.3 || y > 1.3) return;
-    setTilt({ transform: `rotateY(${(x - 0.5) * 16}deg) rotateX(${(0.5 - y) * 16}deg)`, mx: `${x * 100}%`, my: `${y * 100}%` });
+    const direct = event.pointerType !== 'mouse';
+    cancelAnimationFrame(tiltFrame.current);
+    tiltFrame.current = requestAnimationFrame(() => {
+      const el = tiltCard.current;
+      if (!el) return;
+      if (direct) el.style.transition = 'none';
+      el.style.transform = `rotateY(${(x - 0.5) * 16}deg) rotateX(${(0.5 - y) * 16}deg)`;
+      el.style.setProperty('--mx', `${x * 100}%`);
+      el.style.setProperty('--my', `${y * 100}%`);
+    });
   };
-  const closeLightbox = () => { setLightbox(null); setTilt({ transform: '', mx: '50%', my: '30%' }); };
+  const tiltEnd = () => {
+    cancelAnimationFrame(tiltFrame.current);
+    const el = tiltCard.current;
+    if (!el) return;
+    el.style.transition = 'transform .35s ease-out'; // eases back when the finger is lifted
+    el.style.transform = '';
+    el.style.setProperty('--mx', '50%');
+    el.style.setProperty('--my', '30%');
+  };
+  const closeLightbox = () => setLightbox(null);
 
   if (status && status.enabled === false) return <Navigate to="/dashboard/earn" replace />;
 
@@ -240,11 +277,14 @@ export default function CollectionAlbum() {
             aria-label={t('collection.card')}
             onClick={(event) => { if (event.target === event.currentTarget) closeLightbox(); }}
             onPointerMove={onTilt}
+            onPointerUp={tiltEnd}
+            onPointerCancel={tiltEnd}
+            onPointerLeave={tiltEnd}
           >
             <button type="button" className="lb-close" onClick={closeLightbox} aria-label={t('collection.close')} autoFocus>×</button>
             <div className="lb-in">
               <div className="lb-card" ref={lightboxCard}>
-                <div className="card" style={{ transform: tilt.transform, '--mx': tilt.mx, '--my': tilt.my }}>
+                <div className="card" ref={tiltCard}>
                   <img src={cardImage(lightbox.id, 720)} alt="" />
                 </div>
               </div>

@@ -244,10 +244,14 @@ export default function CollectionPack() {
       return new Promise((resolve) => {
         let finished = false;
         const end = (ok) => { if (!finished) { finished = true; resolve(ok); } };
+        // Resizing clears the canvas: only do it when the real size changed (iPhone fires resize whenever the address bar moves).
+        let fitKey = '';
         const fit = () => {
-          if (canvas.clientWidth && instance) {
-            instance.resizeDrawingSurfaceToCanvas(drawScale(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio));
-          }
+          if (!canvas.clientWidth || !instance) return;
+          const key = `${canvas.clientWidth}x${canvas.clientHeight}@${window.devicePixelRatio}`;
+          if (key === fitKey) return;
+          fitKey = key;
+          instance.resizeDrawingSurfaceToCanvas(drawScale(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio));
         };
         instance = new lib.Rive({
           src: '/collection/TaskMint_PackOpening.riv',
@@ -256,6 +260,7 @@ export default function CollectionPack() {
           stateMachine: 'PackSM',
           autoplay: true,
           autoBind: true,
+          isTouchScrollEnabled: true, // swiping over the pack scrolls the page
           // The card placeholder picture is not inside the .riv: the real card pictures come from the site.
           assetLoader: (asset) => {
             if (asset.isImage && asset.name === 'card_placeholder') return true;
@@ -349,6 +354,11 @@ export default function CollectionPack() {
     if (!live(runId)) return;
     countReveal();
   }, [countReveal]);
+
+  const showStage = () => {
+    if (typeof window === 'undefined' || !window.matchMedia?.('(max-width:900px)').matches) return;
+    document.getElementById('stage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const openWithRive = useCallback(async () => {
     const state = riv.current;
@@ -515,6 +525,7 @@ export default function CollectionPack() {
 
   const openPack = useCallback(async () => {
     if (busyRef.current || !currentUser) return;
+    showStage();
     riv.current.stopWarmUp?.();
     setBusy(true);
     setError('');
