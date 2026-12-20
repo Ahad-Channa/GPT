@@ -1451,3 +1451,48 @@ In order:
 - **Pack opening:** designer's v9.1 mobile work (branch `wip-mobile-v9`) merged and v9.2 desktop fix ported: `--tm-stage-max` 480px, the pack box fits the window (the page measures the space above the box in `CollectionPack.jsx`, sets `--tm-desktop-chrome`), compact side panel on low windows, text parts of the buy panel hidden after the opening, probabilities folded after the opening; on phones the Open button is at the top of the panel directly under the pack (CSS order only). Checked in headless Edge: 1366x768 pack bottom 740, 1280x720 fits, 390x844 Open button at 782-834. Not tested: the album card viewer (designer's v9.1 changes), a real opening on a phone.
 - Frontend 163 / 158 / 5 known (logo paths, Add Goal x3, locale registry), build ok.
 - **Answers still owed to Harun (not built, scope for the user to decide):** payout settings are in Admin > Settings > "Tremendous Payouts" (switch, auto limit, daily cap, fee per method, gift-card brand list = add other brands by name); geo test: admin "country preview" would be NEW work; minimum payout is a fixed code value (1 USD after fee), an admin field would be NEW work.
+
+## FULL STATE FOR THE OFFICE LAPTOP (written 2026-12-21, night; read this first tomorrow)
+The user (writes Roman Urdu; answer in Roman Urdu, questions in simple English) did NOT send Harun the reply below yet. Tomorrow: pull, deploy staging, check, then send.
+
+### What happened since the last "Deine Punkte sind jetzt auf der Testseite" message (sent 12-20 00:10)
+Harun (German, informal "du") answered over the next hours:
+1. **12-21 01:23:** "Can you make PayPal, bank transfer and Visa ONE category, gift cards one category and books one category? Everything is thrown together, it does not look good. Like in this picture, nothing big or special." His picture: heading "Auszahlen" with a row of tiles (PayPal, Visa, Bank, Solana, Litecoin, Dogecoin), then heading "Geschenkkarten" with gift-card tiles (Google Play, Amazon, supermarket cards, Roblox, Penny, PlayStation, Nintendo eShop). "But sorted."
+2. **Questions from him (same time):** where in the admin are the payout settings? how do I add other gift cards? how do I know geo targeting works and which gift cards exist for which countries (he cannot use a VPN in many countries)? did you enter the minimum payout values yourself?
+3. **01:49 (forwarded from the designer):** desktop pack-opening size fix, zip `TaskMint_SmallerPack_Fix_v9.2.zip` (only `collection/pack.html` and `tm.css`; `--tm-stage-max` 860px -> 480px; the box always fits in the window). Harun: "the pack is extremely big, now the designer fixed it, pls adjust it". The zip is in `GPT-main` (untracked, never commit it).
+4. **04:35:** the user cannot see fees at PayPal and bank. Important: the user must see and know why they get less than they withdraw; in the design the fee was shown. To keep the design simple: just a small info "5 % fees", and the number must follow the admin setting (changes if the fees change).
+5. Then "gibts Fortschritte?" (15:38), "?" (21:57), "noch da?" (12-21 01:51). He is waiting: answer him quickly.
+
+### What I built for it (all on `merge-main-test`, pushed; NOT on `main`)
+- `7f19d15` Withdraw page in 3 sections: "Withdraw" (PayPal, bank, Visa + Litecoin), "Gift cards", "Books"; same tiles, no new design. Fee percent (admin fee per method) under PayPal / bank / Visa tiles and in the form before an amount is chosen. New i18n keys `withdraw.poSecPay`, `poSecGift`, `poSecBooks`, `poFeeNote` in 10 languages. File: `frontend/src/components/wallet/PayoutOptions.jsx`.
+- `68639bf` Pack opening: merged the designer's unfinished v9.1 mobile work (old branch `wip-mobile-v9`, now merged, can be ignored) and ported v9.2: `--tm-stage-max:480px` (`Collection.css`), stage width uses `--tm-desktop-chrome` (`CollectionGenerated.css`), `CollectionPack.jsx` measures the space above the box (effect + ResizeObserver on `.tm-col .banner`), compact panels on low windows, panel texts hidden and probabilities folded after the opening (desktop), on phones the Open button is at the top of the buy panel directly under the pack (CSS `order`).
+- Checks: frontend 163 tests / 158 pass / 5 known fails (logo paths, Add Goal x3, locale registry), `npm run build` ok; headless Edge: Withdraw page 1200 and 390 wide without overflow; pack page at 1366x768 (bottom 740), 1280x720, 390x844 (Open button at 782-834 of 844).
+- NOT tested: the designer's album card viewer (v9.1 changes, now in this branch), a real pack opening on a phone, the fee line on the real staging wallet. Please test these on staging.
+- Local worktree `GPT-merge-test` has a leftover local branch `pack-v92` (same commits, can be deleted); work on `merge-main-test`.
+
+### Staging deploy (user runs it, server 81.17.100.61, `/var/www/taskmint-staging`)
+```
+cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend; cd ../frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend
+```
+Never `pm2 restart all`. Commit `c782794` (all-country options, book tiles, notifications) was already on staging when Harun wrote; `7f19d15` and `68639bf` are NOT deployed yet (as far as known).
+Checks after deploy: Withdraw page shows the 3 sections and "5% fee"; books tiles (Admin > Books, "Germany only" off for the test from Pakistan, switch back after); a withdrawal gives the "Withdrawal Pending" notification; pack page on desktop fits the window, on a phone the Open button is under the pack; album card viewer opens and closes on a phone. Optional: `cd backend && node scripts/tremendous-catalog-check.js TR` (does Turkey list Visa?).
+
+### Draft reply for Harun (NOT sent yet; send after deploy and check; German, informal "du", no greeting)
+```
+Die Auszahlungsseite ist jetzt sortiert: PayPal, Bank, Visa und Litecoin oben, dann Gutscheine, dann Bücher. Bei PayPal, Bank und Visa steht die Gebühr (z.B. "5% Gebühren") direkt am Feld und im Fenster, der Wert kommt aus der Einstellung im Admin. Die neue Packgröße vom Designer ist auch drin, auf dem Handy liegt der Öffnen-Button jetzt direkt unter dem Pack.
+
+Zu deinen Fragen: Die Einstellungen findest du im Admin unter Einstellungen > "Tremendous Payouts" (Schalter, Auto-Limit, Tageslimit, Gebühr pro Methode, Liste der Gutschein-Marken). Weitere Gutscheine fügst du dort über den Markennamen hinzu. Das Mindestlimit ist aktuell fest im Code (1 USD nach Gebühr), das habe ich nicht im Admin einstellbar gemacht.
+```
+A short holding message ("bin dran, melde mich gleich") is fine if he asks again before the deploy.
+
+### Open decisions for the user (do NOT agree to these in drafts without asking the user)
+- **Country preview in admin** (Harun cannot test geo without a VPN): small admin tool, enter a country code, see the options offered there; built on `optionsFor` in `backend/services/payouts/catalog.js`. NEW scope, not built.
+- **Minimum payout as an admin field** (now a code constant `MIN_USD` in `backend/services/payouts/withdrawal.js`, 1 USD after fee). NEW scope, not built.
+- Book tiles were also new scope: the user wanted to discuss extra payment with Harun before saying "done". Payout CSV export for German tax records is NOT built (price/decision pending).
+- Litecoin is in the first row ("Withdraw") because Harun's picture has crypto next to PayPal/Visa; change only if he asks.
+
+### Before going live (unchanged)
+Production Tremendous key only on go-live day, restricted to the live server IP, only in the live `.env`, never in chat/repo; `TREMENDOUS_ALLOW_LIVE=true` only on the live server; Tremendous account funded; tell Harun to use a stronger password + 2FA on the Tremendous account; merge to `main` only on the user's explicit go-ahead (backend and frontend together; every push to `main` auto-deploys live). The Tremendous sandbox only e-mails Tremendous team members (test with the team e-mail). Exact fee rates to confirm with Harun (default 5 % PayPal/bank/Visa, 0 gift cards; he said 3-5 %). Status webhooks not built. Still open on live taskmint.me: chat security holes and the double-refund bug (fixed only on the working branch). Other open items: first Cash Spin start delay, live-feed picture check, gzip/cache nginx, landing animation by the other developer.
+
+### Rules to keep (project instructions)
+Commit and push tested work to `merge-main-test` without being asked; never push to `main` without explicit go-ahead and ask right before; the user runs server deploys. Do not touch reward calculation, holds, reversal/idempotency, click identity, manual-offer logic unless that is the task. No design changes without Harun asking (header least of all). No prices, passwords, keys, other people's e-mails or user IDs in HANDOFF. Drafts for Harun: German, informal "du", short, copy-paste block, no opening greeting, first line `Written for: Harun (German, informal "du").`, never say something is on the test site before the user deployed, never accept new work in a draft without asking the user. Report test results with exact totals and name the failing tests.
