@@ -4,7 +4,7 @@
    Cash Spin pages. Edit this file for TaskMint-specific changes. */
 .tm-col{
   --f-ui:'Poppins',system-ui,sans-serif; --f-head:'Bricolage Grotesque',system-ui,sans-serif;
-  --tm-max:1328px; --tm-pad:16px; --tm-gap:clamp(24px,3.2vw,56px); --tm-side:400px; --tm-stage-max:860px;
+  --tm-max:1328px; --tm-pad:16px; --tm-gap:clamp(24px,3.2vw,56px); --tm-side:400px; --tm-stage-max:480px;
   --tm-panel-pad:clamp(20px,2vw,28px); --tm-grid-gap:clamp(14px,2vw,32px); --tm-cols:5;
   /* Colours of the TaskMint site (as on Cash Spin / VIP), not of the demo. */
   --bg:#FFFFFF; --bg-2:#F9F7F1; --ink:#0E0F0C; --muted:#6B7280; --faint:#9CA3AF;
@@ -123,4 +123,29 @@ html.lb-lock{overflow:hidden}
 .tm-col .lb{touch-action:none;overscroll-behavior:contain}
 @media (max-width:900px){
   .tm-col .lb{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(5,9,20,.92)}
+}
+/* Desktop pack size (designer v9.2): the whole pack box fits in the window. --tm-desktop-chrome is measured by the page
+   (everything above the box + the space under it). --tm-stage-max is the one number for the largest size on big monitors. */
+@media (min-width:901px){
+  /* after the opening the side panel shows the 3 cards, so the rest gets shorter and everything stays in the window */
+  .tm-col .side.done .buy h3,.tm-col .side.done .buy p,.tm-col .side.done .buy .price{display:none}
+  .tm-col .side.done .odds .chev{display:inline}
+  .tm-col .side.done .odds summary{cursor:pointer}
+}
+/* desktop with a low window (laptops): tighter panels, so the pack gets the space */
+@media (min-width:901px) and (max-height:820px){
+  .tm-col .tm-wrap{padding-top:18px;padding-bottom:24px}
+  .tm-col .pk{margin-top:16px}
+  .tm-col .side{gap:14px}
+  .tm-col .panel{padding:18px 22px}
+  .tm-col .panel.buy .pack-count{margin-top:12px}
+  .tm-col .panel.buy .pack-bar{margin-top:8px}
+  .tm-col .panel.buy>.tm-btn,.tm-col .panel.buy>.after{margin-top:14px}
+  .tm-col .odd{margin-top:10px;gap:4px 10px}
+  .tm-col .got ul{margin-top:10px;gap:8px}
+}
+/* Phones: the Open button sits at the top of the panel, directly under the pack, so it is on the same screen as the pack. */
+@media (max-width:900px){
+  .tm-col .panel.buy{display:flex;flex-direction:column}
+  .tm-col .panel.buy>.tm-btn,.tm-col .panel.buy>.after{order:-1;margin:0 0 14px}
 }

@@ -219,6 +219,26 @@ export default function CollectionPack() {
     };
   }, [loadStatus]);
 
+  // Desktop: measure the space above the box so the whole pack always fits in the window, also under a taller site header.
+  useEffect(() => {
+    if (!status?.enabled) return undefined;
+    const stage = document.getElementById('stage');
+    if (!stage) return undefined;
+    const mobile = window.matchMedia('(max-width:900px)');
+    const size = () => {
+      if (mobile.matches) { stage.style.removeProperty('--tm-desktop-chrome'); return; }
+      stage.style.removeProperty('--tm-desktop-chrome');
+      const top = stage.getBoundingClientRect().top + window.scrollY;
+      stage.style.setProperty('--tm-desktop-chrome', `${Math.round(top + 28)}px`);
+    };
+    size();
+    window.addEventListener('resize', size);
+    const banner = document.querySelector('.tm-col .banner');
+    const observer = window.ResizeObserver && banner ? new ResizeObserver(size) : null;
+    if (observer) observer.observe(banner);
+    return () => { window.removeEventListener('resize', size); observer?.disconnect(); };
+  }, [status?.enabled]);
+
   // ---------- Rive layer (TaskMint_PackOpening.riv). If it cannot load, the HTML stage is used ----------
   // ViewModel "PackVM": open, reset (triggers) and card1..card3 -> "CardVM": image, rarity, reveal, reset.
   useEffect(() => {
@@ -802,7 +822,7 @@ export default function CollectionPack() {
                     </ul>
                   </div>
 
-                  <details className="panel odds" open={typeof window !== 'undefined' && !window.matchMedia('(max-width:900px)').matches}>
+                  <details className="panel odds" open={typeof window !== 'undefined' && !window.matchMedia('(max-width:900px)').matches && !done}>
                     <summary>{t('collection.odds')} <span className="chev">▾</span></summary>
                     <div>
                       {RARITIES.map((rarity) => (
