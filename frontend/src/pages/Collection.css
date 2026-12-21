@@ -58,7 +58,8 @@ html.dark .tm-col .banner{background:rgb(23,26,29)}
   .tm-col{--tm-mobile-chrome:300px}
   .tm-col .stage{width:min(100%,calc((100svh - var(--tm-mobile-chrome)) * .8));scroll-margin-top:84px}
   .tm-col .tm-wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
-  .tm-col .buy{position:static;border-radius:22px;box-shadow:var(--shadow);padding:var(--tm-panel-pad)}
+  /* z-index 30 from CollectionGenerated would lift the panel over the site's bottom menu (z-40 inside a z-30 header wrapper). */
+  .tm-col .buy{position:static;z-index:auto;border-radius:22px;box-shadow:var(--shadow);padding:var(--tm-panel-pad)}
   .tm-col .buy h3,.tm-col .buy p:not(.earn){display:block}
   .tm-col .buy .price b{font-size:26px}
 }
@@ -122,7 +123,7 @@ html.dark .tm-col .stage{background:#171A1D}
 html.lb-lock{overflow:hidden}
 .tm-col .lb{touch-action:none;overscroll-behavior:contain}
 @media (max-width:900px){
-  .tm-col .lb{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(5,9,20,.92)}
+  .tm-col .lb{backdrop-filter:none;background:rgba(5,9,20,.92)}
 }
 /* Desktop pack size (designer v9.2): the whole pack box fits in the window. --tm-desktop-chrome is measured by the page
    (everything above the box + the space under it). --tm-stage-max is the one number for the largest size on big monitors. */
