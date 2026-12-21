@@ -271,7 +271,7 @@ const PayoutOptions = ({ payout, litecoin, books = [], balance, onLitecoin, onSu
         </p>
       ) : (
         <>
-          {section('pay', t('withdraw.poSecPay', 'Withdraw'), payTiles)}
+          {section('pay', t('withdraw.poSecPay', 'Payment methods'), payTiles)}
           {section('gift', t('withdraw.poSecGift', 'Gift cards'), giftTiles)}
           {section('books', t('withdraw.poSecBooks', 'Books'), bookTiles)}
         </>

@@ -31,7 +31,26 @@ function payoutConfig(settings) {
     autoDailyUSD: number(raw.autoDailyUSD, 10),
     fees: Object.fromEntries(Object.entries(DEFAULT_FEES).map(([kind, fee]) => [kind, number(raw.fees?.[kind], fee)])),
     brands: raw.brands?.length ? [...raw.brands] : DEFAULT_BRANDS,
+    limits: Object.fromEntries(Object.entries(DEFAULT_FEES).map(([kind]) => [kind, {
+      minUSD: number(raw.limits?.[kind]?.minUSD, 0),
+      maxUSD: number(raw.limits?.[kind]?.maxUSD, 0),
+    }])),
   };
+}
+
+// Narrows one option to the admin's own min / max (USD, 0 = no limit). Returns null when nothing is left.
+// `option.rate` is units of its currency per 1 USD, so the USD limits are converted first.
+function applyAdminLimits(option, limit) {
+  if (!limit || (!(limit.minUSD > 0) && !(limit.maxUSD > 0))) return option;
+  const lo = limit.minUSD > 0 ? limit.minUSD * option.rate : null;
+  const hi = limit.maxUSD > 0 ? limit.maxUSD * option.rate : null;
+  if (option.fixed) {
+    const fixed = option.fixed.filter((v) => (lo === null || v >= lo - 1e-9) && (hi === null || v <= hi + 1e-9));
+    return fixed.length ? { ...option, fixed } : null;
+  }
+  const min = lo === null ? option.range.min : Math.max(option.range.min, ceilCents(lo));
+  const max = hi === null ? option.range.max : Math.min(option.range.max, floorCents(hi));
+  return min <= max ? { ...option, range: { min, max } } : null;
 }
 
 // The IP decides the country. Country headers are not used: nginx passes on whatever the browser sends.
@@ -55,7 +74,10 @@ async function payoutOptions(req, settings, deps = {}) {
     coinsPerUSD: settings.coinsPerUSD,
     fees: config.fees,
     minUSD: MIN_USD,
-    options: optionsFor(catalog, country, config).map((o) => ({ ...o, rate: catalog.rates[o.currency] })),
+    options: optionsFor(catalog, country, config)
+      .map((o) => ({ ...o, rate: catalog.rates[o.currency] }))
+      .map((o) => applyAdminLimits(o, config.limits[o.kind]))
+      .filter(Boolean),
     catalog,
     config,
   };
@@ -177,5 +199,5 @@ async function createTremendousWithdrawal({ req, settings, user, body }, deps = 
 
 module.exports = {
   createTremendousWithdrawal, payoutOptions, payoutConfig, payoutCountry, quote,
-  WithdrawalError, DEFAULT_FEES,
+  WithdrawalError, DEFAULT_FEES, applyAdminLimits,
 };
