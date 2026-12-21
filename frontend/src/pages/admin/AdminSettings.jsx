@@ -77,11 +77,6 @@ const tremendousForm = (saved) => ({
   autoDailyUSD: saved?.autoDailyUSD ?? 10,
   fees: { paypal: 5, bank: 5, visa: 5, giftcard: 0, ...saved?.fees },
   brands: (saved?.brands || ['Amazon', 'Netflix', 'Google Play', 'Steam', 'PlayStation', 'Xbox', 'Spotify', 'Apple']).join(', '),
-  // Own min / max per method in USD. Empty or 0 = only Tremendous' limit applies.
-  limits: Object.fromEntries(Object.keys(TREMENDOUS_FEES).map((k) => [k, {
-    minUSD: saved?.limits?.[k]?.minUSD || '',
-    maxUSD: saved?.limits?.[k]?.maxUSD || '',
-  }])),
 });
 
 const AdminSettings = () => {
@@ -620,21 +615,6 @@ const AdminSettings = () => {
                 <input type="number" min="0" max="50" value={tremendous.fees[kind]} onChange={(e) => updateTremendous('fees', { ...tremendous.fees, [kind]: e.target.value })} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />
               </label>
             ))}
-          </div>
-          <div style={{ marginTop: 14 }}>
-            <div style={{ fontSize: '0.75rem', color: '#6B7280', fontWeight: 600, marginBottom: 6 }}>Own limits per method in $ (empty or 0 = only Tremendous' limit; the server applies them too)</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem' }}>
-              {Object.entries(TREMENDOUS_FEES).map(([kind, name]) => (
-                <div key={kind} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, alignItems: 'end' }}>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600 }}>{name} min $
-                    <input type="number" min="0" value={tremendous.limits[kind].minUSD} onChange={(e) => updateTremendous('limits', { ...tremendous.limits, [kind]: { ...tremendous.limits[kind], minUSD: e.target.value } })} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />
-                  </label>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600 }}>max $
-                    <input type="number" min="0" value={tremendous.limits[kind].maxUSD} onChange={(e) => updateTremendous('limits', { ...tremendous.limits, [kind]: { ...tremendous.limits[kind], maxUSD: e.target.value } })} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />
-                  </label>
-                </div>
-              ))}
-            </div>
           </div>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600, marginTop: 12 }}>Gift card brands shown (comma separated)
             <input type="text" value={tremendous.brands} onChange={(e) => updateTremendous('brands', e.target.value)} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />

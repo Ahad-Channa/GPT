@@ -375,11 +375,6 @@ export default function CollectionPack() {
     countReveal();
   }, [countReveal]);
 
-  const showStage = () => {
-    if (typeof window === 'undefined' || !window.matchMedia?.('(max-width:900px)').matches) return;
-    document.getElementById('stage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
   const openWithRive = useCallback(async () => {
     const state = riv.current;
     const { vm } = state;
@@ -545,7 +540,6 @@ export default function CollectionPack() {
 
   const openPack = useCallback(async () => {
     if (busyRef.current || !currentUser) return;
-    showStage();
     riv.current.stopWarmUp?.();
     setBusy(true);
     setError('');

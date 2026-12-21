@@ -223,8 +223,8 @@ const PayoutOptions = ({ payout, litecoin, books = [], balance, onLitecoin, onSu
 
   const payTiles = [
     ...payout.options.filter((o) => o.kind !== 'giftcard').map((o) => ({ ...o, title: titleOf(o) })),
-    ...(litecoin ? [{ id: 'litecoin', kind: 'litecoin', title: 'Litecoin' }] : []),
   ];
+  const cryptoTiles = litecoin ? [{ id: 'litecoin', kind: 'litecoin', title: 'Litecoin' }] : [];
   const giftTiles = payout.options.filter((o) => o.kind === 'giftcard').map((o) => ({ ...o, title: titleOf(o) }));
   const bookTiles = books.map((b) => ({ id: `book-${b._id}`, kind: 'book', title: b.title, image: coverUrl(b.coverImage), bookId: b._id }));
 
@@ -261,7 +261,7 @@ const PayoutOptions = ({ payout, litecoin, books = [], balance, onLitecoin, onSu
     </section>
   );
 
-  const empty = payTiles.length + giftTiles.length + bookTiles.length === 0;
+  const empty = payTiles.length + cryptoTiles.length + giftTiles.length + bookTiles.length === 0;
 
   return (
     <div className="w-full">
@@ -271,9 +271,10 @@ const PayoutOptions = ({ payout, litecoin, books = [], balance, onLitecoin, onSu
         </p>
       ) : (
         <>
-          {section('pay', t('withdraw.poSecPay', 'Payment methods'), payTiles)}
-          {section('gift', t('withdraw.poSecGift', 'Gift cards'), giftTiles)}
+          {section('pay', t('withdraw.poSecPay', 'Cash'), payTiles)}
+          {section('crypto', t('withdraw.poSecCrypto', 'Crypto'), cryptoTiles)}
           {section('books', t('withdraw.poSecBooks', 'Books'), bookTiles)}
+          {section('gift', t('withdraw.poSecGift', 'Gift cards'), giftTiles)}
         </>
       )}
 

@@ -1320,10 +1320,6 @@ router.put('/settings', requirePermission('manage_withdrawals'), async (req, res
         brands: Array.isArray(tremendousPayouts.brands)
           ? tremendousPayouts.brands.map((b) => String(b).trim()).filter(Boolean).slice(0, 50)
           : current.brands,
-        limits: Object.fromEntries(Object.entries(current.limits).map(([kind, lim]) => [kind, {
-          minUSD: bounded(tremendousPayouts.limits?.[kind]?.minUSD, lim.minUSD, 100000),
-          maxUSD: bounded(tremendousPayouts.limits?.[kind]?.maxUSD, lim.maxUSD, 100000),
-        }])),
       });
     }
 

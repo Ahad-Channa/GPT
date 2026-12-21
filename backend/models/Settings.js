@@ -48,13 +48,6 @@ const settingsSchema = new mongoose.Schema(
         giftcard: { type: Number, default: 0, min: 0, max: 50 },
       },
       brands: { type: [String], default: ['Amazon', 'Netflix', 'Google Play', 'Steam', 'PlayStation', 'Xbox', 'Spotify', 'Apple'] },
-      // Own min / max per method in USD, applied on top of Tremendous' limits. 0 = use Tremendous' limit only.
-      limits: {
-        paypal: { minUSD: { type: Number, default: 0, min: 0 }, maxUSD: { type: Number, default: 0, min: 0 } },
-        bank: { minUSD: { type: Number, default: 0, min: 0 }, maxUSD: { type: Number, default: 0, min: 0 } },
-        visa: { minUSD: { type: Number, default: 0, min: 0 }, maxUSD: { type: Number, default: 0, min: 0 } },
-        giftcard: { minUSD: { type: Number, default: 0, min: 0 }, maxUSD: { type: Number, default: 0, min: 0 } },
-      },
     },
     // Coins-per-USD rate — how many platform coins = $1 USD
     // e.g. 1000 = 1,000 coins per dollar. This only drives withdrawals and
