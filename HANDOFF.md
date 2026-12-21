@@ -1514,3 +1514,21 @@ Commit and push tested work to `merge-main-test` without being asked; never push
 - **Still open (design decision, not changed):** on 390x844 the pack takes the full width, so the Open button sits at 818-870 px, partly under the 69 px bottom menu (menu top 775). `--tm-mobile-chrome` does not change it at this width. Options for Harun: smaller pack on phones, or accept scrolling ~90 px. **Do not change the design without Harun.**
 - **Checks:** frontend 163 / 158 / 5 known, build ok.
 - **Staging (user):** frontend only for this commit: `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`
+
+## STAGING DEPLOY LIST (2026-12-21, read first; both commits must go to staging together)
+Latest `merge-main-test` = `89059fe`. Since the last staging deploy it contains: `19c1243` (backend: own min/max per method in admin; frontend: "Taskmint" pack title, "Payment methods" heading) and `89059fe` (frontend CSS: phone menu on top, album viewer without blur). Earlier commits from 12-21 (`7f19d15`, `68639bf`, `c782794`) are in it too, not deployed yet as far as known.
+
+**Full command (backend + frontend, user runs on PuTTY):**
+```
+cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend; cd ../frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend
+```
+`npm install` in backend is required (new dependency `geoip-country`). Never `pm2 restart all`.
+
+**Checks after deploy (Ctrl+F5):** Withdraw page: headings "Payment methods", "Gift cards", "Books", "5% fee" under PayPal/bank/Visa. Admin > Settings > "Tremendous Payouts": new min/max fields per method, save and reload (values stay). Pack page on phone: menu visible at the bottom during and after opening. Album card viewer on phone: opens, card moves, closes, page back where it was. Pack title says "Taskmint".
+
+**Open:** phone pack size (Open button partly under the menu at 390x844), needs Harun's decision; books/Visa real checks on staging; mobile real-device check by the user if possible.
+
+## Harun's messages 12-21 and the reply
+- Asked three times for progress; asked for the pack title "Taskmint"; asked for a mobile fix of the menu under the pack; asked that PayPal/bank/visa get a category name ("payout is not a category"); asked where the payout settings are; asked for the maximum payout per option.
+- **Sent by the user at 18:13:** "Auszahlungsseite ist jetzt sortiert ... Packgroesse drin" (that message said the mobile part was done before it was checked; the reply below corrects it).
+- **Reply drafted 12-21 night, NOT sent yet** (send after the staging deploy and the checks above). German, informal "du", no greeting.
