@@ -26,10 +26,17 @@ function safeText(value) {
   return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
 }
 
+// German spreadsheet apps expect ";" as the separator and "," as the decimal sign.
+const DELIMITER = ';';
+
 function csvCell(value) {
-  const text = safeText(value);
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  // A line break inside a cell breaks the row in many import dialogs: use a space instead.
+  const text = safeText(value).replace(/\s*[\r\n]+\s*/g, ' ');
+  return /[";]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
+
+// Money as German text: 2.1 -> "2,1". Empty stays empty.
+const money = (value) => (value === '' || value === null || value === undefined ? '' : String(value).replace('.', ','));
 
 const HEADER = [
   'Datum (UTC)', 'Auszahlungs-ID', 'Tremendous Order-ID', 'Externe ID', 'User-ID', 'E-Mail',
@@ -48,8 +55,8 @@ function rowOf(tx) {
     iso(tx.createdAt), String(tx._id), p.orderId || '', p.externalId || '',
     String(user._id || tx.userId || ''), user.email || '',
     t.country || '', tx.method || '', t.productName || tx.description || '', tx.payoutDestination || '',
-    coins, Number(tx.fee) || 0, t.usd ?? p.amountUSD ?? '',
-    t.value ?? '', t.currency || 'USD', tx.status || '', p.state || '',
+    coins, Number(tx.fee) || 0, money(t.usd ?? p.amountUSD ?? ''),
+    money(t.value ?? ''), t.currency || 'USD', tx.status || '', p.state || '',
     t.auto === true ? 'ja' : (t.auto === false ? 'nein' : ''),
     tx.metadata?.approvedBy || '', iso(tx.metadata?.approvedAt),
     tx.metadata?.rejectedBy || '', iso(tx.metadata?.rejectedAt),
@@ -57,11 +64,11 @@ function rowOf(tx) {
   ];
 }
 
-// UTF-8 BOM first so Excel reads umlauts correctly; CRLF line ends.
+// UTF-8 BOM first so Excel reads umlauts correctly; CRLF line ends; ";" between the cells.
 function toCsv(transactions) {
-  const lines = [HEADER.map(csvCell).join(',')];
-  for (const tx of transactions) lines.push(rowOf(tx).map(csvCell).join(','));
+  const lines = [HEADER.map(csvCell).join(DELIMITER)];
+  for (const tx of transactions) lines.push(rowOf(tx).map(csvCell).join(DELIMITER));
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
-module.exports = { parseRange, toCsv, csvCell, safeText, rowOf, HEADER, MAX_DAYS };
+module.exports = { parseRange, toCsv, csvCell, DELIMITER, safeText, rowOf, HEADER, MAX_DAYS };

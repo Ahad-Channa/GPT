@@ -44,7 +44,7 @@ const settingsSchema = new mongoose.Schema(
       fees: {
         paypal: { type: Number, default: 5, min: 0, max: 50 },
         bank: { type: Number, default: 5, min: 0, max: 50 },
-        visa: { type: Number, default: 5, min: 0, max: 50 },
+        visa: { type: Number, default: 0, min: 0, max: 50 },
         giftcard: { type: Number, default: 0, min: 0, max: 50 },
       },
       brands: { type: [String], default: ['Amazon', 'Netflix', 'Google Play', 'Steam', 'PlayStation', 'Xbox', 'Spotify', 'Apple'] },

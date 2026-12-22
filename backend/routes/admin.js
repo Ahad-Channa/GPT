@@ -1348,7 +1348,7 @@ router.put('/settings', requirePermission('manage_withdrawals'), async (req, res
         autoDailyUSD: bounded(tremendousPayouts.autoDailyUSD, current.autoDailyUSD, 10000),
         fees: Object.fromEntries(Object.entries(current.fees).map(([kind, fee]) => [kind, bounded(tremendousPayouts.fees?.[kind], fee, 50)])),
         brands: Array.isArray(tremendousPayouts.brands)
-          ? tremendousPayouts.brands.map((b) => String(b).trim()).filter(Boolean).slice(0, 50)
+          ? tremendousPayouts.brands.map((b) => String(b).trim().slice(0, 80)).filter(Boolean).slice(0, 500)
           : current.brands,
       });
     }

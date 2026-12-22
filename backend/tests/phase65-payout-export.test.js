@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseRange, toCsv, csvCell, HEADER, MAX_DAYS } = require('../services/payouts/export');
+const { parseRange, toCsv, csvCell, DELIMITER, HEADER, MAX_DAYS } = require('../services/payouts/export');
 
 test('date range: inclusive UTC days, rejects bad input', () => {
   const r = parseRange('2026-12-01', '2026-12-31');
@@ -17,11 +17,13 @@ test('date range: inclusive UTC days, rejects bad input', () => {
   assert.ok(MAX_DAYS >= 366);
 });
 
-test('csv: quotes commas and newlines, blocks spreadsheet formulas', () => {
+test('csv: semicolon cells, quotes, no line breaks inside a cell, blocks spreadsheet formulas', () => {
   assert.equal(csvCell('plain'), 'plain');
-  assert.equal(csvCell('a,b'), '"a,b"');
+  assert.equal(csvCell('a;b'), '"a;b"');
+  assert.equal(csvCell('a,b'), 'a,b', 'a comma is no separator any more');
   assert.equal(csvCell('say "hi"'), '"say ""hi"""');
-  assert.equal(csvCell('line\nbreak'), '"line\nbreak"');
+  assert.equal(csvCell('line\nbreak'), 'line break');
+  assert.equal(csvCell('Order:\r\nSo viel\nStrasse 1'), 'Order: So viel Strasse 1');
   assert.equal(csvCell('=HYPERLINK("x")'), '"\'=HYPERLINK(""x"")"');
   assert.equal(csvCell('+1'), "'+1");
   assert.equal(csvCell('-5'), "'-5");
@@ -42,15 +44,15 @@ test('csv: BOM, header, one row per payout with the fields the tax office needs'
   }]);
   assert.equal(csv.charCodeAt(0), 0xfeff, 'BOM so Excel reads umlauts');
   const [head, row] = csv.slice(1).split('\r\n');
-  assert.equal(head, HEADER.join(','));
-  assert.equal(row, '2026-12-10T10:00:00.000Z,t1,o1,t1,u1,a@b.de,DE,giftcard,Amazon.de,a@b.de,2000,100,2.1,2,EUR,completed,sent,ja,admin@x,2026-12-10T11:00:00.000Z,,,');
+  assert.equal(head, HEADER.join(';'));
+  assert.equal(row, '2026-12-10T10:00:00.000Z;t1;o1;t1;u1;a@b.de;DE;giftcard;Amazon.de;a@b.de;2000;100;2,1;2;EUR;completed;sent;ja;admin@x;2026-12-10T11:00:00.000Z;;;');
 });
 
 test('csv: a payout that was never sent still gets a row, with empty order fields', () => {
   const csv = toCsv([{ _id: 't2', createdAt: new Date('2026-12-11T08:00:00Z'), amount: -1000, fee: 0, status: 'pending', method: 'paypal', payoutDestination: 'p@x.de', userId: 'u2', metadata: {} }]);
   const row = csv.slice(1).split('\r\n')[1];
-  assert.equal(row.split(',').length, HEADER.length);
-  assert.match(row, /^2026-12-11T08:00:00\.000Z,t2,,,u2,,,paypal,/);
+  assert.equal(row.split(DELIMITER).length, HEADER.length);
+  assert.match(row, /^2026-12-11T08:00:00\.000Z;t2;;;u2;;;paypal;/);
 });
 
 test('feed label: country is never printed twice (Amazon.de DE was shown as "de DE")', () => {
