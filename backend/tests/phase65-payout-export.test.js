@@ -52,3 +52,13 @@ test('csv: a payout that was never sent still gets a row, with empty order field
   assert.equal(row.split(',').length, HEADER.length);
   assert.match(row, /^2026-12-11T08:00:00\.000Z,t2,,,u2,,,paypal,/);
 });
+
+test('feed label: country is never printed twice (Amazon.de DE was shown as "de DE")', () => {
+  const { brandLabel } = require('../services/payouts/withdrawal');
+  assert.equal(brandLabel('Amazon.de', 'DE'), 'Amazon.de');
+  assert.equal(brandLabel('Amazon.co.uk', 'GB'), 'Amazon.co.uk');
+  assert.equal(brandLabel('Amazon.com.au', 'AU'), 'Amazon.com.au');
+  assert.equal(brandLabel('Steam TR', 'TR'), 'Steam TR');
+  assert.equal(brandLabel('Google Play', 'US'), 'Google Play US');
+  assert.equal(brandLabel('', 'US'), '');
+});

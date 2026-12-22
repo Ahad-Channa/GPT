@@ -7,6 +7,15 @@ const { getClientIp } = require('../../utils/geo');
 const { loadCatalog, optionsFor, PAYOUT_COUNTRIES, DEFAULT_BRANDS } = require('./catalog');
 const { sendPayout } = require('./payoutService');
 
+// Feed / admin label for a gift card. "Amazon.de" already says the country, "Steam TR" ends with it,
+// so the country is only added to plain names. (Harun saw "Amazon.de DE" as "de DE" twice.)
+function brandLabel(name, country) {
+  const n = String(name || '').trim();
+  if (!n) return '';
+  if (n.includes('.') || (country && n.toUpperCase().endsWith(` ${String(country).toUpperCase()}`))) return n;
+  return country ? `${n} ${country}` : n;
+}
+
 const DEFAULT_FEES = { paypal: 5, bank: 5, visa: 0, giftcard: 0 };
 const LABELS = { paypal: 'PayPal', bank: 'Bank Transfer', visa: 'Visa Card', giftcard: 'Gift Card' };
 const MIN_USD = 1;
@@ -136,7 +145,7 @@ async function createTremendousWithdrawal({ req, settings, user, body }, deps = 
         metadata: {
           feePercent,
           coinsPerUSD,
-          ...(option.kind === 'giftcard' && { brand: option.name.endsWith(` ${option.country}`) ? option.name : `${option.name} ${option.country}` }),
+          ...(option.kind === 'giftcard' && { brand: brandLabel(option.name, option.country) }),
           tremendous: {
             productId: option.id, productName: option.name, country: option.country,
             currency: q.currency, value: q.value, usd: q.usd, auto,
@@ -184,5 +193,5 @@ async function createTremendousWithdrawal({ req, settings, user, body }, deps = 
 
 module.exports = {
   createTremendousWithdrawal, payoutOptions, payoutConfig, payoutCountry, quote,
-  WithdrawalError, DEFAULT_FEES,
+  WithdrawalError, DEFAULT_FEES, brandLabel,
 };

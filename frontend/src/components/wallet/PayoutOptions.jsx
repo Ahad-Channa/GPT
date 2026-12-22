@@ -30,7 +30,13 @@ const OptionIcon = ({ option }) => {
 };
 
 // Gift cards carry their country (Harun: VPN users), unless the name already ends with it.
-const titleOf = (option) => (option.kind === 'giftcard' && !option.name.endsWith(` ${option.country}`) ? `${option.name} · ${option.country}` : option.name);
+// Same rule as the backend feed label: a name with a domain (Amazon.de) or the country already in it is shown as is.
+const titleOf = (option) => {
+  if (option.kind !== 'giftcard') return option.name;
+  const name = String(option.name || '');
+  if (name.includes('.') || name.toUpperCase().endsWith(` ${String(option.country).toUpperCase()}`)) return name;
+  return `${name} · ${option.country}`;
+};
 
 const PayoutModal = ({ option, payout, balance, onClose, onSuccess }) => {
   const { t } = useTranslation();
