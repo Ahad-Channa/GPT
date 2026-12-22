@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { motion } from 'framer-motion';
-import { FiX, FiRefreshCw, FiLoader, FiInbox, FiCheck, FiXCircle } from 'react-icons/fi';
+import { FiX, FiRefreshCw, FiLoader, FiInbox, FiCheck, FiXCircle, FiDownload } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import CoinDisplay from '../../components/CoinDisplay';
 
@@ -26,6 +26,9 @@ const AdminWithdrawals = () => {
   const [withdrawals,   setWithdrawals]   = useState([]);
   const [loading,       setLoading]       = useState(true);
   const [filter,        setFilter]        = useState('pending');
+  const [exportFrom,    setExportFrom]    = useState('');
+  const [exportTo,      setExportTo]      = useState('');
+  const [exporting,     setExporting]     = useState(false);
   const [pagination,    setPagination]    = useState({ page: 1, totalPages: 1 });
   const [approveTarget, setApproveTarget] = useState(null);
   const [approveNote,   setApproveNote]   = useState('');
@@ -56,6 +59,36 @@ const AdminWithdrawals = () => {
   useEffect(() => {
     fetchWithdrawals(1, filter);
   }, [filter, fetchWithdrawals]);
+
+  // Downloads every payout in the picked range (UTC days, both included) as CSV.
+  const handleExport = async () => {
+    if (!exportFrom || !exportTo) return toast.error('Pick a from and a to date');
+    try {
+      setExporting(true);
+      const token = await currentUser.getIdToken();
+      const params = new URLSearchParams({ from: exportFrom, to: exportTo });
+      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/admin/withdrawals/export?${params}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Export failed');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `withdrawals_${exportFrom}_${exportTo}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(err.message || 'Export failed');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleApproveSubmit = async () => {
     setActionLoading(approveTarget._id);
@@ -128,6 +161,20 @@ const AdminWithdrawals = () => {
           <FiRefreshCw className={loading ? 'spin' : ''} />
           Refresh
         </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginLeft: 'auto' }}>
+          <label style={{ fontSize: '0.75rem', color: '#6B7280', fontWeight: 600 }}>
+            From{' '}
+            <input type="date" value={exportFrom} onChange={(e) => setExportFrom(e.target.value)} style={{ marginLeft: 4, padding: '0.3rem 0.4rem', borderRadius: 6, border: '1px solid #E5E7EB' }} />
+          </label>
+          <label style={{ fontSize: '0.75rem', color: '#6B7280', fontWeight: 600 }}>
+            To{' '}
+            <input type="date" value={exportTo} onChange={(e) => setExportTo(e.target.value)} style={{ marginLeft: 4, padding: '0.3rem 0.4rem', borderRadius: 6, border: '1px solid #E5E7EB' }} />
+          </label>
+          <button className="action-btn" onClick={handleExport} disabled={exporting || !exportFrom || !exportTo} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem' }}>
+            <FiDownload />
+            {exporting ? 'Exporting…' : 'Export CSV'}
+          </button>
+        </div>
         <span style={{ fontSize: '0.78rem', color: '#6B7280', marginLeft: 'auto', fontWeight: 500 }}>
           {pagination.total !== undefined && `${pagination.total} total requests`}
         </span>

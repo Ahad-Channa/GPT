@@ -222,10 +222,11 @@ const PayoutOptions = ({ payout, litecoin, books = [], balance, onLitecoin, onSu
   const book = books.find((b) => b._id === bookId);
 
   const payTiles = [
-    ...payout.options.filter((o) => o.kind !== 'giftcard').map((o) => ({ ...o, title: titleOf(o) })),
+    ...payout.options.filter((o) => o.kind !== 'giftcard' && o.kind !== 'visa').map((o) => ({ ...o, title: titleOf(o) })),
   ];
   const cryptoTiles = litecoin ? [{ id: 'litecoin', kind: 'litecoin', title: 'Litecoin' }] : [];
-  const giftTiles = payout.options.filter((o) => o.kind === 'giftcard').map((o) => ({ ...o, title: titleOf(o) }));
+  // Virtual Visa has no fee at Tremendous, so it sits with the gift cards (no cash-out feel).
+  const giftTiles = payout.options.filter((o) => o.kind === 'giftcard' || o.kind === 'visa').map((o) => ({ ...o, title: titleOf(o) }));
   const bookTiles = books.map((b) => ({ id: `book-${b._id}`, kind: 'book', title: b.title, image: coverUrl(b.coverImage), bookId: b._id }));
 
   const open = (tile) => {

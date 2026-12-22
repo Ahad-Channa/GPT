@@ -7,7 +7,7 @@ const { getClientIp } = require('../../utils/geo');
 const { loadCatalog, optionsFor, PAYOUT_COUNTRIES, DEFAULT_BRANDS } = require('./catalog');
 const { sendPayout } = require('./payoutService');
 
-const DEFAULT_FEES = { paypal: 5, bank: 5, visa: 5, giftcard: 0 };
+const DEFAULT_FEES = { paypal: 5, bank: 5, visa: 0, giftcard: 0 };
 const LABELS = { paypal: 'PayPal', bank: 'Bank Transfer', visa: 'Visa Card', giftcard: 'Gift Card' };
 const MIN_USD = 1;
 const DAY_MS = 24 * 60 * 60 * 1000;
