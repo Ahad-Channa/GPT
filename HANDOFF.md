@@ -1588,3 +1588,11 @@ cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd ba
 ```
 Then set Visa fee 0 in the admin settings, check the export with a range that has a test payout.
 - **Harun message:** German draft to be written after the staging check (plan file). Open for the user: whether Harun's export columns differ from the suggested list; a bigger brand text box if he still wants it.
+
+## UPDATE 2026-12-22 (night): staging deployed (user), points to check, open items
+- **Staging:** the user ran the deploy after `663d409` (screenshots of the admin pages on staging show the export button and the brand chips, so the code is there). Check every point below on https://taskmint.itskode.com (Ctrl+F5).
+- **Export (Admin > Withdrawals):** From and To = the first and last day (both included). Dates are UTC: a payout at 00:30 German time on 1 Dec is listed under 30 Nov. Export includes ALL statuses in that range; the status buttons (All / Pending / Completed / Rejected) do not affect it. Max 366 days; more than 20000 rows -> error (narrow the range).
+- **Visa fee:** still 5 on staging (screenshot). ACTION: Admin > Settings > Tremendous Payouts > Fee Visa = 0, save. Virtual Visa tiles are under Gift cards (not seen on a screenshot yet).
+- **Old feed / admin entries** still show the old label, e.g. "Gift Card (adidas DE DE)". Only new payouts get the new label. Old rows are not rewritten (ask the user before any data change).
+- **Harun's check list (German message sent by the user):** Settings brand list, Litecoin fields, no old Payout Methods card; Withdraw page: search box, Virtual Visa under Gift cards, no "DE DE" in tiles; Export CSV with a range; cookie list (sent separately, text from the "Cookies" section of this file).
+- **Still open:** Harun may want a big text box for brands (we have chips + Add); CSV columns to be confirmed by Harun; cookie list text to be written for the admin Cookies section; go-live steps (production Tremendous key only on the live server, funding, merge to main only on the user's go-ahead).
