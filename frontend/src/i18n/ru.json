@@ -287,6 +287,7 @@
     "poSecPay": "Деньги",
     "poSecCrypto": "Криптовалюта",
     "poSecGift": "Подарочные карты",
+    "poSearch": "Поиск подарочных карт",
     "poSecBooks": "Книги",
     "poFeeNote": "Комиссия {{percent}}%",
     "pageTitle": "Вывод средств",

@@ -234,6 +234,8 @@ const PayoutOptions = ({ payout, litecoin, books = [], balance, onLitecoin, onSu
     else setSelected(tile);
   };
 
+  const [giftQuery, setGiftQuery] = useState('');
+  const giftShown = giftTiles.filter((x) => x.title.toLowerCase().includes(giftQuery.trim().toLowerCase()));
   const section = (key, label, list) => list.length === 0 ? null : (
     <section key={key} className="mb-6">
       <h3 className={`text-[18px] sm:text-[20px] font-bold m-0 mb-3 ${isDarkMode ? 'text-white' : 'text-[#0E0F0C]'}`} style={HEADING}>{label}</h3>
@@ -274,7 +276,17 @@ const PayoutOptions = ({ payout, litecoin, books = [], balance, onLitecoin, onSu
           {section('pay', t('withdraw.poSecPay', 'Cash'), payTiles)}
           {section('crypto', t('withdraw.poSecCrypto', 'Crypto'), cryptoTiles)}
           {section('books', t('withdraw.poSecBooks', 'Books'), bookTiles)}
-          {section('gift', t('withdraw.poSecGift', 'Gift cards'), giftTiles)}
+          {giftTiles.length > 0 && (
+            <input
+              type="search"
+              value={giftQuery}
+              onChange={(e) => setGiftQuery(e.target.value)}
+              placeholder={t('withdraw.poSearch', 'Search gift cards')}
+              className="w-full mb-4 rounded-[14px] px-4 py-3 text-[15px] outline-none border"
+              style={{ ...BODY, background: isDarkMode ? '#171A1D' : '#FFFFFF', color: isDarkMode ? '#FFFFFF' : '#0E0F0C', borderColor: isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(14,15,12,0.14)' }}
+            />
+          )}
+          {section('gift', t('withdraw.poSecGift', 'Gift cards'), giftShown)}
         </>
       )}
 

@@ -288,6 +288,7 @@
     "poSecPay": "Cash",
     "poSecCrypto": "Crypto",
     "poSecGift": "Gift cards",
+    "poSearch": "Search gift cards",
     "poSecBooks": "Books",
     "poFeeNote": "{{percent}}% fee",
     "pageTitle": "Withdraw",

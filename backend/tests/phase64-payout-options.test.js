@@ -78,11 +78,12 @@ async function withdraw({ coins, fraudStatus, earlierUSD = 0, extra, body = {}, 
       updateOne: async (_q, u) => { log.balance += u.$inc.walletBalance; },
     },
     Transaction: {
-      create: async (doc) => (created = { _id: 'tx1', ...doc }),
+      create: async (docs) => (created = { _id: 'tx1', ...(Array.isArray(docs) ? docs[0] : docs) }),
       find: () => ({ select: () => ({ lean: async () => [{ metadata: { tremendous: { usd: earlierUSD } } }, created] }) }),
       updateOne: async (_q, u) => log.updates.push(u),
     },
     sendPayout: async (id, options) => { log.sent.push([id, options.productId]); return { completed: true }; },
+    startSession: async () => ({ withTransaction: async (fn) => fn(), endSession: async () => {} }),
   };
   const result = await createTremendousWithdrawal({
     req: req(), settings: settings(extra), user: { _id: 'u1', walletBalance: balance, fraudStatus },

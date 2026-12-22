@@ -287,6 +287,7 @@
     "poSecPay": "Bargeld",
     "poSecCrypto": "Krypto",
     "poSecGift": "Geschenkkarten",
+    "poSearch": "Gutscheine suchen",
     "poSecBooks": "Bücher",
     "poFeeNote": "{{percent}}% Gebühren",
     "pageTitle": "Auszahlen",

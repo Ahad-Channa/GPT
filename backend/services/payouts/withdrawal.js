@@ -1,4 +1,5 @@
 // Money rules of a Tremendous withdrawal. Country, limits and fee are always worked out here, never taken from the browser.
+const mongoose = require('mongoose');
 const geoip = require('geoip-country');
 const Transaction = require('../../models/Transaction');
 const User = require('../../models/User');
@@ -105,42 +106,47 @@ async function createTremendousWithdrawal({ req, settings, user, body }, deps = 
     throw new WithdrawalError(`Insufficient balance. You need ${q.total.toLocaleString('en-US')} Coins`);
   }
 
-  const updatedUser = await Users.findOneAndUpdate(
-    { _id: user._id, walletBalance: { $gte: q.total } },
-    { $inc: { walletBalance: -q.total } },
-    { returnDocument: 'after' }
-  );
-  if (!updatedUser) throw new WithdrawalError('Balance changed during request. Please try again.', 409);
-
   // Automatic only for small amounts from users nothing is flagged on.
   const clean = (user.fraudStatus || 'clean') === 'clean' && req.fraud?.flagged !== true;
   let auto = clean && q.usd <= config.autoLimitUSD;
 
+  // One database transaction: the coins leave the wallet and the payout record is written together, or neither.
+  // A failure rolls the coins back, so no manual refund is needed (and none may be added: that would pay twice).
+  let updatedUser;
   let transaction;
+  const session = deps.startSession ? await deps.startSession() : await mongoose.startSession();
   try {
-    transaction = await Tx.create({
-      userId: user._id,
-      transactionType: 'withdrawal',
-      amount: -q.net,
-      fee: q.fee,
-      balanceAfter: updatedUser.walletBalance,
-      description: `Withdrawal via ${LABELS[option.kind]} — ${email}`,
-      status: 'pending',
-      method: option.kind,
-      payoutDestination: email,
-      metadata: {
-        feePercent,
-        coinsPerUSD,
-        ...(option.kind === 'giftcard' && { brand: option.name.endsWith(` ${option.country}`) ? option.name : `${option.name} ${option.country}` }),
-        tremendous: {
-          productId: option.id, productName: option.name, country: option.country,
-          currency: q.currency, value: q.value, usd: q.usd, auto,
+    await session.withTransaction(async () => {
+      updatedUser = await Users.findOneAndUpdate(
+        { _id: user._id, walletBalance: { $gte: q.total } },
+        { $inc: { walletBalance: -q.total } },
+        { returnDocument: 'after', session }
+      );
+      if (!updatedUser) throw new WithdrawalError('Balance changed during request. Please try again.', 409);
+      const [created] = [].concat(await Tx.create([{
+        userId: user._id,
+        transactionType: 'withdrawal',
+        amount: -q.net,
+        fee: q.fee,
+        balanceAfter: updatedUser.walletBalance,
+        description: `Withdrawal via ${LABELS[option.kind]} — ${email}`,
+        status: 'pending',
+        method: option.kind,
+        payoutDestination: email,
+        metadata: {
+          feePercent,
+          coinsPerUSD,
+          ...(option.kind === 'giftcard' && { brand: option.name.endsWith(` ${option.country}`) ? option.name : `${option.name} ${option.country}` }),
+          tremendous: {
+            productId: option.id, productName: option.name, country: option.country,
+            currency: q.currency, value: q.value, usd: q.usd, auto,
+          },
         },
-      },
+      }], { session }));
+      transaction = created;
     });
-  } catch (err) {
-    await Users.updateOne({ _id: user._id }, { $inc: { walletBalance: q.total } });
-    throw err;
+  } finally {
+    await session.endSession();
   }
 
   // Daily cap, counted after creating: requests sent at the same moment see each other.

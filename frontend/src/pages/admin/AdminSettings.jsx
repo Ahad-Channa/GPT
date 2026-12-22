@@ -89,6 +89,7 @@ const AdminSettings = () => {
   // Local editable state — separate from settings so we can cancel
   const [cpusd,   setCpusd]   = useState('');
   const [methods, setMethods] = useState([]);
+  const [newBrand, setNewBrand] = useState('');
   const [refGlobalPct, setRefGlobalPct] = useState('');
   const [earnGate, setEarnGate] = useState([]);
   const [earnReward, setEarnReward] = useState([]);
@@ -599,7 +600,7 @@ const AdminSettings = () => {
         {/* Tremendous automatic payouts */}
         <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, padding: '1.25rem', marginBottom: '1.25rem' }}>
           <h3 style={{ color: '#0E0F0C', fontSize: '0.95rem', fontWeight: 700, margin: 0, fontFamily: "'Bricolage Grotesque', sans-serif" }}>Tremendous Payouts</h3>
-          <p style={{ color: '#6B7280', fontSize: '0.75rem', margin: '4px 0 12px' }}>When on, users see the options of their IP country. PayPal and gift cards below are then not used; Litecoin stays.</p>
+          <p style={{ color: '#6B7280', fontSize: '0.75rem', margin: '4px 0 12px' }}>When on, users see the options of their IP country. PayPal, bank, Visa and gift cards come from Tremendous. Litecoin keeps its own minimum and fee here.</p>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#0E0F0C', fontWeight: 600, marginBottom: 12 }}>
             <input id="tremendous-enabled" type="checkbox" checked={tremendous.enabled} onChange={(e) => updateTremendous('enabled', e.target.checked)} /> Automatic payouts on
           </label>
@@ -616,115 +617,44 @@ const AdminSettings = () => {
               </label>
             ))}
           </div>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600, marginTop: 12 }}>Gift card brands shown (comma separated)
-            <input type="text" value={tremendous.brands} onChange={(e) => updateTremendous('brands', e.target.value)} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />
-          </label>
-        </div>
-
-        {/* ── Section 5: Withdrawal Methods ──────── */}
-        <div className="admin-card" style={{ marginBottom: 0, gridColumn: '1 / -1' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid #E5E7EB' }}>
-            <div style={{ width: 32, height: 32, borderRadius: 10, background: '#ECFDF5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <FiDollarSign style={{ fontSize: 16 }} />
+          {(() => {
+            const lc = methods.find((m) => m.id === 'litecoin');
+            if (!lc) return null;
+            const box = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600 };
+            const input = { width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' };
+            return (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.75rem', marginTop: 12 }}>
+                <label style={box}>Litecoin minimum ($)
+                  <input type="number" min="0" step="0.01" value={lc.minUSD} onChange={(e) => updateMethod('litecoin', 'minUSD', e.target.value)} style={input} />
+                </label>
+                <label style={box}>Litecoin fee (%)
+                  <input type="number" min="0" max="100" step="0.5" value={lc.feePercent} onChange={(e) => updateMethod('litecoin', 'feePercent', e.target.value)} style={input} />
+                </label>
+              </div>
+            );
+          })()}
+          <div style={{ marginTop: 14 }}>
+            <div style={{ fontSize: '0.75rem', color: '#6B7280', fontWeight: 600, marginBottom: 6 }}>Gift card brands shown</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+              {tremendous.brands.split(',').map((b) => b.trim()).filter(Boolean).map((brand, i, all) => (
+                <span key={brand} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 999, background: '#F3F4F6', fontSize: '0.8rem', fontWeight: 600, color: '#0E0F0C' }}>
+                  {brand}
+                  <button type="button" aria-label={`Remove ${brand}`} onClick={() => updateTremendous('brands', all.filter((x) => x !== brand).join(', '))} style={{ border: 0, background: 'none', color: '#B91C1C', fontWeight: 700, cursor: 'pointer', padding: 0 }}>×</button>
+                </span>
+              ))}
             </div>
-            <div>
-              <h3 style={{ color: '#0E0F0C', fontSize: '0.95rem', fontWeight: 700, margin: 0, fontFamily: "'Bricolage Grotesque', sans-serif" }}>Payout Methods</h3>
-              <p style={{ color: '#6B7280', fontSize: '0.75rem', margin: 0 }}>Per-method minimums & on/off switches</p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input type="text" value={newBrand} onChange={(e) => setNewBrand(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.nextSibling.click(); } }} placeholder="e.g. Amazon" style={{ flex: 1, boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />
+              <button type="button" onClick={() => {
+                const name = newBrand.trim();
+                const current = tremendous.brands.split(',').map((b) => b.trim()).filter(Boolean);
+                if (name && !current.some((b) => b.toLowerCase() === name.toLowerCase())) updateTremendous('brands', [...current, name].join(', '));
+                setNewBrand('');
+              }} style={{ padding: '0.5rem 0.9rem', borderRadius: 8, border: 0, background: '#24324D', color: '#FFFFFF', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}>Add</button>
             </div>
           </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-            {methods.map((m) => {
-              const cfg = METHOD_ICONS[m.id] || { icon: '💰', color: '#6B7280', bg: '#F3F4F6', border: '#E5E7EB' };
-              const minCoins = Number(m.minUSD) * Number(cpusd);
-
-              return (
-                <motion.div
-                  key={m.id}
-                  layout
-                  style={{
-                    padding: '1.1rem',
-                    background: m.enabled ? '#FFFFFF' : '#F9FAFB',
-                    border: `1px solid ${m.enabled ? cfg.border : '#E5E7EB'}`,
-                    borderRadius: '14px',
-                    transition: 'all 0.2s',
-                    opacity: m.enabled ? 1 : 0.6,
-                    boxShadow: m.enabled ? '0 1px 3px rgba(0,0,0,0.04)' : 'none',
-                  }}
-                >
-                  {/* Method header row */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                      <span style={{
-                        width: 32, height: 32, borderRadius: 8, background: cfg.bg,
-                        border: `1px solid ${cfg.border}`, display: 'inline-flex',
-                        alignItems: 'center', justifyContent: 'center', fontSize: '1rem',
-                      }}>
-                        {cfg.icon}
-                      </span>
-                      <div>
-                        <p style={{ color: '#0E0F0C', fontWeight: 700, fontSize: '0.9rem', margin: 0, fontFamily: "'Bricolage Grotesque', sans-serif" }}>{m.label}</p>
-                        {!isNaN(minCoins) && Number(cpusd) > 0 && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#6B7280', fontSize: '0.75rem', margin: 0, fontFamily: "'Barlow', system-ui, sans-serif" }}>
-                            <span>Min:</span> <CoinDisplay amount={Math.round(minCoins)} size={12} compact={false} />
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Enable/Disable toggle */}
-                    <button
-                      id={`toggle-${m.id}`}
-                      onClick={() => updateMethod(m.id, 'enabled', !m.enabled)}
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', gap: '0.35rem' }}
-                      title={m.enabled ? 'Click to disable' : 'Click to enable'}
-                    >
-                      {m.enabled
-                        ? <FiToggleRight style={{ fontSize: '1.75rem', color: '#059669' }} />
-                        : <FiToggleLeft  style={{ fontSize: '1.75rem', color: '#9CA3AF' }} />
-                      }
-                      <span style={{ fontSize: '0.72rem', color: m.enabled ? '#059669' : '#6B7280', fontWeight: 700 }}>
-                        {m.enabled ? 'ON' : 'OFF'}
-                      </span>
-                    </button>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '1rem' }}>
-                    {/* Minimum USD input */}
-                    <div style={{ flex: 1 }}>
-                      <label style={{ display: 'block', fontSize: '0.7rem', color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.35rem', fontWeight: 600 }}>
-                        Minimum USD
-                      </label>
-                      <NumberInput
-                        value={m.minUSD}
-                        onChange={(v) => updateMethod(m.id, 'minUSD', v)}
-                        min={0.01}
-                        step={0.5}
-                        prefix="$"
-                        disabled={!m.enabled}
-                      />
-                    </div>
-                    {/* Fee % input */}
-                    <div style={{ flex: 1 }}>
-                      <label style={{ display: 'block', fontSize: '0.7rem', color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.35rem', fontWeight: 600 }}>
-                        Processing Fee %
-                      </label>
-                      <NumberInput
-                        value={m.feePercent}
-                        onChange={(v) => updateMethod(m.id, 'feePercent', v)}
-                        min={0}
-                        max={100}
-                        step={0.5}
-                        suffix="%"
-                        disabled={!m.enabled}
-                      />
-                    </div>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
         </div>
+
       </div>
 
       {/* ── Error / Success Banners ──────────────── */}
