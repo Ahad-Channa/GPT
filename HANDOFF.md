@@ -1717,3 +1717,31 @@ Nothing from this section is built yet. The user wants to start it at the office
 - The e-mail / campaign answer (item above).
 - Cookie list text (message 2 earlier; not known if sent).
 - nowpayments opinion, EUR / TXID export: "melde ich separat" was promised; the export rule is agreed (EZB, payout day).
+
+---
+
+## 2026-12-24 (office): export built in PHASES — Phase 1 done (commit 77bde96 on merge-main-test)
+
+Rule agreed with the user: ONE phase at a time. After each phase: tests, HANDOFF, push, user deploys staging, check against Harun's spec, user says OK, only then the next phase.
+
+Phase plan:
+1. Export content/structure (DONE, waiting for the check).
+2. `metadata.paidAt` everywhere (manual approve, Tremendous approve, automatic send) + Litecoin TXID field in the approve dialog and an export column.
+3. All amounts in EUR (ECB reference rate of the payout day; real EUR where Tremendous paid in EUR; `metadata.eur` saved on new payouts).
+4. Summary rows at the end (count, money total, books total separate; fees only if Harun says yes).
+5. Sandbox e-mail switch (`TREMENDOUS_SANDBOX_DELIVERY`) + admin "Campaign ID" (confirm the field name in the Tremendous docs first).
+6. Only if the user asks: opinion on nowpayments.io.
+
+Phase 1 — what changed (`backend/services/payouts/export.js`, route `GET /api/admin/withdrawals/export` in `backend/routes/admin.js`, test `phase65-payout-export.test.js`, one comment in `AdminWithdrawals.jsx`):
+- ONLY successful payouts: `status completed`; Tremendous also needs `payout.state sent`. Pending, rejected, failed, hold, reversed are gone.
+- Date = day of the payout: `metadata.approvedAt`, else `updatedAt` (automatic Tremendous payouts have no approvedAt until Phase 2 adds paidAt). The range filter uses the same date. Days are Europe/Berlin days (winter/summer time handled with Intl), both days included, max 366 days, 20000 rows (422 above).
+- Columns (one value per cell, no sentences, no line breaks): Auszahlungsdatum (Berlin), Auszahlungs-ID, Nutzer-ID, Nutzer-E-Mail, Art (Geldauszahlung / Sachauszahlung), Methode (Gutschein / Bank / PayPal / Krypto / Buch; Virtual Visa counts as Gutschein), Anbieter / Produkt, Empfänger, Betrag, Währung, Coins, Gebühr (Coins), Tremendous Order-ID, Freigegeben von.
+- Empfänger: e-mail (PayPal, gift card, bank, Visa), wallet address (Litecoin), for books only `BookOrder.fullName` (no address).
+- Betrag/Währung: Tremendous = exact value + currency it was paid in; manual and books = coins / coinsPerUSD in USD (no EUR yet, Phase 3). Books never get a made-up value when no rate exists (cell stays empty).
+- Kept: `;`, decimal comma, BOM, CRLF, formula escape, newline-to-space. Removed: IP/device/address columns (none were there), status columns (all rows are completed now).
+- Download file name is now `payouts_<from>_<to>.csv` on the server; the browser still saves it as `withdrawals_<from>_<to>.csv` (set in the frontend, unchanged).
+- Defaults used until Harun answers the 5 questions sent 12-23 night: fees not in summary, user = e-mail + id (both columns), time zone Berlin, book value = coins / rate. The 5 questions: (1) fees in the summary? (2) user as e-mail / id / both? (3) German time or UTC? (4) value of a book? (5) sandbox campaign id?
+- Tests: backend 781 tests, 777 pass, 4 known failures (admin form USD fields, reward calc untouched check, offerwall provider name, frontend direct-offer start). Not changed by this work.
+
+Phase 1 check (user, on staging after backend deploy): export a range with a few payouts; every column vs Harun's list; pending/rejected/failed rows are gone; a book row (Sachauszahlung, name only) and a Litecoin row (wallet address) look right; opens in LibreOffice split only at `;`.
+Backend deploy: `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend` (frontend comment only, no rebuild needed).
