@@ -1811,3 +1811,58 @@ To do by the user / Harun (not code):
 5. Live later: only the PRODUCTION campaign id goes into the live admin setting (the env var does nothing on production).
 Deploy (backend + frontend): `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend; cd ../frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`
 Export job + e-mail job are now complete on the working branch; Phase 6 (nowpayments opinion) only if the user asks.
+
+---
+
+## 2026-12-24 (night): Phase 6 = nowpayments.io opinion (research only, NO code, NOTHING agreed with Harun)
+
+What I read (12-24): their mass-payout product page and their official API collection (Auth, Create payout, Verify payout, Get payout status, fee estimate). Not tested with an account (none exists), so everything below is from their own documentation.
+How a payout works there: the site logs in (JWT, 5 minutes) -> `POST` create payout (address, currency e.g. `ltc`, amount, optional `unique_external_id`, optional IPN callback) -> `POST` verify payout with a 2FA code -> status `creating / waiting / processing / sending / finished / failed / rejected`; the status object has a `hash` field (= the TXID), `fee`, `error`. Only `finished` and `rejected` are final; a `failed` payout may still go through later (so, like Tremendous, never create a second one for the same case).
+Good for Harun: Litecoin is supported; TXID comes back by API (would fill `metadata.txid` automatically); idempotency key (`unique_external_id`); callbacks; address validation and minimum / fee-estimate endpoints; the money is a balance Harun tops up.
+Hard facts that block "fully automatic" (all from their docs):
+1. Payouts only work from a whitelisted server IP AND to whitelisted wallet addresses ("a security measure enabled for each partner account by default"). Users have a different address every time, so either each address is whitelisted by hand (= manual again) or the whitelist is switched off (ask their support if that is possible and what it costs in security).
+2. Every payout must be verified with a 2FA code within an hour, otherwise it is rejected. Automatic verification means storing the 2FA secret on our server, which removes the point of 2FA (whoever gets the server can empty the balance).
+3. The login is the dashboard e-mail + password (JWT, expires in 5 minutes): those credentials would have to sit in the server `.env`. There is no separate payout-only API key for creating payouts.
+4. Custody: funds sit at the provider, Harun carries that risk. Their site says "0% service fees for payouts" in one place and "from 1%, down to 0.3%" in another, plus the dynamic network fee: get the fee in writing before deciding.
+Work if he still wants it: new payout state machine like the Tremendous one (claim, send, verify, status polling / callback, never twice), settings, tests: several days, and it only makes sense after the three questions below are answered.
+My recommendation: keep manual Litecoin payments for now. Phase 2 already makes them clean for the tax office (TXID required, saved, exported). Automation only if NOWPayments answers yes to: (a) can the address whitelist be disabled or managed by API for user addresses? (b) is there a payout flow without a human 2FA code (and how is it secured)? (c) what is the written fee for LTC payouts?
+Message for Harun (German, NOT sent): the opinion is in the user's chat reply (draft). It promises nothing; the user decides whether to build it and what to say about price.
+
+---
+
+## TO DO AT THE OFFICE (written 2026-12-24, night): start here tomorrow ("read handoff" -> this section)
+
+### Where we are
+Export job for the Finanzamt, Phases 1 to 4: DONE, tested on staging by the user (Phase 1 export columns, Phase 2 paidAt + Litecoin TXID dialog, Phase 3 EUR via ECB, Phase 4 summary: total 1879,18 matched by hand). Latest code on `merge-main-test`: Phase 5 = commit 03cbd62 (backend + frontend). HANDOFF commits on `delivery-postback-clean`.
+Phase 5 (branded payout e-mail: campaign id field + `TREMENDOUS_SANDBOX_DELIVERY` switch): code DONE and pushed, NOT tested yet. Phase 6 (nowpayments opinion): research DONE, nothing to deploy.
+
+### What Harun asked for, in short (so nobody has to scroll up)
+- Export for the Finanzamt: only successful payouts, date = day it was paid out, everything in EUR (real EUR if Tremendous paid in EUR, else ECB rate of the payout day), per row: date, payout id, user, method (Gutschein / Bank / PayPal / Krypto / Buch), provider, recipient (e-mail, wallet address, books: recipient name), amount, currency; crypto TXID; books are a payout in kind, summed apart; summary at the end; no IP, device, home address. CSV with `;` and decimal comma, no line breaks inside cells.
+- Payout e-mail with his logo and text (needs a Tremendous campaign) and the reason his sandbox test sent no e-mail.
+- Header logo (done earlier), gift card brand cap, Visa fee default 0, pack / spin points (see older sections).
+- nowpayments.io: his idea for crypto payouts; opinion is in the section above (not agreed, not built).
+- Money for extras and where he sends Litecoin: the USER handles that with Harun; Claude agreed to nothing and no prices or addresses are written here.
+
+### The 6 phases and their state
+1. Export content/structure (Berlin days, completed only, 14 base columns): done, checked.
+2. `metadata.paidAt` everywhere + Litecoin TXID required on approve + export column: done. Still to check at the office: one PayPal approve and one book marked "delivered" show the right date in the export.
+3. EUR per row from the ECB XML files (`eurRate.js`): done, checked (Litecoin row 2,85 USD -> 2,67 EUR). Weekend payouts use the Friday rate: only unit-tested.
+4. Summary block at the end: done, checked (the book line only fills when a book is delivered).
+5. Campaign id + sandbox e-mail switch: code done, TEST AT THE OFFICE (steps below).
+6. nowpayments opinion: done as text.
+
+### Test Phase 5 at the office (staging, backend + frontend deploy first)
+Deploy: `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend; cd ../frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`
+1. Tremendous SANDBOX account -> Campaigns: make a campaign with Harun's logo and text, copy its id (4-20 letters/digits). (Harun may need to do this or give access: his logins are never stored here.)
+2. Staging backend `.env`: add `TREMENDOUS_SANDBOX_DELIVERY=EMAIL`, restart `taskmint-staging-backend`.
+3. Admin -> Settings -> Tremendous Payouts: put the campaign id in the new field, Save.
+4. Make a gift card withdrawal whose recipient e-mail is a Tremendous TEAM member's (the sandbox mails nobody else); approve it. Expected: e-mail in that inbox with the logo and text; order shows under the campaign in the Tremendous dashboard.
+5. Empty the field, make another: still works (default look). Remove the env var: back to LINK (no e-mail).
+6. If the sandbox answers an error for the campaign id or for EMAIL, copy the exact message for Claude.
+
+### Also at the office
+- Test Phase 2 leftovers: PayPal approve + a book marked delivered, then export and look.
+- Send Harun the nowpayments opinion (German draft in the chat of 12-24 night; the user decides what to add).
+- Answers from Harun still open (asked 12-23 night): (1) fees in the summary? (2) user column: e-mail, id or both? (now both) (3) German time or UTC? (now Berlin) (4) value of a book? (now coins / rate, then ECB) (5) sandbox campaign id? Each answer is a small change (one line each) once he replies.
+- Not mine, still pending: user sets Visa fee to 0 in the staging admin; live site go-live items (older sections); live site chat holes and double-refund fix exist only on the working branch.
+- Rules unchanged: never push to `main` without asking right before; deploys are the user's; no prices, passwords, keys or other people's e-mails in this file; untracked zips / mp4 / downloaded CSV in the repo root are never committed.
