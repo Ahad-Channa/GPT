@@ -6,6 +6,7 @@ const User = require('../../models/User');
 const { getClientIp } = require('../../utils/geo');
 const { loadCatalog, optionsFor, PAYOUT_COUNTRIES, DEFAULT_BRANDS } = require('./catalog');
 const { sendPayout } = require('./payoutService');
+const { normalizeCampaignId } = require('./tremendousClient');
 
 // Feed / admin label for a gift card. "Amazon.de" already says the country, "Steam TR" ends with it,
 // so the country is only added to plain names. (Harun saw "Amazon.de DE" as "de DE" twice.)
@@ -41,6 +42,7 @@ function payoutConfig(settings) {
     autoDailyUSD: number(raw.autoDailyUSD, 10),
     fees: Object.fromEntries(Object.entries(DEFAULT_FEES).map(([kind, fee]) => [kind, number(raw.fees?.[kind], fee)])),
     brands: raw.brands?.length ? [...raw.brands] : DEFAULT_BRANDS,
+    campaignId: normalizeCampaignId(raw.campaignId),
   };
 }
 
@@ -180,7 +182,7 @@ async function createTremendousWithdrawal({ req, settings, user, body }, deps = 
   let sent = null;
   if (auto) {
     try {
-      sent = await (deps.sendPayout || sendPayout)(transaction._id, { productId: option.id });
+      sent = await (deps.sendPayout || sendPayout)(transaction._id, { productId: option.id, campaignId: config.campaignId });
       if (sent?.state && sent.state !== 'sent') {
         console.error('[payout] not sent, left for the admin:', sent.tx?.metadata?.payout?.error);
       }

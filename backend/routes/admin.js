@@ -34,6 +34,7 @@ const { parseRange, toCsv, selectRows, ratesNeeded, MAX_DAYS } = require('../ser
 const BookOrder = require('../models/BookOrder');
 const EXPORT_MAX_ROWS = 20000;
 const { payoutConfig } = require('../services/payouts/withdrawal');
+const { normalizeCampaignId } = require('../services/payouts/tremendousClient');
 const { buildChargebackNotification } = require('../services/notifications/offerRewardMessage');
 const { notifyAdmins } = require('../utils/adminNotify');
 const { emitWalletUpdate, emitToUser } = require('../utils/walletEvents');
@@ -1146,7 +1147,7 @@ router.put('/withdrawals/:id/approve', requirePermission('manage_withdrawals'), 
     if (productId) {
       const result = tx.metadata?.payout?.state === 'sent'
         ? await refreshPayout(tx._id)
-        : await sendPayout(tx._id, { productId });
+        : await sendPayout(tx._id, { productId, campaignId: payoutConfig(await Settings.getSingleton()).campaignId });
       if (!result || result.state !== 'sent') {
         return res.status(502).json({ success: false, error: `Tremendous did not send it: ${result?.tx?.metadata?.payout?.error || 'unknown result'}` });
       }
@@ -1388,6 +1389,9 @@ router.put('/settings', requirePermission('manage_withdrawals'), async (req, res
         brands: Array.isArray(tremendousPayouts.brands)
           ? tremendousPayouts.brands.map((b) => String(b).trim().slice(0, 80)).filter(Boolean).slice(0, 500)
           : current.brands,
+        // Empty clears it; a text that is not a campaign id keeps the old one.
+        campaignId: tremendousPayouts.campaignId === undefined ? current.campaignId
+          : (String(tremendousPayouts.campaignId).trim() === '' ? '' : (normalizeCampaignId(tremendousPayouts.campaignId) || current.campaignId)),
       });
     }
 

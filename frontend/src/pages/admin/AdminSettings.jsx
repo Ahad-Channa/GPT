@@ -77,6 +77,7 @@ const tremendousForm = (saved) => ({
   autoDailyUSD: saved?.autoDailyUSD ?? 10,
   fees: { paypal: 5, bank: 5, visa: 5, giftcard: 0, ...saved?.fees },
   brands: (saved?.brands || ['Amazon', 'Netflix', 'Google Play', 'Steam', 'PlayStation', 'Xbox', 'Spotify', 'Apple']).join(', '),
+  campaignId: saved?.campaignId || '',
 });
 
 const AdminSettings = () => {
@@ -617,6 +618,9 @@ const AdminSettings = () => {
               </label>
             ))}
           </div>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600, marginTop: 12, maxWidth: 360 }}>Tremendous campaign ID (branded payout e-mail, optional)
+            <input type="text" maxLength={20} value={tremendous.campaignId} onChange={(e) => updateTremendous('campaignId', e.target.value.toUpperCase())} placeholder="e.g. ABCD1234 (empty = Tremendous default look)" style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />
+          </label>
           {(() => {
             const lc = methods.find((m) => m.id === 'litecoin');
             if (!lc) return null;

@@ -47,6 +47,7 @@ const settingsSchema = new mongoose.Schema(
         visa: { type: Number, default: 0, min: 0, max: 50 },
         giftcard: { type: Number, default: 0, min: 0, max: 50 },
       },
+      campaignId: { type: String, default: '' },            // Tremendous campaign: logo and text of the payout e-mail (optional)
       brands: { type: [String], default: ['Amazon', 'Netflix', 'Google Play', 'Steam', 'PlayStation', 'Xbox', 'Spotify', 'Apple'] },
     },
     // Coins-per-USD rate — how many platform coins = $1 USD

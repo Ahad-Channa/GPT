@@ -135,3 +135,52 @@ test('a delivered book order saves the payout date once', () => {
   assert.match(block, /'metadata\.paidAt': \{ \$in: \[null, ''\] \}/, 'only when not set yet');
   assert.match(block, /status: 'completed'/);
 });
+
+// ---- phase 5: branded e-mail ----
+const { normalizeCampaignId } = require('../services/payouts/tremendousClient');
+
+test('campaign id: only 4-20 capital letters / digits are sent, as reward.campaign_id, beside our own product and amount', async () => {
+  assert.equal(normalizeCampaignId(' abcd1234 '), 'ABCD1234');
+  for (const bad of ['', 'abc', 'A'.repeat(21), 'AB CD12', 'AB-CD12', null, undefined, 5]) assert.equal(normalizeCampaignId(bad), '', String(bad));
+  const sent = [];
+  const tremendous = createTremendousClient({ env, fetchImpl: async (url, options) => { sent.push(JSON.parse(options.body)); return new Response('{"order":{"id":"o1","status":"EXECUTED"}}', { status: 200 }); } });
+  const order = { externalId: 'tx1', amountUSD: 4.75, productId: 'P', recipient: { name: 'n', email: 'e@x.y' } };
+  await tremendous.createOrder({ ...order, campaignId: 'abcd1234' });
+  await tremendous.createOrder({ ...order, campaignId: 'no good' });
+  await tremendous.createOrder(order);
+  assert.equal(sent[0].reward.campaign_id, 'ABCD1234');
+  assert.deepEqual(sent[0].reward.products, ['P'], 'the chosen product stays');
+  assert.equal(sent[0].reward.value.denomination, 4.75);
+  assert.equal('campaign_id' in sent[1].reward, false);
+  assert.deepEqual(sent[1], sent[2], 'without a valid id the request is the same as before');
+});
+
+test('delivery: sandbox sends a link (no e-mail) unless the staging env asks for e-mail; production e-mails', async () => {
+  const deliveryOf = async (sandbox, envVars, extra = {}) => {
+    withdrawal();
+    let seen;
+    await sendPayout('tx1', {
+      productId: 'P', env: envVars, ...extra,
+      client: { sandbox, getOrder: async () => null, createOrder: async (o) => { seen = o; return { httpStatus: 200, order: { id: 'o1', status: 'EXECUTED', rewards: [] } }; } },
+    });
+    return seen;
+  };
+  assert.equal((await deliveryOf(true, {})).delivery, 'LINK');
+  assert.equal((await deliveryOf(true, { TREMENDOUS_SANDBOX_DELIVERY: 'EMAIL' })).delivery, 'EMAIL');
+  assert.equal((await deliveryOf(true, { TREMENDOUS_SANDBOX_DELIVERY: 'link' })).delivery, 'LINK');
+  assert.equal((await deliveryOf(false, {})).delivery, undefined, 'production: the client default EMAIL applies');
+  assert.equal((await deliveryOf(true, { TREMENDOUS_SANDBOX_DELIVERY: 'EMAIL' }, { delivery: 'LINK' })).delivery, 'LINK', 'an explicit choice wins');
+  assert.equal((await deliveryOf(true, {}, { campaignId: 'ABCD1234' })).campaignId, 'ABCD1234');
+});
+
+test('campaign id setting: read by the payout config, saved clean by the admin, used by approve and the automatic send', () => {
+  const { payoutConfig } = require('../services/payouts/withdrawal');
+  assert.equal(payoutConfig({ tremendousPayouts: { campaignId: 'abcd1234' } }).campaignId, 'ABCD1234');
+  assert.equal(payoutConfig({ tremendousPayouts: { campaignId: 'bad id!' } }).campaignId, '');
+  assert.equal(payoutConfig({}).campaignId, '');
+  const admin = fs.readFileSync(path.join(__dirname, '../routes/admin.js'), 'utf8');
+  assert.match(admin, /sendPayout\(tx\._id, \{ productId, campaignId: payoutConfig\(await Settings\.getSingleton\(\)\)\.campaignId \}\)/);
+  assert.match(admin, /normalizeCampaignId\(tremendousPayouts\.campaignId\) \|\| current\.campaignId/);
+  const auto = fs.readFileSync(path.join(__dirname, '../services/payouts/withdrawal.js'), 'utf8');
+  assert.match(auto, /productId: option\.id, campaignId: config\.campaignId/);
+});

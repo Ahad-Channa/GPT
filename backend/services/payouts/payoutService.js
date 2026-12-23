@@ -65,7 +65,7 @@ async function savePayout(tx, payout, status) {
   await tx.save();
 }
 
-async function sendPayout(txId, { productId, client, delivery, now = Date.now() } = {}) {
+async function sendPayout(txId, { productId, client, delivery, campaignId, env = process.env, now = Date.now() } = {}) {
   if (!productId) throw new PayoutError('No Tremendous product chosen');
   const tremendous = client || createTremendousClient(); // fails before anything is claimed
 
@@ -99,8 +99,10 @@ async function sendPayout(txId, { productId, client, delivery, now = Date.now() 
         amountUSD,
         ...(chosen && { value: chosen.value, currency: chosen.currency }),
         productId,
-        // The sandbox only e-mails members of the Tremendous account; a link order works for any test address.
-        delivery: delivery || (tremendous.sandbox ? 'LINK' : undefined),
+        // The sandbox only e-mails members of the Tremendous account; a link order works for any test address and sends no e-mail.
+        // TREMENDOUS_SANDBOX_DELIVERY=EMAIL (staging .env) makes the sandbox send the real e-mail to a team member's address.
+        delivery: delivery || (tremendous.sandbox ? (env.TREMENDOUS_SANDBOX_DELIVERY === 'EMAIL' ? 'EMAIL' : 'LINK') : undefined),
+        campaignId,
         recipient: { name: tx.userId?.displayName || email, email },
       }));
     }

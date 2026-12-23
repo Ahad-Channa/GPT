@@ -2,6 +2,12 @@
 const TIMEOUT_MS = 20000;
 const SANDBOX_HOST = 'testflight.tremendous.com';
 
+// A Tremendous campaign id (4-20 capital letters / digits) or '' when the text is not one.
+function normalizeCampaignId(value) {
+  const id = typeof value === 'string' ? value.trim().toUpperCase() : '';
+  return /^[A-Z0-9]{4,20}$/.test(id) ? id : '';
+}
+
 // status === null means no usable answer came back (timeout, network), so the order may exist.
 class TremendousError extends Error {
   constructor(message, status = null) {
@@ -53,7 +59,9 @@ function createTremendousClient({ env = process.env, fetchImpl = globalThis.fetc
   return {
     sandbox,
     // externalId makes the order idempotent: the same id never creates a second order.
-    async createOrder({ externalId, amountUSD, value, currency = 'USD', productId, recipient, delivery = 'EMAIL' }) {
+    async createOrder({ externalId, amountUSD, value, currency = 'USD', productId, recipient, delivery = 'EMAIL', campaignId }) {
+      // The campaign only carries the look and text of the e-mail; our product and amount stay as chosen.
+      const campaign = normalizeCampaignId(campaignId);
       const { status, data } = await request('POST', '/orders', {
         external_id: String(externalId),
         payment: { funding_source_id: fundingSourceId },
@@ -62,6 +70,7 @@ function createTremendousClient({ env = process.env, fetchImpl = globalThis.fetc
           value: { denomination: value ?? amountUSD, currency_code: currency },
           recipient: { name: recipient.name, email: recipient.email },
           delivery: { method: delivery },
+          ...(campaign && { campaign_id: campaign }),
         },
       });
       return { httpStatus: status, order: data.order };
@@ -88,4 +97,4 @@ function createTremendousClient({ env = process.env, fetchImpl = globalThis.fetc
   };
 }
 
-module.exports = { createTremendousClient, TremendousError };
+module.exports = { createTremendousClient, TremendousError, normalizeCampaignId };
