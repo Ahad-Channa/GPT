@@ -1,25 +1,61 @@
-// CSV export of withdrawals for the admin (German tax proof). Pure functions; the route does the query.
+// CSV export of successful payouts for the admin (German tax proof). Pure functions; the route does the query.
+// Phase 1: content and structure. Only completed payouts, dated by the day the payout really happened.
 
 const MAX_DAYS = 366;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const EXPORT_TZ = 'Europe/Berlin';
 
-// "YYYY-MM-DD" -> inclusive UTC range [from 00:00:00.000, to 23:59:59.999].
-// Returns null when a date is missing, malformed, impossible, reversed or longer than MAX_DAYS.
-function parseRange(from, to) {
-  if (typeof from !== 'string' || typeof to !== 'string') return null;
-  if (!DATE_RE.test(from) || !DATE_RE.test(to)) return null;
-  const start = Date.parse(`${from}T00:00:00.000Z`);
-  const endDay = Date.parse(`${to}T00:00:00.000Z`);
-  if (Number.isNaN(start) || Number.isNaN(endDay)) return null;
-  // Date.parse accepts 2026-02-31 and rolls it over; reject that by comparing the round trip.
-  if (new Date(start).toISOString().slice(0, 10) !== from || new Date(endDay).toISOString().slice(0, 10) !== to) return null;
-  if (endDay < start) return null;
-  const end = endDay + DAY_MS - 1;
-  if ((end - start + 1) / DAY_MS > MAX_DAYS) return null;
-  return { start: new Date(start), end: new Date(end) };
+// ---- time zone helpers (no library: Intl knows the daylight saving rules) ----
+function zoneParts(ms, tz) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(new Date(ms));
+  const get = (type) => Number(parts.find((p) => p.type === type).value);
+  return { y: get('year'), m: get('month'), d: get('day'), h: get('hour'), min: get('minute'), s: get('second') };
 }
 
+// How far the wall clock of `tz` is ahead of UTC at the instant `ms`.
+function offsetMs(ms, tz) {
+  const p = zoneParts(ms, tz);
+  return Date.UTC(p.y, p.m - 1, p.d, p.h, p.min, p.s) - Math.floor(ms / 1000) * 1000;
+}
+
+// The instant at which the calendar day "YYYY-MM-DD" starts in `tz`.
+function zonedDayStart(dateString, tz) {
+  const [y, m, d] = dateString.split('-').map(Number);
+  const guess = Date.UTC(y, m - 1, d);
+  const first = guess - offsetMs(guess, tz);
+  return guess - offsetMs(first, tz);
+}
+
+// "YYYY-MM-DD" -> inclusive range [from 00:00:00.000, to 23:59:59.999] of the calendar days in the export time zone.
+// Returns null when a date is missing, malformed, impossible, reversed or longer than MAX_DAYS.
+function parseRange(from, to, tz = EXPORT_TZ) {
+  if (typeof from !== 'string' || typeof to !== 'string') return null;
+  if (!DATE_RE.test(from) || !DATE_RE.test(to)) return null;
+  const fromDay = Date.parse(`${from}T00:00:00.000Z`);
+  const toDay = Date.parse(`${to}T00:00:00.000Z`);
+  if (Number.isNaN(fromDay) || Number.isNaN(toDay)) return null;
+  // Date.parse accepts 2026-02-31 and rolls it over; reject that by comparing the round trip.
+  if (new Date(fromDay).toISOString().slice(0, 10) !== from || new Date(toDay).toISOString().slice(0, 10) !== to) return null;
+  if (toDay < fromDay) return null;
+  if ((toDay - fromDay) / DAY_MS + 1 > MAX_DAYS) return null;
+  const nextDay = new Date(toDay + DAY_MS).toISOString().slice(0, 10);
+  return { start: new Date(zonedDayStart(from, tz)), end: new Date(zonedDayStart(nextDay, tz) - 1) };
+}
+
+// "2026-12-10 12:00" in the export time zone.
+function localStamp(date, tz = EXPORT_TZ) {
+  if (!date) return '';
+  const time = new Date(date);
+  if (Number.isNaN(time.getTime())) return '';
+  const p = zoneParts(time.getTime(), tz);
+  const two = (n) => String(n).padStart(2, '0');
+  return `${p.y}-${two(p.m)}-${two(p.d)} ${two(p.h)}:${two(p.min)}`;
+}
+
+// ---- CSV cells ----
 // Spreadsheet apps run a cell starting with = + - @ as a formula. Prefix those with an apostrophe.
 function safeText(value) {
   const text = value === null || value === undefined ? '' : String(value);
@@ -38,37 +74,95 @@ function csvCell(value) {
 // Money as German text: 2.1 -> "2,1". Empty stays empty.
 const money = (value) => (value === '' || value === null || value === undefined ? '' : String(value).replace('.', ','));
 
+// ---- which payouts, and what each row says ----
+// The day the payout really happened: the admin's approval; automatic payouts have none yet, so the last change.
+function payoutDate(tx) {
+  const approved = tx.metadata?.approvedAt ? new Date(tx.metadata.approvedAt) : null;
+  if (approved && !Number.isNaN(approved.getTime())) return approved;
+  return tx.updatedAt ? new Date(tx.updatedAt) : (tx.createdAt ? new Date(tx.createdAt) : null);
+}
+
+// Only payouts that really went out: completed, and for Tremendous also confirmed as sent.
+function isSuccessful(tx) {
+  if (tx.status !== 'completed') return false;
+  if (tx.metadata?.tremendous && tx.metadata?.payout?.state !== 'sent') return false;
+  return true;
+}
+
+// Successful payouts inside the range (by payout day), oldest first.
+function selectRows(transactions, range) {
+  return transactions
+    .filter(isSuccessful)
+    .map((tx) => ({ tx, date: payoutDate(tx) }))
+    .filter(({ date }) => date && (!range || (date >= range.start && date <= range.end)))
+    .sort((a, b) => a.date - b.date)
+    .map(({ tx }) => tx);
+}
+
+const METHOD_LABEL = { litecoin: 'Krypto', paypal: 'PayPal', giftcard: 'Gutschein', visa: 'Gutschein', bank: 'Bank', book: 'Buch' };
+
 const HEADER = [
-  'Datum (UTC)', 'Auszahlungs-ID', 'Tremendous Order-ID', 'Externe ID', 'User-ID', 'E-Mail',
-  'Land', 'Methode', 'Produkt', 'Empfänger', 'Coins', 'Gebühr (Coins)', 'Betrag USD',
-  'Betrag Landeswährung', 'Währung', 'Status', 'Payout-Status', 'Automatisch', 'Freigegeben von', 'Freigegeben am (UTC)',
-  'Abgelehnt von', 'Abgelehnt am (UTC)', 'Grund / Notiz',
+  'Auszahlungsdatum (Berlin)', 'Auszahlungs-ID', 'Nutzer-ID', 'Nutzer-E-Mail', 'Art', 'Methode', 'Anbieter / Produkt',
+  'Empfänger', 'Betrag', 'Währung', 'Coins', 'Gebühr (Coins)', 'Tremendous Order-ID', 'Freigegeben von',
 ];
 
-function rowOf(tx) {
+const bookTitleOf = (tx, order) => order?.bookTitle || String(tx.payoutDestination || tx.description || '').replace(/^Book Order:\s*/i, '');
+
+function providerOf(tx, order) {
   const t = tx.metadata?.tremendous || {};
+  switch (tx.method) {
+    case 'book': return bookTitleOf(tx, order);
+    case 'litecoin': return 'Litecoin (LTC)';
+    case 'paypal': return 'PayPal';
+    default: return t.productName || tx.metadata?.brand || '';
+  }
+}
+
+// Value in the currency it was paid in: Tremendous says it exactly; everything else is coins / coins per USD.
+function amountOf(tx, coinsPerUSD) {
+  const t = tx.metadata?.tremendous || {};
+  if (t.value !== undefined && t.value !== null && t.value !== '') return { value: t.value, currency: t.currency || 'USD' };
+  const rate = Number(tx.metadata?.coinsPerUSD) > 0 ? Number(tx.metadata.coinsPerUSD) : Number(coinsPerUSD);
+  const coins = Math.abs(Number(tx.amount) || 0);
+  if (!(rate > 0)) return { value: '', currency: '' };
+  return { value: Math.floor((coins * 100) / rate) / 100, currency: 'USD' };
+}
+
+// `order` is the BookOrder of a book payout (recipient and title), `coinsPerUSD` the current setting as fallback.
+function rowOf(tx, { order, coinsPerUSD } = {}) {
   const p = tx.metadata?.payout || {};
   const user = tx.userId && typeof tx.userId === 'object' ? tx.userId : {};
-  const iso = (d) => (d ? new Date(d).toISOString() : '');
-  const coins = Math.abs(Number(tx.amount) || 0);
+  const isBook = tx.method === 'book';
+  const { value, currency } = amountOf(tx, coinsPerUSD);
   return [
-    iso(tx.createdAt), String(tx._id), p.orderId || '', p.externalId || '',
-    String(user._id || tx.userId || ''), user.email || '',
-    t.country || '', tx.method || '', t.productName || tx.description || '', tx.payoutDestination || '',
-    coins, Number(tx.fee) || 0, money(t.usd ?? p.amountUSD ?? ''),
-    money(t.value ?? ''), t.currency || 'USD', tx.status || '', p.state || '',
-    t.auto === true ? 'ja' : (t.auto === false ? 'nein' : ''),
-    tx.metadata?.approvedBy || '', iso(tx.metadata?.approvedAt),
-    tx.metadata?.rejectedBy || '', iso(tx.metadata?.rejectedAt),
-    tx.metadata?.reason || tx.metadata?.note || '',
+    localStamp(payoutDate(tx)),
+    String(tx._id),
+    String(user._id || tx.userId || ''),
+    user.email || '',
+    isBook ? 'Sachauszahlung' : 'Geldauszahlung',
+    METHOD_LABEL[tx.method] || tx.method || '',
+    providerOf(tx, order),
+    isBook ? (order?.fullName || '') : (tx.payoutDestination || ''),
+    money(value),
+    currency,
+    Math.abs(Number(tx.amount) || 0),
+    Number(tx.fee) || 0,
+    p.orderId || '',
+    tx.metadata?.approvedBy || '',
   ];
 }
 
 // UTF-8 BOM first so Excel reads umlauts correctly; CRLF line ends; ";" between the cells.
-function toCsv(transactions) {
+// `transactions` is already filtered (see selectRows); `bookOrders` maps a transaction id to its BookOrder.
+function toCsv(transactions, { bookOrders, coinsPerUSD } = {}) {
   const lines = [HEADER.map(csvCell).join(DELIMITER)];
-  for (const tx of transactions) lines.push(rowOf(tx).map(csvCell).join(DELIMITER));
+  for (const tx of transactions) {
+    const order = bookOrders ? bookOrders.get(String(tx._id)) : undefined;
+    lines.push(rowOf(tx, { order, coinsPerUSD }).map(csvCell).join(DELIMITER));
+  }
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
-module.exports = { parseRange, toCsv, csvCell, DELIMITER, safeText, rowOf, HEADER, MAX_DAYS };
+module.exports = {
+  parseRange, toCsv, csvCell, DELIMITER, safeText, rowOf, selectRows, isSuccessful, payoutDate, localStamp, HEADER, MAX_DAYS, EXPORT_TZ,
+};

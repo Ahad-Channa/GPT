@@ -29,7 +29,8 @@ const { getAlbumClaims, getCollectionStats } = require('../services/collection/c
 const { getSpinStats, parseStatsRange } = require('../services/spin/spinStats');
 const notify = require('../utils/notify');
 const { claimAdminAction, sendPayout, refreshPayout, PayoutError, releaseAdminAction } = require('../services/payouts/payoutService');
-const { parseRange, toCsv, MAX_DAYS } = require('../services/payouts/export');
+const { parseRange, toCsv, selectRows, MAX_DAYS } = require('../services/payouts/export');
+const BookOrder = require('../models/BookOrder');
 const EXPORT_MAX_ROWS = 20000;
 const { payoutConfig } = require('../services/payouts/withdrawal');
 const { buildChargebackNotification } = require('../services/notifications/offerRewardMessage');
@@ -1040,29 +1041,42 @@ router.put('/users/:id/referral', requirePermission('manage_users'), async (req,
 // ----------------------------------------------------
 
 // GET all withdrawals (paginated, with filters)
-// GET payout export as CSV for a date range picked by the admin (UTC, both days included).
+// GET payout export as CSV for a date range picked by the admin (Berlin days, both included).
+// Only successful payouts, dated by the day they were really paid out.
 router.get('/withdrawals/export', requirePermission('manage_withdrawals'), async (req, res) => {
   const range = parseRange(req.query.from, req.query.to);
   if (!range) {
     return res.status(400).json({ success: false, error: `Use from and to as YYYY-MM-DD, to not before from, at most ${MAX_DAYS} days.` });
   }
   try {
-    const rows = await Transaction.find({
+    // approvedAt is an ISO string (same shape as toISOString, so string compare is correct); rows without it fall back to updatedAt.
+    const candidates = await Transaction.find({
       transactionType: 'withdrawal',
-      createdAt: { $gte: range.start, $lte: range.end },
+      status: 'completed',
+      $or: [
+        { 'metadata.approvedAt': { $gte: range.start.toISOString(), $lte: range.end.toISOString() } },
+        { 'metadata.approvedAt': { $in: [null, ''] }, updatedAt: { $gte: range.start, $lte: range.end } },
+      ],
     })
       .populate('userId', 'email')
-      .sort({ createdAt: 1 })
       .limit(EXPORT_MAX_ROWS + 1)
       .lean();
     // Never hand out a silently cut file: a tax export must be complete.
-    if (rows.length > EXPORT_MAX_ROWS) {
+    if (candidates.length > EXPORT_MAX_ROWS) {
       return res.status(422).json({ success: false, error: `More than ${EXPORT_MAX_ROWS} payouts in this range. Export a shorter date range.` });
     }
+    const rows = selectRows(candidates, range);
+    const bookIds = rows.filter((tx) => tx.method === 'book').map((tx) => tx._id);
+    const bookOrders = new Map();
+    if (bookIds.length) {
+      const orders = await BookOrder.find({ transactionId: { $in: bookIds } }).select('transactionId fullName bookTitle').lean();
+      orders.forEach((o) => bookOrders.set(String(o.transactionId), o));
+    }
+    const settings = await Settings.getSingleton();
     const stamp = `${req.query.from}_${req.query.to}`;
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="withdrawals_${stamp}.csv"`);
-    return res.send(toCsv(rows));
+    res.setHeader('Content-Disposition', `attachment; filename="payouts_${stamp}.csv"`);
+    return res.send(toCsv(rows, { bookOrders, coinsPerUSD: settings?.coinsPerUSD }));
   } catch (error) {
     res.status(500).json({ success: false, error: 'Failed to export withdrawals' });
   }

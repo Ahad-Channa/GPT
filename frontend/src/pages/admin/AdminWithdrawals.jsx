@@ -60,7 +60,7 @@ const AdminWithdrawals = () => {
     fetchWithdrawals(1, filter);
   }, [filter, fetchWithdrawals]);
 
-  // Downloads every payout in the picked range (UTC days, both included) as CSV.
+  // Downloads every successful payout of the picked range (Berlin days, both included, by payout day) as CSV.
   const handleExport = async () => {
     if (!exportFrom || !exportTo) return toast.error('Pick a from and a to date');
     try {

@@ -1,12 +1,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseRange, toCsv, csvCell, DELIMITER, HEADER, MAX_DAYS } = require('../services/payouts/export');
+const { parseRange, toCsv, csvCell, rowOf, selectRows, localStamp, HEADER, MAX_DAYS } = require('../services/payouts/export');
 
-test('date range: inclusive UTC days, rejects bad input', () => {
+test('date range: inclusive Berlin days (winter and summer time), rejects bad input', () => {
   const r = parseRange('2026-12-01', '2026-12-31');
-  assert.equal(r.start.toISOString(), '2026-12-01T00:00:00.000Z');
-  assert.equal(r.end.toISOString(), '2026-12-31T23:59:59.999Z');
-  assert.equal(parseRange('2026-12-05', '2026-12-05').end.toISOString(), '2026-12-05T23:59:59.999Z');
+  assert.equal(r.start.toISOString(), '2026-11-30T23:00:00.000Z', 'Berlin winter = UTC+1');
+  assert.equal(r.end.toISOString(), '2026-12-31T22:59:59.999Z');
+  assert.equal(parseRange('2026-07-05', '2026-07-05').start.toISOString(), '2026-07-04T22:00:00.000Z', 'summer = UTC+2');
+  assert.equal(parseRange('2026-07-05', '2026-07-05').end.toISOString(), '2026-07-05T21:59:59.999Z');
+  assert.equal(parseRange('2026-03-29', '2026-03-29').end.toISOString(), '2026-03-29T21:59:59.999Z', 'day the clocks change (23 hours)');
   assert.equal(parseRange('2026-02-31', '2026-03-01'), null, 'impossible date');
   assert.equal(parseRange('2026-12-05', '2026-12-01'), null, 'reversed');
   assert.equal(parseRange('2026-1-1', '2026-12-01'), null, 'format');
@@ -15,6 +17,8 @@ test('date range: inclusive UTC days, rejects bad input', () => {
   assert.equal(parseRange('2025-01-01', '2026-06-01'), null, 'longer than a year');
   assert.ok(parseRange('2025-06-01', '2025-06-01'), 'one day ok');
   assert.ok(MAX_DAYS >= 366);
+  assert.equal(localStamp(new Date('2026-12-10T23:30:00Z')), '2026-12-11 00:30');
+  assert.equal(localStamp(new Date('2026-07-10T23:30:00Z')), '2026-07-11 01:30');
 });
 
 test('csv: semicolon cells, quotes, no line breaks inside a cell, blocks spreadsheet formulas', () => {
@@ -32,27 +36,72 @@ test('csv: semicolon cells, quotes, no line breaks inside a cell, blocks spreads
   assert.equal(csvCell(0), '0');
 });
 
-test('csv: BOM, header, one row per payout with the fields the tax office needs', () => {
-  const csv = toCsv([{
-    _id: 't1', createdAt: new Date('2026-12-10T10:00:00Z'), amount: -2000, fee: 100, status: 'completed',
-    method: 'giftcard', payoutDestination: 'a@b.de', description: 'Gift', userId: { _id: 'u1', email: 'a@b.de' },
-    metadata: {
-      tremendous: { productName: 'Amazon.de', country: 'DE', usd: 2.1, value: 2, currency: 'EUR', auto: true },
-      payout: { orderId: 'o1', externalId: 't1', state: 'sent' },
-      approvedBy: 'admin@x', approvedAt: '2026-12-10T11:00:00.000Z',
-    },
-  }]);
+const tremendousTx = {
+  _id: 't1', createdAt: new Date('2026-12-10T10:00:00Z'), updatedAt: new Date('2026-12-10T10:00:05Z'), amount: -2000, fee: 100, status: 'completed',
+  method: 'giftcard', payoutDestination: 'a@b.de', description: 'Withdrawal via Gift Card — a@b.de', userId: { _id: 'u1', email: 'a@b.de' },
+  metadata: {
+    tremendous: { productName: 'Amazon.de', country: 'DE', usd: 2.1, value: 2, currency: 'EUR', auto: true },
+    payout: { orderId: 'o1', externalId: 't1', state: 'sent' },
+    approvedBy: 'admin@x', approvedAt: '2026-12-10T11:00:00.000Z',
+  },
+};
+
+test('csv: BOM, clean header, a Tremendous payout is one row of single values', () => {
+  const csv = toCsv([tremendousTx]);
   assert.equal(csv.charCodeAt(0), 0xfeff, 'BOM so Excel reads umlauts');
   const [head, row] = csv.slice(1).split('\r\n');
   assert.equal(head, HEADER.join(';'));
-  assert.equal(row, '2026-12-10T10:00:00.000Z;t1;o1;t1;u1;a@b.de;DE;giftcard;Amazon.de;a@b.de;2000;100;2,1;2;EUR;completed;sent;ja;admin@x;2026-12-10T11:00:00.000Z;;;');
+  assert.equal(row, '2026-12-10 12:00;t1;u1;a@b.de;Geldauszahlung;Gutschein;Amazon.de;a@b.de;2;EUR;2000;100;o1;admin@x');
+  assert.ok(!HEADER.some((h) => /IP|Adresse|Gerät/i.test(h)), 'no IP, address or device column');
 });
 
-test('csv: a payout that was never sent still gets a row, with empty order fields', () => {
-  const csv = toCsv([{ _id: 't2', createdAt: new Date('2026-12-11T08:00:00Z'), amount: -1000, fee: 0, status: 'pending', method: 'paypal', payoutDestination: 'p@x.de', userId: 'u2', metadata: {} }]);
-  const row = csv.slice(1).split('\r\n')[1];
-  assert.equal(row.split(DELIMITER).length, HEADER.length);
-  assert.match(row, /^2026-12-11T08:00:00\.000Z;t2;;;u2;;;paypal;/);
+test('rows: only successful payouts, by payout day, oldest first', () => {
+  const range = parseRange('2026-12-10', '2026-12-10');
+  const mk = (id, extra) => ({ ...tremendousTx, _id: id, ...extra });
+  const pick = (list) => selectRows(list, range).map((t) => t._id);
+  assert.deepEqual(pick([tremendousTx]), ['t1']);
+  for (const status of ['pending', 'rejected', 'failed', 'hold', 'reversed']) assert.deepEqual(pick([mk('x', { status })]), [], status);
+  assert.deepEqual(pick([mk('x', { metadata: { ...tremendousTx.metadata, payout: { state: 'failed' } } })]), [], 'Tremendous not sent');
+  assert.deepEqual(pick([mk('x', { metadata: { ...tremendousTx.metadata, payout: { state: 'sending' } } })]), [], 'Tremendous still sending');
+  // Requested on the 9th, paid out on the 10th: counts on the 10th.
+  assert.deepEqual(pick([mk('late', { createdAt: new Date('2026-12-09T10:00:00Z') })]), ['late']);
+  // Requested on the 10th, paid out on the 11th: not in this range.
+  assert.deepEqual(pick([mk('next', { metadata: { ...tremendousTx.metadata, approvedAt: '2026-12-11T09:00:00.000Z' } })]), []);
+  // No approvedAt (old or automatic row): last change decides.
+  assert.deepEqual(pick([mk('auto', { metadata: { tremendous: tremendousTx.metadata.tremendous, payout: { state: 'sent' } } })]), ['auto']);
+  // Berlin midnight: 23:30 UTC on the 10th is already the 11th in Berlin.
+  assert.deepEqual(pick([mk('edge', { metadata: { ...tremendousTx.metadata, approvedAt: '2026-12-10T23:30:00.000Z' } })]), []);
+  const order = selectRows([mk('b', { metadata: { ...tremendousTx.metadata, approvedAt: '2026-12-10T15:00:00.000Z' } }), mk('a')], range).map((t) => t._id);
+  assert.deepEqual(order, ['a', 'b']);
+});
+
+test('csv: manual payouts (PayPal, Litecoin) use coins / rate in USD and the right recipient', () => {
+  const base = { createdAt: new Date('2026-12-10T10:00:00Z'), status: 'completed', userId: { _id: 'u2', email: 'p@x.de' }, metadata: { approvedBy: 'adm', approvedAt: '2026-12-10T12:00:00.000Z', coinsPerUSD: 1000 } };
+  const pp = rowOf({ ...base, _id: 'p1', amount: -5000, fee: 250, method: 'paypal', payoutDestination: 'pay@x.de', description: 'Withdrawal via PayPal — pay@x.de' });
+  assert.deepEqual(pp, ['2026-12-10 13:00', 'p1', 'u2', 'p@x.de', 'Geldauszahlung', 'PayPal', 'PayPal', 'pay@x.de', '5', 'USD', 5000, 250, '', 'adm']);
+  const ltc = rowOf({ ...base, _id: 'l1', amount: -10000, fee: 0, method: 'litecoin', payoutDestination: 'ltc1qabc' });
+  assert.deepEqual(ltc.slice(4, 10), ['Geldauszahlung', 'Krypto', 'Litecoin (LTC)', 'ltc1qabc', '10', 'USD']);
+  assert.equal(csvCell(ltc[8]), '10');
+});
+
+test('csv: a book is a payout in kind with the recipient name, no address, empty money fields never invented', () => {
+  const tx = { _id: 'b1', createdAt: new Date('2026-12-10T10:00:00Z'), status: 'completed', method: 'book', amount: -3000, fee: 0, payoutDestination: 'Mein Buch', description: 'Book Order: Mein Buch', userId: { _id: 'u3', email: 'r@x.de' }, metadata: { approvedAt: '2026-12-10T12:00:00.000Z' } };
+  const order = { fullName: 'Max Muster', bookTitle: 'Mein Buch', address: 'Strasse 1', city: 'Berlin', zipcode: '10115' };
+  const row = rowOf(tx, { order, coinsPerUSD: 1000 });
+  assert.deepEqual(row.slice(4, 10), ['Sachauszahlung', 'Buch', 'Mein Buch', 'Max Muster', '3', 'USD']);
+  assert.ok(!row.join(' ').includes('Strasse'), 'no home address');
+  const noOrder = rowOf(tx, { coinsPerUSD: 0 });
+  assert.equal(noOrder[7], '', 'recipient missing stays empty');
+  assert.equal(noOrder[8], '', 'no rate, no value');
+});
+
+test('csv: every row has as many cells as the header, no line break in a cell', () => {
+  const csv = toCsv([tremendousTx, { ...tremendousTx, _id: 't9', payoutDestination: 'Line\nbreak;x', metadata: { ...tremendousTx.metadata, approvedBy: '=cmd' } }]);
+  const lines = csv.slice(1).trimEnd().split('\r\n');
+  assert.equal(lines.length, 3);
+  for (const line of lines.slice(1)) assert.equal(line.match(/(?:"[^"]*"|[^;"])*(;|$)/g).filter((x) => x !== '').length, HEADER.length);
+  assert.ok(lines[2].includes('"Line break;x"'));
+  assert.ok(lines[2].includes("'=cmd"));
 });
 
 test('feed label: country is never printed twice (Amazon.de DE was shown as "de DE")', () => {
