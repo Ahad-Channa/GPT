@@ -136,36 +136,59 @@ test('phase 2: the TXID column is filled for Litecoin only', () => {
 });
 
 // ---- phase 3: EUR ----
-const { parseHistCsv, createRateSource, EcbRateError } = require('../services/payouts/eurRate');
-// Newest first like the real file; Sat 2026-12-12 and Sun 2026-12-13 are not published; one N/A.
-const HIST = ['Date,USD,JPY,GBP,', '2026-12-14,1.1000,170.00,0.8500,', '2026-12-11,1.2500,171.00,N/A,', '2026-12-10,1.2000,172.00,0.8400,', '2026-12-09,N/A,173.00,0.8300,'].join('\n');
-const okFetch = (text, counter = { n: 0 }) => async () => { counter.n += 1; return { ok: true, status: 200, text: async () => text }; };
+const { parseEcbXml, createRateSource, EcbRateError } = require('../services/payouts/eurRate');
+// Like the real ECB files, newest first; Sat 2026-12-12 and Sun 2026-12-13 are not published.
+const xmlOf = (days) => '<?xml version="1.0" encoding="UTF-8"?><gesmes:Envelope><Cube>'
+  + days.map(([day, cubes]) => `<Cube time="${day}">${Object.entries(cubes).map(([c, r]) => `<Cube currency="${c}" rate="${r}"/>`).join('')}</Cube>`).join('')
+  + '</Cube></gesmes:Envelope>';
+const RECENT = xmlOf([['2026-12-14', { USD: '1.1000', JPY: '170.00', GBP: '0.8500' }], ['2026-12-11', { USD: '1.2500', JPY: '171.00' }], ['2026-12-10', { USD: '1.2000', JPY: '172.00', GBP: '0.8400' }], ['2026-12-09', { USD: 'N/A', JPY: '173.00' }], ['2026-09-25', { USD: '1.1000' }]]);
+const FULL = xmlOf([['2026-12-14', { USD: '1.1000' }], ['2026-12-10', { USD: '1.2000' }], ['2026-03-02', { USD: '1.0500' }], ['2026-02-27', { USD: '1.0400' }]]);
+// One fake ECB: the 90 day file and the full file are told apart by the address.
+const fakeEcb = (counter = { recent: 0, full: 0 }, files = { recent: RECENT, full: FULL }) => async (url) => {
+  const which = String(url).includes('90d') ? 'recent' : 'full';
+  counter[which] += 1;
+  return { ok: true, status: 200, text: async () => files[which] };
+};
 
-test('ecb file: parsed per currency, N/A skipped, bad files refused', () => {
-  const r = parseHistCsv(HIST);
-  assert.equal(r.get('USD').get('2026-12-11'), 1.25);
-  assert.equal(r.get('USD').has('2026-12-09'), false, 'N/A is no rate');
-  assert.equal(r.get('GBP').get('2026-12-10'), 0.84);
-  assert.throws(() => parseHistCsv(''), EcbRateError);
-  assert.throws(() => parseHistCsv('<html>nope</html>\n<body>'), EcbRateError);
-  assert.throws(() => parseHistCsv('Date,JPY\n2026-12-10,170'), EcbRateError, 'no USD column');
+test('ecb file: parsed per currency, N/A skipped, single and double quotes, bad files refused', () => {
+  const r = parseEcbXml(RECENT);
+  assert.equal(r.rates.get('USD').get('2026-12-11'), 1.25);
+  assert.equal(r.rates.get('USD').has('2026-12-09'), false, 'N/A is no rate');
+  assert.equal(r.rates.get('GBP').get('2026-12-10'), 0.84);
+  assert.equal(r.oldest, '2026-09-25');
+  assert.equal(r.newest, '2026-12-14');
+  const daily = "<Cube><Cube time='2026-12-23'><Cube currency='USD' rate='1.0678'/><Cube currency='JPY' rate='172.73'/></Cube></Cube>";
+  assert.equal(parseEcbXml(daily).rates.get('USD').get('2026-12-23'), 1.0678);
+  assert.throws(() => parseEcbXml(''), EcbRateError);
+  assert.throws(() => parseEcbXml('<html>nope</html>'), EcbRateError);
+  assert.throws(() => parseEcbXml(xmlOf([['2026-12-10', { JPY: '170' }]])), EcbRateError, 'no USD at all');
 });
 
 test('ecb rate: the payout day, else the last published day before it (weekend)', async () => {
-  const source = createRateSource({ fetchImpl: okFetch(HIST) });
+  const source = createRateSource({ fetchImpl: fakeEcb() });
   assert.deepEqual(await source.rateFor('USD', '2026-12-10'), { rate: 1.2, day: '2026-12-10' });
   assert.deepEqual(await source.rateFor('USD', '2026-12-12'), { rate: 1.25, day: '2026-12-11' }, 'Saturday uses Friday');
   assert.deepEqual(await source.rateFor('USD', '2026-12-13'), { rate: 1.25, day: '2026-12-11' }, 'Sunday uses Friday');
-  assert.equal(await source.rateFor('USD', '2026-12-05'), null, 'before the file starts: no rate, nothing guessed');
   assert.equal(await source.rateFor('AED', '2026-12-10'), null, 'currency the ECB does not publish');
 });
 
+test('ecb rate: an old payout day loads the full history file, once; recent days never do', async () => {
+  const counter = { recent: 0, full: 0 };
+  const source = createRateSource({ fetchImpl: fakeEcb(counter) });
+  await source.rateFor('USD', '2026-12-10');
+  assert.equal(counter.full, 0, 'the 90 day file is enough for a recent day');
+  assert.deepEqual(await source.rateFor('USD', '2026-03-02'), { rate: 1.05, day: '2026-03-02' });
+  assert.deepEqual(await source.rateFor('USD', '2026-03-01'), { rate: 1.04, day: '2026-02-27' }, 'Sunday before Monday 3/2 uses Friday');
+  assert.equal(await source.rateFor('USD', '2025-01-05'), null, 'nothing within 10 days: no rate, nothing guessed');
+  assert.equal(counter.full, 1);
+});
+
 test('ecb rate: one download is shared and cached; a failed download is an error, not a guess', async () => {
-  const counter = { n: 0 };
-  const source = createRateSource({ fetchImpl: okFetch(HIST, counter) });
+  const counter = { recent: 0, full: 0 };
+  const source = createRateSource({ fetchImpl: fakeEcb(counter) });
   await Promise.all([source.rateFor('USD', '2026-12-10'), source.rateFor('GBP', '2026-12-10'), source.rateFor('USD', '2026-12-11')]);
   await source.rateFor('USD', '2026-12-14');
-  assert.equal(counter.n, 1);
+  assert.equal(counter.recent, 1);
   const down = createRateSource({ fetchImpl: async () => { throw new Error('offline'); } });
   await assert.rejects(down.rateFor('USD', '2026-12-10'), EcbRateError);
   const http = createRateSource({ fetchImpl: async () => ({ ok: false, status: 503, text: async () => '' }) });
@@ -174,10 +197,10 @@ test('ecb rate: one download is shared and cached; a failed download is an error
 
 test('ecb rate: a day newer than the cached file loads the new file (after the 30 minute wait)', async () => {
   let clock = 1000;
-  let text = HIST;
-  const source = createRateSource({ fetchImpl: async () => ({ ok: true, status: 200, text: async () => text }), now: () => clock });
+  const files = { recent: RECENT, full: FULL };
+  const source = createRateSource({ fetchImpl: fakeEcb({ recent: 0, full: 0 }, files), now: () => clock });
   assert.equal((await source.rateFor('USD', '2026-12-15')).day, '2026-12-14');
-  text = ['Date,USD,JPY', '2026-12-15,1.3000,180', '2026-12-14,1.1000,170'].join('\n');
+  files.recent = xmlOf([['2026-12-15', { USD: '1.3000' }], ['2026-12-14', { USD: '1.1000' }], ['2026-12-10', { USD: '1.2000' }], ['2026-12-09', { USD: '1.2000' }], ['2026-09-25', { USD: '1.1000' }]]);
   clock += 5 * 60 * 1000;
   assert.equal((await source.rateFor('USD', '2026-12-15')).day, '2026-12-14', 'too soon to ask again');
   clock += 30 * 60 * 1000;
