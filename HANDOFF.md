@@ -1789,3 +1789,25 @@ Phase 3 was checked on staging first (Litecoin 2,85 USD -> 2,67 EUR at the ECB r
 
 Check on staging (backend deploy only: `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend`): export a range with money rows and one delivered book; add the `Betrag EUR` of the money rows by hand = `Summe Geldauszahlungen (EUR)`; the book value is only on its own line; counts = number of rows.
 Next: Phase 5 (sandbox e-mail + Campaign ID) only after the user's OK.
+
+---
+
+## 2026-12-24: Phase 5 done (branded payout e-mail: campaign id + sandbox e-mail switch) — commit "phase 5" on merge-main-test
+
+Phase 4 was checked on staging first (4 rows, total 1879,18 matched by hand).
+Why Harun's sandbox test sent no e-mail: (1) in the sandbox our code sends `delivery: LINK`, and a LINK reward sends NO e-mail by definition; (2) the order named no campaign, and the logo / colours / message text of the e-mail live in a Tremendous campaign.
+Confirmed in the Tremendous docs (create-order reference, read 12-24): field `reward.campaign_id` (string, `[A-Z0-9]{4,20}`); it may be sent together with `products`: our product overrides the campaign's products but NOT its message / look and feel; delivery `EMAIL` / `LINK` / `PHONE`, only EMAIL and PHONE are delivered by Tremendous. Sandbox and production campaigns are separate (separate accounts).
+What changed:
+- `tremendousClient.createOrder({ campaignId })`: adds `reward.campaign_id` only when the id is valid (`normalizeCampaignId`, upper-cased); otherwise the request is byte-identical to before. Product, amount, fees, caps, matching untouched.
+- `sendPayout`: sandbox delivery stays LINK unless env `TREMENDOUS_SANDBOX_DELIVERY=EMAIL` (staging backend `.env` only); production unchanged (EMAIL). An explicit `delivery` still wins.
+- Setting `Settings.tremendousPayouts.campaignId` (default empty). Admin -> Settings -> Tremendous Payouts card: new field "Tremendous campaign ID (branded payout e-mail, optional)". Empty clears; a text that is not a campaign id keeps the old value. Used by the automatic send (`withdrawal.js`) and by admin approve (`admin.js`).
+- Tests: backend 807 tests, 803 pass, the same 4 known failures; frontend 163 / 158 / the same 5 known; build ok.
+
+To do by the user / Harun (not code):
+1. In the Tremendous SANDBOX account make a campaign with Harun's logo and text (Dashboard -> Campaigns) and note its id (4-20 letters/digits).
+2. On staging: add `TREMENDOUS_SANDBOX_DELIVERY=EMAIL` to the staging backend `.env`, then deploy (command below), restart `taskmint-staging-backend`.
+3. Admin -> Settings -> Tremendous card: put the campaign id, Save.
+4. Make a gift card withdrawal whose recipient e-mail belongs to the Tremendous TEAM (the sandbox mails nobody else), approve it: the e-mail must arrive with Harun's logo and text; the order shows under his campaign in the Tremendous dashboard. Emptying the id: the next order works as before. Env var unset: LINK again (no e-mail).
+5. Live later: only the PRODUCTION campaign id goes into the live admin setting (the env var does nothing on production).
+Deploy (backend + frontend): `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend; cd ../frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`
+Export job + e-mail job are now complete on the working branch; Phase 6 (nowpayments opinion) only if the user asks.
