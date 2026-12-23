@@ -105,7 +105,7 @@ const METHOD_LABEL = { litecoin: 'Krypto', paypal: 'PayPal', giftcard: 'Gutschei
 
 const HEADER = [
   'Auszahlungsdatum (Berlin)', 'Auszahlungs-ID', 'Nutzer-ID', 'Nutzer-E-Mail', 'Art', 'Methode', 'Anbieter / Produkt',
-  'Empfänger', 'Betrag', 'Währung', 'Coins', 'Gebühr (Coins)', 'Tremendous Order-ID', 'Blockchain-TxID', 'Freigegeben von',
+  'Empfänger', 'Betrag', 'Währung', 'Betrag EUR', 'Kurs (Währung je EUR)', 'Kursdatum', 'Kursquelle', 'Coins', 'Gebühr (Coins)', 'Tremendous Order-ID', 'Blockchain-TxID', 'Freigegeben von',
 ];
 
 const bookTitleOf = (tx, order) => order?.bookTitle || String(tx.payoutDestination || tx.description || '').replace(/^Book Order:\s*/i, '');
@@ -130,8 +130,36 @@ function amountOf(tx, coinsPerUSD) {
   return { value: Math.floor((coins * 100) / rate) / 100, currency: 'USD' };
 }
 
+// Berlin day of the payout, the day whose ECB rate counts.
+const payoutDay = (tx) => localStamp(payoutDate(tx)).slice(0, 10);
+
+const hasStoredValue = (tx) => {
+  const v = tx.metadata?.tremendous?.value;
+  return v !== undefined && v !== null && v !== '';
+};
+
+// Which ECB rates the rows need: unique "CURRENCY|day" keys (EUR needs none).
+function ratesNeeded(transactions, coinsPerUSD) {
+  const keys = new Set();
+  for (const tx of transactions) {
+    const { value, currency } = amountOf(tx, coinsPerUSD);
+    if (value !== '' && currency && currency !== 'EUR') keys.add(`${currency}|${payoutDay(tx)}`);
+  }
+  return [...keys].map((key) => key.split('|'));
+}
+
+// Betrag EUR, Kurs, Kursdatum, Kursquelle. `rates` maps "CURRENCY|day" -> { rate, day } (ECB, units per 1 EUR).
+function eurCells(tx, value, currency, rates) {
+  if (value === '' || !currency) return ['', '', '', ''];
+  if (currency === 'EUR') return [money(value), '', '', 'Tremendous (EUR)'];
+  const hit = rates && rates.get(`${currency}|${payoutDay(tx)}`);
+  if (!hit) return ['', '', '', `Kein EZB-Kurs für ${currency}`];
+  const eur = Math.round((Number(value) / hit.rate + Number.EPSILON) * 100) / 100;
+  return [money(eur), money(hit.rate), hit.day, `EZB Referenzkurs${hasStoredValue(tx) ? '' : ' (Coin-Wert)'}`];
+}
+
 // `order` is the BookOrder of a book payout (recipient and title), `coinsPerUSD` the current setting as fallback.
-function rowOf(tx, { order, coinsPerUSD } = {}) {
+function rowOf(tx, { order, coinsPerUSD, rates } = {}) {
   const p = tx.metadata?.payout || {};
   const user = tx.userId && typeof tx.userId === 'object' ? tx.userId : {};
   const isBook = tx.method === 'book';
@@ -147,6 +175,7 @@ function rowOf(tx, { order, coinsPerUSD } = {}) {
     isBook ? (order?.fullName || '') : (tx.payoutDestination || ''),
     money(value),
     currency,
+    ...eurCells(tx, value, currency, rates),
     Math.abs(Number(tx.amount) || 0),
     Number(tx.fee) || 0,
     p.orderId || '',
@@ -157,15 +186,15 @@ function rowOf(tx, { order, coinsPerUSD } = {}) {
 
 // UTF-8 BOM first so Excel reads umlauts correctly; CRLF line ends; ";" between the cells.
 // `transactions` is already filtered (see selectRows); `bookOrders` maps a transaction id to its BookOrder.
-function toCsv(transactions, { bookOrders, coinsPerUSD } = {}) {
+function toCsv(transactions, { bookOrders, coinsPerUSD, rates } = {}) {
   const lines = [HEADER.map(csvCell).join(DELIMITER)];
   for (const tx of transactions) {
     const order = bookOrders ? bookOrders.get(String(tx._id)) : undefined;
-    lines.push(rowOf(tx, { order, coinsPerUSD }).map(csvCell).join(DELIMITER));
+    lines.push(rowOf(tx, { order, coinsPerUSD, rates }).map(csvCell).join(DELIMITER));
   }
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
 module.exports = {
-  parseRange, toCsv, csvCell, DELIMITER, safeText, rowOf, selectRows, isSuccessful, payoutDate, localStamp, HEADER, MAX_DAYS, EXPORT_TZ,
+  parseRange, toCsv, csvCell, DELIMITER, safeText, rowOf, selectRows, ratesNeeded, isSuccessful, payoutDate, localStamp, HEADER, MAX_DAYS, EXPORT_TZ,
 };

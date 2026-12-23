@@ -29,7 +29,8 @@ const { getAlbumClaims, getCollectionStats } = require('../services/collection/c
 const { getSpinStats, parseStatsRange } = require('../services/spin/spinStats');
 const notify = require('../utils/notify');
 const { claimAdminAction, sendPayout, refreshPayout, PayoutError, releaseAdminAction } = require('../services/payouts/payoutService');
-const { parseRange, toCsv, selectRows, MAX_DAYS } = require('../services/payouts/export');
+const { createRateSource, EcbRateError } = require('../services/payouts/eurRate');
+const { parseRange, toCsv, selectRows, ratesNeeded, MAX_DAYS } = require('../services/payouts/export');
 const BookOrder = require('../models/BookOrder');
 const EXPORT_MAX_ROWS = 20000;
 const { payoutConfig } = require('../services/payouts/withdrawal');
@@ -1041,6 +1042,9 @@ router.put('/users/:id/referral', requirePermission('manage_users'), async (req,
 // ----------------------------------------------------
 
 // GET all withdrawals (paginated, with filters)
+let ecbRateSource = null;
+const exportRateSource = () => { ecbRateSource = ecbRateSource || createRateSource(); return ecbRateSource; };
+
 // GET payout export as CSV for a date range picked by the admin (Berlin days, both included).
 // Only successful payouts, dated by the day they were really paid out.
 router.get('/withdrawals/export', requirePermission('manage_withdrawals'), async (req, res) => {
@@ -1074,11 +1078,22 @@ router.get('/withdrawals/export', requirePermission('manage_withdrawals'), async
       orders.forEach((o) => bookOrders.set(String(o.transactionId), o));
     }
     const settings = await Settings.getSingleton();
+    // EUR per row (ECB rate of the payout day). Without the rates there is no export: never a file with guessed EUR.
+    const rates = new Map();
+    const needed = ratesNeeded(rows, settings?.coinsPerUSD);
+    if (needed.length) {
+      const source = exportRateSource();
+      for (const [currency, day] of needed) {
+        const hit = await source.rateFor(currency, day);
+        if (hit) rates.set(`${currency}|${day}`, hit);
+      }
+    }
     const stamp = `${req.query.from}_${req.query.to}`;
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="payouts_${stamp}.csv"`);
-    return res.send(toCsv(rows, { bookOrders, coinsPerUSD: settings?.coinsPerUSD }));
+    return res.send(toCsv(rows, { bookOrders, coinsPerUSD: settings?.coinsPerUSD, rates }));
   } catch (error) {
+    if (error instanceof EcbRateError) return res.status(502).json({ success: false, error: `ECB exchange rates are not available right now (${error.message}). Try again in a few minutes.` });
     res.status(500).json({ success: false, error: 'Failed to export withdrawals' });
   }
 });

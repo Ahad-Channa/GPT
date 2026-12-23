@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseRange, toCsv, csvCell, rowOf, selectRows, localStamp, HEADER, MAX_DAYS } = require('../services/payouts/export');
+const { parseRange, toCsv, csvCell, rowOf, selectRows, ratesNeeded, localStamp, HEADER, MAX_DAYS } = require('../services/payouts/export');
 
 test('date range: inclusive Berlin days (winter and summer time), rejects bad input', () => {
   const r = parseRange('2026-12-01', '2026-12-31');
@@ -51,7 +51,7 @@ test('csv: BOM, clean header, a Tremendous payout is one row of single values', 
   assert.equal(csv.charCodeAt(0), 0xfeff, 'BOM so Excel reads umlauts');
   const [head, row] = csv.slice(1).split('\r\n');
   assert.equal(head, HEADER.join(';'));
-  assert.equal(row, '2026-12-10 12:00;t1;u1;a@b.de;Geldauszahlung;Gutschein;Amazon.de;a@b.de;2;EUR;2000;100;o1;;admin@x');
+  assert.equal(row, '2026-12-10 12:00;t1;u1;a@b.de;Geldauszahlung;Gutschein;Amazon.de;a@b.de;2;EUR;2;;;Tremendous (EUR);2000;100;o1;;admin@x');
   assert.ok(!HEADER.some((h) => /IP|Adresse|Gerät/i.test(h)), 'no IP, address or device column');
 });
 
@@ -77,8 +77,9 @@ test('rows: only successful payouts, by payout day, oldest first', () => {
 
 test('csv: manual payouts (PayPal, Litecoin) use coins / rate in USD and the right recipient', () => {
   const base = { createdAt: new Date('2026-12-10T10:00:00Z'), status: 'completed', userId: { _id: 'u2', email: 'p@x.de' }, metadata: { approvedBy: 'adm', approvedAt: '2026-12-10T12:00:00.000Z', coinsPerUSD: 1000 } };
-  const pp = rowOf({ ...base, _id: 'p1', amount: -5000, fee: 250, method: 'paypal', payoutDestination: 'pay@x.de', description: 'Withdrawal via PayPal — pay@x.de' });
-  assert.deepEqual(pp, ['2026-12-10 13:00', 'p1', 'u2', 'p@x.de', 'Geldauszahlung', 'PayPal', 'PayPal', 'pay@x.de', '5', 'USD', 5000, 250, '', '', 'adm']);
+  const rates = new Map([['USD|2026-12-10', { rate: 1.25, day: '2026-12-10' }]]);
+  const pp = rowOf({ ...base, _id: 'p1', amount: -5000, fee: 250, method: 'paypal', payoutDestination: 'pay@x.de', description: 'Withdrawal via PayPal — pay@x.de' }, { rates });
+  assert.deepEqual(pp, ['2026-12-10 13:00', 'p1', 'u2', 'p@x.de', 'Geldauszahlung', 'PayPal', 'PayPal', 'pay@x.de', '5', 'USD', '4', '1,25', '2026-12-10', 'EZB Referenzkurs (Coin-Wert)', 5000, 250, '', '', 'adm']);
   const ltc = rowOf({ ...base, _id: 'l1', amount: -10000, fee: 0, method: 'litecoin', payoutDestination: 'ltc1qabc' });
   assert.deepEqual(ltc.slice(4, 10), ['Geldauszahlung', 'Krypto', 'Litecoin (LTC)', 'ltc1qabc', '10', 'USD']);
   assert.equal(csvCell(ltc[8]), '10');
@@ -130,6 +131,95 @@ test('phase 2: the TXID column is filled for Litecoin only', () => {
   assert.equal(rowOf(ltc)[at], txid);
   assert.equal(rowOf({ ...ltc, method: 'paypal' })[at], '');
   assert.equal(rowOf(tremendousTx)[at], '');
-  assert.equal(HEADER.length, 15);
-  assert.equal(rowOf(ltc).length, 15);
+  assert.equal(HEADER.length, 19);
+  assert.equal(rowOf(ltc).length, 19);
+});
+
+// ---- phase 3: EUR ----
+const { parseHistCsv, createRateSource, EcbRateError } = require('../services/payouts/eurRate');
+// Newest first like the real file; Sat 2026-12-12 and Sun 2026-12-13 are not published; one N/A.
+const HIST = ['Date,USD,JPY,GBP,', '2026-12-14,1.1000,170.00,0.8500,', '2026-12-11,1.2500,171.00,N/A,', '2026-12-10,1.2000,172.00,0.8400,', '2026-12-09,N/A,173.00,0.8300,'].join('\n');
+const okFetch = (text, counter = { n: 0 }) => async () => { counter.n += 1; return { ok: true, status: 200, text: async () => text }; };
+
+test('ecb file: parsed per currency, N/A skipped, bad files refused', () => {
+  const r = parseHistCsv(HIST);
+  assert.equal(r.get('USD').get('2026-12-11'), 1.25);
+  assert.equal(r.get('USD').has('2026-12-09'), false, 'N/A is no rate');
+  assert.equal(r.get('GBP').get('2026-12-10'), 0.84);
+  assert.throws(() => parseHistCsv(''), EcbRateError);
+  assert.throws(() => parseHistCsv('<html>nope</html>\n<body>'), EcbRateError);
+  assert.throws(() => parseHistCsv('Date,JPY\n2026-12-10,170'), EcbRateError, 'no USD column');
+});
+
+test('ecb rate: the payout day, else the last published day before it (weekend)', async () => {
+  const source = createRateSource({ fetchImpl: okFetch(HIST) });
+  assert.deepEqual(await source.rateFor('USD', '2026-12-10'), { rate: 1.2, day: '2026-12-10' });
+  assert.deepEqual(await source.rateFor('USD', '2026-12-12'), { rate: 1.25, day: '2026-12-11' }, 'Saturday uses Friday');
+  assert.deepEqual(await source.rateFor('USD', '2026-12-13'), { rate: 1.25, day: '2026-12-11' }, 'Sunday uses Friday');
+  assert.equal(await source.rateFor('USD', '2026-12-05'), null, 'before the file starts: no rate, nothing guessed');
+  assert.equal(await source.rateFor('AED', '2026-12-10'), null, 'currency the ECB does not publish');
+});
+
+test('ecb rate: one download is shared and cached; a failed download is an error, not a guess', async () => {
+  const counter = { n: 0 };
+  const source = createRateSource({ fetchImpl: okFetch(HIST, counter) });
+  await Promise.all([source.rateFor('USD', '2026-12-10'), source.rateFor('GBP', '2026-12-10'), source.rateFor('USD', '2026-12-11')]);
+  await source.rateFor('USD', '2026-12-14');
+  assert.equal(counter.n, 1);
+  const down = createRateSource({ fetchImpl: async () => { throw new Error('offline'); } });
+  await assert.rejects(down.rateFor('USD', '2026-12-10'), EcbRateError);
+  const http = createRateSource({ fetchImpl: async () => ({ ok: false, status: 503, text: async () => '' }) });
+  await assert.rejects(http.rateFor('USD', '2026-12-10'), EcbRateError);
+});
+
+test('ecb rate: a day newer than the cached file loads the new file (after the 30 minute wait)', async () => {
+  let clock = 1000;
+  let text = HIST;
+  const source = createRateSource({ fetchImpl: async () => ({ ok: true, status: 200, text: async () => text }), now: () => clock });
+  assert.equal((await source.rateFor('USD', '2026-12-15')).day, '2026-12-14');
+  text = ['Date,USD,JPY', '2026-12-15,1.3000,180', '2026-12-14,1.1000,170'].join('\n');
+  clock += 5 * 60 * 1000;
+  assert.equal((await source.rateFor('USD', '2026-12-15')).day, '2026-12-14', 'too soon to ask again');
+  clock += 30 * 60 * 1000;
+  assert.deepEqual(await source.rateFor('USD', '2026-12-15'), { rate: 1.3, day: '2026-12-15' });
+});
+
+test('EUR column: EUR as paid, USD by the ECB rate to the cent, half up, empty when unknown', () => {
+  const mk = (extra) => ({ _id: 'x', status: 'completed', method: 'paypal', amount: -1000, fee: 0, userId: 'u', createdAt: new Date('2026-12-10T10:00:00Z'), metadata: { approvedAt: '2026-12-10T12:00:00.000Z', coinsPerUSD: 1000, ...extra } });
+  const rates = new Map([['USD|2026-12-10', { rate: 1.2, day: '2026-12-10' }], ['GBP|2026-12-10', { rate: 0.84, day: '2026-12-10' }]]);
+  const at = HEADER.indexOf('Betrag EUR');
+  assert.deepEqual(HEADER.slice(at, at + 4), ['Betrag EUR', 'Kurs (Währung je EUR)', 'Kursdatum', 'Kursquelle']);
+  assert.deepEqual(rowOf(tremendousTx).slice(at, at + 4), ['2', '', '', 'Tremendous (EUR)']);
+  // 1 USD / 1.2 = 0.8333 -> 0,83
+  assert.deepEqual(rowOf(mk({}), { rates }).slice(at - 2, at + 4), ['1', 'USD', '0,83', '1,2', '2026-12-10', 'EZB Referenzkurs (Coin-Wert)']);
+  // Tremendous USD value (not a coin value) 2.50 / 1.2 = 2.0833 -> 2,08 ; source without Coin-Wert
+  const tUsd = mk({ tremendous: { productName: 'Steam', value: 2.5, currency: 'USD' }, payout: { state: 'sent' } });
+  assert.deepEqual(rowOf({ ...tUsd, method: 'giftcard' }, { rates }).slice(at, at + 4), ['2,08', '1,2', '2026-12-10', 'EZB Referenzkurs']);
+  // half up: 0.84 GBP value 1.05 / 0.84 = 1.25 exactly -> 1,25 ; 0.5 / 1.2 = 0.41666 -> 0,42
+  const tGbp = mk({ tremendous: { productName: 'Boots', value: 1.05, currency: 'GBP' }, payout: { state: 'sent' } });
+  assert.equal(rowOf({ ...tGbp, method: 'giftcard' }, { rates })[at], '1,25');
+  assert.equal(rowOf({ ...tUsd, metadata: { ...tUsd.metadata, tremendous: { value: 0.5, currency: 'USD' } }, method: 'giftcard' }, { rates })[at], '0,42');
+  // no rate for the currency: empty and says why, never guessed
+  const tAed = mk({ tremendous: { value: 10, currency: 'AED' }, payout: { state: 'sent' } });
+  assert.deepEqual(rowOf({ ...tAed, method: 'giftcard' }, { rates }).slice(at, at + 4), ['', '', '', 'Kein EZB-Kurs für AED']);
+  // no amount at all
+  assert.deepEqual(rowOf(mk({ coinsPerUSD: 0 }), { coinsPerUSD: 0, rates }).slice(at - 2, at + 4), ['', '', '', '', '', '']);
+});
+
+test('which rates a range needs: one per currency and Berlin day, none for EUR', () => {
+  const mk = (id, approvedAt, extra = {}) => ({ _id: id, status: 'completed', method: 'paypal', amount: -1000, userId: 'u', createdAt: new Date(approvedAt), metadata: { approvedAt, coinsPerUSD: 1000, ...extra } });
+  const needed = ratesNeeded([
+    mk('a', '2026-12-10T12:00:00.000Z'), mk('b', '2026-12-10T13:00:00.000Z'),
+    mk('c', '2026-12-10T23:30:00.000Z'), // already the 11th in Berlin
+    tremendousTx,
+  ], 1000);
+  assert.deepEqual(needed, [['USD', '2026-12-10'], ['USD', '2026-12-11']]);
+});
+
+test('route: the export answers 502 when the ECB is down and builds the rate source only when needed', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../routes/admin.js'), 'utf8');
+  const route = source.slice(source.indexOf("router.get('/withdrawals/export'"), source.indexOf("router.get('/withdrawals', requirePermission"));
+  assert.match(route, /EcbRateError\) return res\.status\(502\)/);
+  assert.match(route, /if \(needed\.length\)/);
+  assert.ok(route.indexOf('rateFor') < route.indexOf('res.send('), 'rates are read before anything is sent');
 });
