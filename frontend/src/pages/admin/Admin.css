@@ -435,6 +435,14 @@
   background: #D1FAE5;
   color: #047857;
 }
+.action-btn:disabled,
+.action-btn:disabled:hover {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: #F3F4F6;
+  border-color: #E5E7EB;
+  color: #6B7280;
+}
 
 /* ── Filter Pills ────────────────────────────── */
 .filter-pill {
