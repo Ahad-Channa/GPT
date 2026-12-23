@@ -51,7 +51,7 @@ test('csv: BOM, clean header, a Tremendous payout is one row of single values', 
   assert.equal(csv.charCodeAt(0), 0xfeff, 'BOM so Excel reads umlauts');
   const [head, row] = csv.slice(1).split('\r\n');
   assert.equal(head, HEADER.join(';'));
-  assert.equal(row, '2026-12-10 12:00;t1;u1;a@b.de;Geldauszahlung;Gutschein;Amazon.de;a@b.de;2;EUR;2000;100;o1;admin@x');
+  assert.equal(row, '2026-12-10 12:00;t1;u1;a@b.de;Geldauszahlung;Gutschein;Amazon.de;a@b.de;2;EUR;2000;100;o1;;admin@x');
   assert.ok(!HEADER.some((h) => /IP|Adresse|Gerät/i.test(h)), 'no IP, address or device column');
 });
 
@@ -78,7 +78,7 @@ test('rows: only successful payouts, by payout day, oldest first', () => {
 test('csv: manual payouts (PayPal, Litecoin) use coins / rate in USD and the right recipient', () => {
   const base = { createdAt: new Date('2026-12-10T10:00:00Z'), status: 'completed', userId: { _id: 'u2', email: 'p@x.de' }, metadata: { approvedBy: 'adm', approvedAt: '2026-12-10T12:00:00.000Z', coinsPerUSD: 1000 } };
   const pp = rowOf({ ...base, _id: 'p1', amount: -5000, fee: 250, method: 'paypal', payoutDestination: 'pay@x.de', description: 'Withdrawal via PayPal — pay@x.de' });
-  assert.deepEqual(pp, ['2026-12-10 13:00', 'p1', 'u2', 'p@x.de', 'Geldauszahlung', 'PayPal', 'PayPal', 'pay@x.de', '5', 'USD', 5000, 250, '', 'adm']);
+  assert.deepEqual(pp, ['2026-12-10 13:00', 'p1', 'u2', 'p@x.de', 'Geldauszahlung', 'PayPal', 'PayPal', 'pay@x.de', '5', 'USD', 5000, 250, '', '', 'adm']);
   const ltc = rowOf({ ...base, _id: 'l1', amount: -10000, fee: 0, method: 'litecoin', payoutDestination: 'ltc1qabc' });
   assert.deepEqual(ltc.slice(4, 10), ['Geldauszahlung', 'Krypto', 'Litecoin (LTC)', 'ltc1qabc', '10', 'USD']);
   assert.equal(csvCell(ltc[8]), '10');
@@ -112,4 +112,24 @@ test('feed label: country is never printed twice (Amazon.de DE was shown as "de 
   assert.equal(brandLabel('Steam TR', 'TR'), 'Steam TR');
   assert.equal(brandLabel('Google Play', 'US'), 'Google Play US');
   assert.equal(brandLabel('', 'US'), '');
+});
+
+test('phase 2: paidAt is the payout day, before approvedAt and updatedAt', () => {
+  const range = parseRange('2026-12-12', '2026-12-12');
+  const tx = { ...tremendousTx, metadata: { ...tremendousTx.metadata, paidAt: '2026-12-12T09:00:00.000Z' } };
+  assert.deepEqual(selectRows([tx], range).map((t) => t._id), ['t1'], 'paidAt (12th) beats approvedAt (10th)');
+  assert.deepEqual(selectRows([tx], parseRange('2026-12-10', '2026-12-10')), []);
+  assert.equal(rowOf(tx)[0], '2026-12-12 10:00');
+});
+
+test('phase 2: the TXID column is filled for Litecoin only', () => {
+  const txid = 'a'.repeat(64);
+  const ltc = { _id: 'l1', status: 'completed', method: 'litecoin', amount: -10000, fee: 0, payoutDestination: 'ltc1qabc', userId: 'u2', createdAt: new Date('2026-12-10T10:00:00Z'), metadata: { paidAt: '2026-12-10T12:00:00.000Z', txid, coinsPerUSD: 1000 } };
+  const at = HEADER.indexOf('Blockchain-TxID');
+  assert.equal(at, HEADER.indexOf('Tremendous Order-ID') + 1);
+  assert.equal(rowOf(ltc)[at], txid);
+  assert.equal(rowOf({ ...ltc, method: 'paypal' })[at], '');
+  assert.equal(rowOf(tremendousTx)[at], '');
+  assert.equal(HEADER.length, 15);
+  assert.equal(rowOf(ltc).length, 15);
 });

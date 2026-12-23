@@ -75,10 +75,12 @@ function csvCell(value) {
 const money = (value) => (value === '' || value === null || value === undefined ? '' : String(value).replace('.', ','));
 
 // ---- which payouts, and what each row says ----
-// The day the payout really happened: the admin's approval; automatic payouts have none yet, so the last change.
+// The day the payout really happened: paidAt (saved since phase 2), else the admin's approval, else the last change (old rows).
 function payoutDate(tx) {
-  const approved = tx.metadata?.approvedAt ? new Date(tx.metadata.approvedAt) : null;
-  if (approved && !Number.isNaN(approved.getTime())) return approved;
+  for (const stamp of [tx.metadata?.paidAt, tx.metadata?.approvedAt]) {
+    const date = stamp ? new Date(stamp) : null;
+    if (date && !Number.isNaN(date.getTime())) return date;
+  }
   return tx.updatedAt ? new Date(tx.updatedAt) : (tx.createdAt ? new Date(tx.createdAt) : null);
 }
 
@@ -103,7 +105,7 @@ const METHOD_LABEL = { litecoin: 'Krypto', paypal: 'PayPal', giftcard: 'Gutschei
 
 const HEADER = [
   'Auszahlungsdatum (Berlin)', 'Auszahlungs-ID', 'Nutzer-ID', 'Nutzer-E-Mail', 'Art', 'Methode', 'Anbieter / Produkt',
-  'Empfänger', 'Betrag', 'Währung', 'Coins', 'Gebühr (Coins)', 'Tremendous Order-ID', 'Freigegeben von',
+  'Empfänger', 'Betrag', 'Währung', 'Coins', 'Gebühr (Coins)', 'Tremendous Order-ID', 'Blockchain-TxID', 'Freigegeben von',
 ];
 
 const bookTitleOf = (tx, order) => order?.bookTitle || String(tx.payoutDestination || tx.description || '').replace(/^Book Order:\s*/i, '');
@@ -148,6 +150,7 @@ function rowOf(tx, { order, coinsPerUSD } = {}) {
     Math.abs(Number(tx.amount) || 0),
     Number(tx.fee) || 0,
     p.orderId || '',
+    tx.method === 'litecoin' ? (tx.metadata?.txid || '') : '',
     tx.metadata?.approvedBy || '',
   ];
 }

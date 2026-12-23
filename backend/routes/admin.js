@@ -1049,13 +1049,14 @@ router.get('/withdrawals/export', requirePermission('manage_withdrawals'), async
     return res.status(400).json({ success: false, error: `Use from and to as YYYY-MM-DD, to not before from, at most ${MAX_DAYS} days.` });
   }
   try {
-    // approvedAt is an ISO string (same shape as toISOString, so string compare is correct); rows without it fall back to updatedAt.
+    // paidAt / approvedAt are ISO strings (same shape as toISOString, so string compare is correct); older rows fall back step by step to updatedAt.
     const candidates = await Transaction.find({
       transactionType: 'withdrawal',
       status: 'completed',
       $or: [
-        { 'metadata.approvedAt': { $gte: range.start.toISOString(), $lte: range.end.toISOString() } },
-        { 'metadata.approvedAt': { $in: [null, ''] }, updatedAt: { $gte: range.start, $lte: range.end } },
+        { 'metadata.paidAt': { $gte: range.start.toISOString(), $lte: range.end.toISOString() } },
+        { 'metadata.paidAt': { $in: [null, ''] }, 'metadata.approvedAt': { $gte: range.start.toISOString(), $lte: range.end.toISOString() } },
+        { 'metadata.paidAt': { $in: [null, ''] }, 'metadata.approvedAt': { $in: [null, ''] }, updatedAt: { $gte: range.start, $lte: range.end } },
       ],
     })
       .populate('userId', 'email')
@@ -1120,6 +1121,11 @@ router.put('/withdrawals/:id/approve', requirePermission('manage_withdrawals'), 
     if (!tx) return res.status(404).json({ success: false, error: 'Withdrawal not found' });
     if (tx.transactionType !== 'withdrawal') return res.status(400).json({ success: false, error: 'Not a withdrawal transaction' });
     if (tx.status !== 'pending') return res.status(400).json({ success: false, error: `Cannot approve a ${tx.status} withdrawal` });
+    // A Litecoin payout is proven by its blockchain transaction id: required before anything is claimed.
+    const txid = typeof req.body.txid === 'string' ? req.body.txid.trim() : '';
+    if (tx.method === 'litecoin' && !/^[A-Za-z0-9]{20,128}$/.test(txid)) {
+      return res.status(400).json({ success: false, error: 'Transaction ID (TXID) required for a Litecoin payout' });
+    }
     // A withdrawal with a Tremendous option is paid by this click; older ones stay manual.
     const productId = tx.metadata?.tremendous?.productId;
     if (productId) {
@@ -1144,11 +1150,14 @@ router.put('/withdrawals/:id/approve', requirePermission('manage_withdrawals'), 
     const claimed = await claimAdminAction(tx._id, 'approve');
     if (!claimed) return res.status(409).json({ success: false, error: 'This withdrawal is already being handled' });
 
+    const paidAtNow = new Date().toISOString();
     tx.status = 'completed';
     tx.metadata = {
       ...claimed.metadata,
       approvedBy: req.dbUser.email,
-      approvedAt: new Date().toISOString(),
+      approvedAt: paidAtNow,
+      paidAt: paidAtNow,
+      ...(tx.method === 'litecoin' && { txid }),
       ...(note && { note })
     };
     try {

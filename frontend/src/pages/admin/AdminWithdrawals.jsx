@@ -32,6 +32,7 @@ const AdminWithdrawals = () => {
   const [pagination,    setPagination]    = useState({ page: 1, totalPages: 1 });
   const [approveTarget, setApproveTarget] = useState(null);
   const [approveNote,   setApproveNote]   = useState('');
+  const [approveTxid,   setApproveTxid]   = useState('');
   const [rejectTarget,  setRejectTarget]  = useState(null);
   const [rejectReason,  setRejectReason]  = useState('');
   const [rejectError,   setRejectError]   = useState('');
@@ -97,7 +98,7 @@ const AdminWithdrawals = () => {
       const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/admin/withdrawals/${approveTarget._id}/approve`, {
         method: 'PUT',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ note: approveNote }),
+        body: JSON.stringify({ note: approveNote, txid: approveTxid.trim() }),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error);
@@ -269,7 +270,7 @@ const AdminWithdrawals = () => {
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'nowrap' }}>
                           <button
                             className="action-btn success"
-                            onClick={() => { setApproveTarget(w); setApproveNote(''); }}
+                            onClick={() => { setApproveTarget(w); setApproveNote(''); setApproveTxid(''); }}
                             disabled={!!actionLoading}
                             style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}
                           >
@@ -341,6 +342,16 @@ const AdminWithdrawals = () => {
                 )}
               </span>
             </p>
+            {approveTarget.method === 'litecoin' && (
+              <input
+                type="text"
+                value={approveTxid}
+                onChange={(e) => setApproveTxid(e.target.value)}
+                placeholder="Transaction ID (TXID) of the Litecoin payment (required)"
+                maxLength={128}
+                style={{ width: '100%', marginBottom: '0.6rem', padding: '0.6rem 0.75rem', border: '1px solid #d6d9d2', borderRadius: '8px', fontFamily: 'monospace', boxSizing: 'border-box' }}
+              />
+            )}
             <textarea
               value={approveNote}
               onChange={(e) => setApproveNote(e.target.value)}
@@ -351,7 +362,7 @@ const AdminWithdrawals = () => {
               <button
                 className="action-btn success"
                 onClick={handleApproveSubmit}
-                disabled={!!actionLoading}
+                disabled={!!actionLoading || (approveTarget.method === 'litecoin' && !/^[A-Za-z0-9]{20,128}$/.test(approveTxid.trim()))}
                 style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
               >
                 {actionLoading ? <FiLoader style={{ animation: 'spin 1s linear infinite' }} /> : <FiCheck />}

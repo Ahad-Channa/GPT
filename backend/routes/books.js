@@ -631,6 +631,8 @@ router.put('/admin/orders/:id', verifyToken, requireAdmin, async (req, res) => {
     }
 
     if (status === 'delivered' && order.transactionId) {
+      // The payout date is saved once: marking "delivered" a second time must not move it.
+      await Transaction.updateOne({ _id: order.transactionId, 'metadata.paidAt': { $in: [null, ''] } }, { $set: { 'metadata.paidAt': new Date().toISOString() } });
       await Transaction.findByIdAndUpdate(order.transactionId, { status: 'completed' });
     }
 

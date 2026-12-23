@@ -60,6 +60,8 @@ async function claimPayout(txId, now) {
 async function savePayout(tx, payout, status) {
   if (status) tx.status = status;
   tx.metadata = { ...tx.metadata, payout: { ...tx.metadata?.payout, ...payout } };
+  // The day the payout really happened (tax export). Set once, when the withdrawal completes.
+  if (status === 'completed' && !tx.metadata.paidAt) tx.metadata.paidAt = new Date().toISOString();
   await tx.save();
 }
 
