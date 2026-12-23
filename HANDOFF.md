@@ -1745,3 +1745,20 @@ Phase 1 — what changed (`backend/services/payouts/export.js`, route `GET /api/
 
 Phase 1 check (user, on staging after backend deploy): export a range with a few payouts; every column vs Harun's list; pending/rejected/failed rows are gone; a book row (Sachauszahlung, name only) and a Litecoin row (wallet address) look right; opens in LibreOffice split only at `;`.
 Backend deploy: `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend` (frontend comment only, no rebuild needed).
+
+---
+
+## 2026-12-24: export Phase 2 done (commit on merge-main-test, see git log "export: phase 2")
+
+What the system now SAVES (old rows unchanged, they keep the fallback date approvedAt -> updatedAt):
+- `metadata.paidAt` (ISO string) is set once whenever a withdrawal completes: in `savePayout(..., 'completed')` in `payoutService.js` (automatic Tremendous payout, Tremendous approve, refresh of an order that waited), in the manual approve in `routes/admin.js` (same moment as approvedAt), and for books when the admin marks the order "delivered" (`routes/books.js`, set only if empty, a second click does not move it). A book therefore shows in the export on its delivery day.
+- Litecoin approve needs a TXID (20-128 letters/digits, checked on the server BEFORE the withdrawal is claimed; 400 otherwise). Saved as `metadata.txid`. Approve dialog (`AdminWithdrawals.jsx`) shows a required "Transaction ID (TXID)" field for Litecoin only; the button stays disabled until it looks valid.
+- Export: date order paidAt -> approvedAt -> updatedAt; the range query uses the same three steps; new column "Blockchain-TxID" after "Tremendous Order-ID" (Litecoin only), 15 columns now.
+- Tests: backend 786 tests, 782 pass, the same 4 known failures; frontend 163 / 158 pass / the same 5 known; build ok.
+
+Check on staging (deploy backend AND frontend):
+`cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend; cd ../frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`
+1. Approve a Litecoin withdrawal: TXID field shows, button disabled until a TXID is typed; export then shows the TXID and the real Berlin time.
+2. Approve a PayPal withdrawal and run an automatic Tremendous payout: real time in the export.
+3. Mark one book order delivered: it appears as Sachauszahlung on that day.
+Next: Phase 3 (EUR) only after the user's OK.
