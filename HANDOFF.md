@@ -1762,3 +1762,17 @@ Check on staging (deploy backend AND frontend):
 2. Approve a PayPal withdrawal and run an automatic Tremendous payout: real time in the export.
 3. Mark one book order delivered: it appears as Sachauszahlung on that day.
 Next: Phase 3 (EUR) only after the user's OK.
+
+---
+
+## 2026-12-24: export Phase 3 done (EUR per row) — commit "export: phase 3" on merge-main-test
+
+Decision: EUR is computed at EXPORT time, not saved in the payout. ECB rates of past days never change, so a row always gives the same EUR; the payout / approve code is untouched and an ECB outage can never block a payout.
+- New `backend/services/payouts/eurRate.js`: reads `https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.csv` (units per 1 EUR, N/A skipped), one shared download, memory cache 6 h (a day newer than the cache loads the file again, at most every 30 min), timeout 15 s. Day without a rate (weekend / holiday) uses the last published day BEFORE it, max 10 days back.
+- Export: 4 new columns after Währung: `Betrag EUR`, `Kurs (Währung je EUR)`, `Kursdatum`, `Kursquelle` (19 columns now). Payout day = Berlin day of the payout date. EUR as paid by Tremendous: value unchanged, source `Tremendous (EUR)`. Other currency (USD, also GBP etc.): value / ECB rate, rounded to cents half up, source `EZB Referenzkurs`; rows whose value is coins / coinsPerUSD (manual PayPal, Litecoin, books) add ` (Coin-Wert)`. No ECB rate for a currency: cells empty and `Kein EZB-Kurs für XXX`. No amount: empty.
+- ECB unreachable: export answers 502 with a clear message, never a file with guessed EUR. The rate source is only created when a row needs one.
+- Open for Harun: value of a book (default: coins / coinsPerUSD as USD, then ECB).
+- Tests: backend 793 tests, 789 pass, the same 4 known failures. Frontend untouched.
+
+Check on staging (backend deploy only): `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend`. Export a range with an EUR gift card, a PayPal, the Litecoin test row; for each take the payout day's rate from the ECB site (reference rates page), USD / rate must equal `Betrag EUR` to the cent; weekend payouts show the Friday as Kursdatum.
+Next: Phase 4 (summary rows) only after the user's OK.
