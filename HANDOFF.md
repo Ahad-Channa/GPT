@@ -1866,3 +1866,40 @@ Deploy: `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-te
 - Answers from Harun still open (asked 12-23 night): (1) fees in the summary? (2) user column: e-mail, id or both? (now both) (3) German time or UTC? (now Berlin) (4) value of a book? (now coins / rate, then ECB) (5) sandbox campaign id? Each answer is a small change (one line each) once he replies.
 - Not mine, still pending: user sets Visa fee to 0 in the staging admin; live site go-live items (older sections); live site chat holes and double-refund fix exist only on the working branch.
 - Rules unchanged: never push to `main` without asking right before; deploys are the user's; no prices, passwords, keys or other people's e-mails in this file; untracked zips / mp4 / downloaded CSV in the repo root are never committed.
+
+---
+
+## 2026-12-24: how today's work was done, nowpayments blockers in plain words, and the message for Harun (German, NOT sent)
+
+### How the export job was done (method, so it can be repeated or explained)
+One phase at a time. Each phase: read the code first (no guessing), plan in a file, build, tests in 3 parallel parts (known failures stay 4 backend / 5 frontend, none are ours), push `merge-main-test`, HANDOFF, the user deploys staging and exports a real file, we compare the file with Harun's list, only then the next phase.
+- Phase 1: the export now picks only completed payouts (Tremendous also needs `payout.state sent`), the date is the payout day in Berlin time, one clean value per cell, books as "Sachauszahlung" with the recipient's name only (from `BookOrder.fullName`).
+- Phase 2: found that automatic Tremendous payouts had no payout date at all, so `metadata.paidAt` is now saved in one place (`savePayout`), at manual approve, and for books when they are marked delivered; Litecoin approve needs a TXID (checked on the server before anything is claimed), saved as `metadata.txid`, exported.
+- Phase 3: EUR per row from the ECB. First try used the ECB CSV history, which on staging and here ended in 2010, so the USD row was empty: found on the first staging export, fixed by reading the ECB XML files (90 day file first, the 8 MB full history only for older days). Converted at export time only, the payout code is untouched.
+- Phase 4: summary block at the end (counts, money total in cents, books apart, rows without EUR counted and never summed).
+- Phase 5: sandbox sent no e-mail because our code uses delivery `LINK` there; the branded look needs a Tremendous campaign. Built: campaign id setting + `TREMENDOUS_SANDBOX_DELIVERY=EMAIL` switch. To test at the office.
+- Phase 6: nowpayments research (no code).
+- Small extra: disabled admin buttons now look disabled (the TXID approve button).
+
+### nowpayments: the things that stop a "fully automatic" payout (simple words)
+1. Whitelist: their payouts only go from one allowed server IP to wallet addresses that are allowed in advance. Every user has another wallet, so every address would have to be allowed by hand (then it is manual again) or the protection switched off.
+2. 2FA code: every payout must be confirmed with a 2FA code within one hour or it is rejected. To do that automatically the 2FA secret would have to be on our server, which defeats the 2FA.
+3. Login: payouts use the dashboard e-mail + password (a 5 minute token), no separate payout key. Those two would sit in the server `.env`.
+4. Custody + fees: the money sits at their company; their page says "0% fees" in one place and "from 1%" in another, plus a changing network fee: needs the fee in writing.
+Recommendation: keep Litecoin manual (it is clean for the tax office now); automate only if their support answers yes to: can the whitelist be off / managed by API, is there a payout without a human 2FA code, what is the written LTC fee.
+
+### Message for Harun (German, informal "du", no greeting; NOT sent; the user decides what to add; no prices, nothing promised)
+```
+Der Export ist gebaut und auf der Testseite. Das macht er jetzt:
+- nur erfolgreiche Auszahlungen (keine offenen, abgelehnten oder fehlgeschlagenen)
+- Datum = der Tag, an dem wirklich ausgezahlt wurde (Berliner Zeit), Zeitraum frei wählbar
+- pro Zeile: Datum, Auszahlungs-ID, Nutzer-ID und E-Mail, Art (Geld / Sachauszahlung), Methode (Gutschein / Bank / PayPal / Krypto / Buch), Anbieter, Empfänger (E-Mail, Wallet-Adresse, bei Büchern nur der Name), Betrag und Währung, Coins, Gebühr
+- Beträge in EUR: der echte EUR-Betrag, wenn Tremendous in EUR ausgezahlt hat, sonst der EZB-Referenzkurs vom Auszahlungstag (am Wochenende der letzte Kurs davor). Kurs, Kursdatum und Quelle stehen in der Zeile
+- Litecoin: die TXID muss beim Freigeben eingetragen werden und steht im Export
+- Bücher sind eine Sachauszahlung, werden getrennt gezählt und nie in die Geldsumme gerechnet
+- ganz unten eine Zusammenfassung: Anzahl, Summe Geld in EUR, Bücher extra
+- Trennzeichen ; und Komma als Dezimalzeichen, keine Zeilenumbrüche in Zellen
+Zur E-Mail im Sandbox-Test: Dort wird die Auszahlung als Link angelegt, und ein Link verschickt keine E-Mail, deshalb kam keine an. Dein Logo und dein Text kommen aus einer Kampagne in Tremendous. Ich habe im Admin ein Feld für die Kampagnen-ID eingebaut und teste das als Nächstes. Kannst du im Sandbox-Konto eine Kampagne mit deinem Logo und Text anlegen und mir die ID schicken?
+Zu nowpayments: Litecoin wird unterstützt und die TXID kommt per API zurück, aber vollautomatisch geht es nicht einfach: Auszahlungen laufen nur von einer freigegebenen IP an vorher freigegebene Wallet-Adressen (jeder Nutzer hat eine andere), jede Auszahlung braucht einen 2FA-Code, der Login läuft mit E-Mail und Passwort des Dashboards, das Guthaben liegt bei ihnen, und die Gebühren sind auf ihrer Seite widersprüchlich angegeben. Ich würde Litecoin vorerst manuell lassen, der Export ist dafür jetzt sauber.
+Vier Fragen: 1) Sollen die Gebühren in der Zusammenfassung stehen? 2) Beim Nutzer E-Mail, ID oder beides (aktuell beides)? 3) Berliner Zeit oder UTC (aktuell Berlin)? 4) Wie soll ein Buch bewertet werden (aktuell Coins durch Kurs, dann EZB-Kurs)?
+```
