@@ -1091,7 +1091,7 @@ router.get('/withdrawals/export', requirePermission('manage_withdrawals'), async
     const stamp = `${req.query.from}_${req.query.to}`;
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="payouts_${stamp}.csv"`);
-    return res.send(toCsv(rows, { bookOrders, coinsPerUSD: settings?.coinsPerUSD, rates }));
+    return res.send(toCsv(rows, { bookOrders, coinsPerUSD: settings?.coinsPerUSD, rates, range: { from: req.query.from, to: req.query.to } }));
   } catch (error) {
     if (error instanceof EcbRateError) return res.status(502).json({ success: false, error: `ECB exchange rates are not available right now (${error.message}). Try again in a few minutes.` });
     res.status(500).json({ success: false, error: 'Failed to export withdrawals' });

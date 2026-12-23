@@ -149,13 +149,56 @@ function ratesNeeded(transactions, coinsPerUSD) {
 }
 
 // Betrag EUR, Kurs, Kursdatum, Kursquelle. `rates` maps "CURRENCY|day" -> { rate, day } (ECB, units per 1 EUR).
-function eurCells(tx, value, currency, rates) {
+const rateOf = (tx, currency, rates) => rates && rates.get(`${currency}|${payoutDay(tx)}`);
+
+// The EUR value of a payout in whole cents, or null when there is none (no amount, or no ECB rate).
+// Rows and the summary both use this, so they can never differ.
+function eurCentsOf(tx, { coinsPerUSD, rates } = {}) {
+  const { value, currency } = amountOf(tx, coinsPerUSD);
+  if (value === '' || !currency) return null;
+  if (currency === 'EUR') return Math.round(Number(value) * 100);
+  const hit = rateOf(tx, currency, rates);
+  if (!hit) return null;
+  return Math.round((Number(value) / hit.rate + Number.EPSILON) * 100);
+}
+
+function eurCells(tx, value, currency, rates, cents) {
   if (value === '' || !currency) return ['', '', '', ''];
   if (currency === 'EUR') return [money(value), '', '', 'Tremendous (EUR)'];
-  const hit = rates && rates.get(`${currency}|${payoutDay(tx)}`);
-  if (!hit) return ['', '', '', `Kein EZB-Kurs für ${currency}`];
-  const eur = Math.round((Number(value) / hit.rate + Number.EPSILON) * 100) / 100;
-  return [money(eur), money(hit.rate), hit.day, `EZB Referenzkurs${hasStoredValue(tx) ? '' : ' (Coin-Wert)'}`];
+  const hit = rateOf(tx, currency, rates);
+  if (!hit || cents === null) return ['', '', '', `Kein EZB-Kurs für ${currency}`];
+  return [money(cents / 100), money(hit.rate), hit.day, `EZB Referenzkurs${hasStoredValue(tx) ? '' : ' (Coin-Wert)'}`];
+}
+
+const eurText = (cents) => (cents / 100).toFixed(2).replace('.', ',');
+
+// Totals in whole cents (no float drift). Books are a payout in kind: counted and valued on their own, never inside the money total.
+// A row without a EUR value is in no total; it is counted so the totals are never silently incomplete.
+function summarize(transactions, { coinsPerUSD, rates } = {}) {
+  const sum = { all: transactions.length, money: 0, moneyCents: 0, books: 0, booksCents: 0, withoutEur: 0 };
+  for (const tx of transactions) {
+    const isBook = tx.method === 'book';
+    const cents = eurCentsOf(tx, { coinsPerUSD, rates });
+    if (isBook) sum.books += 1; else sum.money += 1;
+    if (cents === null) { sum.withoutEur += 1; continue; }
+    if (isBook) sum.booksCents += cents; else sum.moneyCents += cents;
+  }
+  return sum;
+}
+
+function summaryLines(sum, range) {
+  const lines = [
+    ['Zusammenfassung', ''],
+    ...(range ? [['Zeitraum (Berlin)', `${range.from} bis ${range.to}`]] : []),
+    ['Anzahl Auszahlungen gesamt', sum.all],
+    ['Anzahl Geldauszahlungen', sum.money],
+    ['Summe Geldauszahlungen (EUR)', eurText(sum.moneyCents)],
+    ['Anzahl Sachauszahlungen (Bücher)', sum.books],
+    ['Wert Sachauszahlungen (Bücher, EUR; nicht in der Geldsumme)', eurText(sum.booksCents)],
+    ...(sum.withoutEur ? [['Zeilen ohne EUR-Betrag (in keiner Summe enthalten)', sum.withoutEur]] : []),
+  ];
+  // Same number of cells as a data row, so an import keeps a fixed column count.
+  return lines.map((cells) => [...cells, ...Array(HEADER.length - cells.length).fill('')]);
 }
 
 // `order` is the BookOrder of a book payout (recipient and title), `coinsPerUSD` the current setting as fallback.
@@ -175,7 +218,7 @@ function rowOf(tx, { order, coinsPerUSD, rates } = {}) {
     isBook ? (order?.fullName || '') : (tx.payoutDestination || ''),
     money(value),
     currency,
-    ...eurCells(tx, value, currency, rates),
+    ...eurCells(tx, value, currency, rates, eurCentsOf(tx, { coinsPerUSD, rates })),
     Math.abs(Number(tx.amount) || 0),
     Number(tx.fee) || 0,
     p.orderId || '',
@@ -186,15 +229,17 @@ function rowOf(tx, { order, coinsPerUSD, rates } = {}) {
 
 // UTF-8 BOM first so Excel reads umlauts correctly; CRLF line ends; ";" between the cells.
 // `transactions` is already filtered (see selectRows); `bookOrders` maps a transaction id to its BookOrder.
-function toCsv(transactions, { bookOrders, coinsPerUSD, rates } = {}) {
+function toCsv(transactions, { bookOrders, coinsPerUSD, rates, range } = {}) {
   const lines = [HEADER.map(csvCell).join(DELIMITER)];
   for (const tx of transactions) {
     const order = bookOrders ? bookOrders.get(String(tx._id)) : undefined;
     lines.push(rowOf(tx, { order, coinsPerUSD, rates }).map(csvCell).join(DELIMITER));
   }
+  lines.push(Array(HEADER.length).fill('').join(DELIMITER)); // empty line, then the totals
+  for (const cells of summaryLines(summarize(transactions, { coinsPerUSD, rates }), range)) lines.push(cells.map(csvCell).join(DELIMITER));
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
 module.exports = {
-  parseRange, toCsv, csvCell, DELIMITER, safeText, rowOf, selectRows, ratesNeeded, isSuccessful, payoutDate, localStamp, HEADER, MAX_DAYS, EXPORT_TZ,
+  parseRange, toCsv, csvCell, DELIMITER, safeText, rowOf, selectRows, ratesNeeded, summarize, summaryLines, eurCentsOf, isSuccessful, payoutDate, localStamp, HEADER, MAX_DAYS, EXPORT_TZ,
 };

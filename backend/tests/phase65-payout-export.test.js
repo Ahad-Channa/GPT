@@ -96,11 +96,13 @@ test('csv: a book is a payout in kind with the recipient name, no address, empty
   assert.equal(noOrder[8], '', 'no rate, no value');
 });
 
+// Splits one CSV line at ';' outside quotes.
+const cellsOf = (line) => { const cells = ['']; let quoted = false; for (const ch of line) { if (ch === '"') quoted = !quoted; if (ch === ';' && !quoted) cells.push(''); else cells[cells.length - 1] += ch; } return cells; };
+
 test('csv: every row has as many cells as the header, no line break in a cell', () => {
   const csv = toCsv([tremendousTx, { ...tremendousTx, _id: 't9', payoutDestination: 'Line\nbreak;x', metadata: { ...tremendousTx.metadata, approvedBy: '=cmd' } }]);
   const lines = csv.slice(1).trimEnd().split('\r\n');
-  assert.equal(lines.length, 3);
-  for (const line of lines.slice(1)) assert.equal(line.match(/(?:"[^"]*"|[^;"])*(;|$)/g).filter((x) => x !== '').length, HEADER.length);
+  for (const line of lines) assert.equal(cellsOf(line).length, HEADER.length, 'data, empty and summary lines all have the same cell count');
   assert.ok(lines[2].includes('"Line break;x"'));
   assert.ok(lines[2].includes("'=cmd"));
 });
@@ -245,4 +247,64 @@ test('route: the export answers 502 when the ECB is down and builds the rate sou
   assert.match(route, /EcbRateError\) return res\.status\(502\)/);
   assert.match(route, /if \(needed\.length\)/);
   assert.ok(route.indexOf('rateFor') < route.indexOf('res.send('), 'rates are read before anything is sent');
+});
+
+// ---- phase 4: summary ----
+const { summarize, summaryLines, eurCentsOf } = require('../services/payouts/export');
+const pay = (id, extra = {}) => ({ _id: id, status: 'completed', method: 'paypal', amount: -1000, fee: 0, userId: 'u', createdAt: new Date('2026-12-10T10:00:00Z'), metadata: { approvedAt: '2026-12-10T12:00:00.000Z', coinsPerUSD: 1000, ...extra } });
+const usdRates = (rate) => new Map([['USD|2026-12-10', { rate, day: '2026-12-10' }]]);
+
+test('summary: counts, money total and book value apart, exact cents', () => {
+  const rates = usdRates(1.2);
+  const rows = [
+    tremendousTx, // 2 EUR as paid
+    pay('p1', {}), // 1 USD / 1.2 = 0.83
+    pay('p2', {}), // 0.83
+    pay('p3', {}), // 0.83  -> money total 2 + 3 x 0.83 = 4.49
+    { ...pay('b1', {}), method: 'book', amount: -6000 }, // 6 USD / 1.2 = 5.00, a payout in kind
+  ];
+  const sum = summarize(rows, { coinsPerUSD: 1000, rates });
+  assert.deepEqual(sum, { all: 5, money: 4, moneyCents: 449, books: 1, booksCents: 500, withoutEur: 0 });
+  const text = summaryLines(sum, { from: '2026-12-01', to: '2026-12-31' }).map((l) => l.slice(0, 2).join('='));
+  assert.deepEqual(text, [
+    'Zusammenfassung=', 'Zeitraum (Berlin)=2026-12-01 bis 2026-12-31', 'Anzahl Auszahlungen gesamt=5', 'Anzahl Geldauszahlungen=4',
+    'Summe Geldauszahlungen (EUR)=4,49', 'Anzahl Sachauszahlungen (Bücher)=1', 'Wert Sachauszahlungen (Bücher, EUR; nicht in der Geldsumme)=5,00',
+  ]);
+});
+
+test('summary: the total is the sum of the EUR shown in the rows', () => {
+  const rates = usdRates(1.0678);
+  const rows = [pay('a', { }), { ...pay('b', {}), amount: -2850 }, { ...pay('c', {}), amount: -333 }];
+  const at = HEADER.indexOf('Betrag EUR');
+  const shown = rows.map((tx) => Number(rowOf(tx, { rates, coinsPerUSD: 1000 })[at].replace(',', '.')));
+  const cents = rows.reduce((n, tx) => n + eurCentsOf(tx, { rates, coinsPerUSD: 1000 }), 0);
+  assert.equal(cents, Math.round(shown.reduce((a, b) => a + b, 0) * 100));
+  assert.equal(summarize(rows, { rates, coinsPerUSD: 1000 }).moneyCents, cents);
+});
+
+test('summary: a row without EUR is in no total and is counted; the line is absent when all rows have EUR', () => {
+  const rows = [pay('a', {}), pay('b', {})];
+  const missing = summarize(rows, { coinsPerUSD: 1000, rates: new Map() });
+  assert.equal(missing.moneyCents, 0);
+  assert.equal(missing.withoutEur, 2);
+  assert.ok(summaryLines(missing).some((l) => l[0].startsWith('Zeilen ohne EUR-Betrag') && l[1] === 2));
+  assert.ok(!summaryLines(summarize(rows, { coinsPerUSD: 1000, rates: usdRates(1.2) })).some((l) => l[0].startsWith('Zeilen ohne')));
+});
+
+test('summary: empty range gives zeros; the file ends with the block after one empty line', () => {
+  const csv = toCsv([], { range: { from: '2026-12-01', to: '2026-12-02' } });
+  const lines = csv.slice(1).trimEnd().split('\r\n');
+  assert.equal(lines[0], HEADER.join(';'));
+  assert.equal(lines[1], ';'.repeat(HEADER.length - 1), 'empty line');
+  assert.ok(lines[2].startsWith('Zusammenfassung;'));
+  assert.ok(lines.includes('Anzahl Auszahlungen gesamt;0' + ';'.repeat(HEADER.length - 2)));
+  assert.ok(lines.includes('Summe Geldauszahlungen (EUR);0,00' + ';'.repeat(HEADER.length - 2)));
+  for (const line of lines) assert.equal(cellsOf(line).length, HEADER.length);
+});
+
+test('summary: 0.1 + 0.2 style sums are exact (cents, no float drift)', () => {
+  const rows = [10, 20].map((c, i) => ({ ...pay('x' + i, {}), amount: -c })); // 10 and 20 coins at 1000/USD with rate 1 -> 0,01 and 0,02
+  const sum = summarize(rows, { coinsPerUSD: 1000, rates: usdRates(1) });
+  assert.equal(sum.moneyCents, 3);
+  assert.equal(summaryLines(sum)[3][1], '0,03');
 });
