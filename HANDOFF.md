@@ -1776,3 +1776,16 @@ Decision: EUR is computed at EXPORT time, not saved in the payout. ECB rates of 
 
 Check on staging (backend deploy only): `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend`. Export a range with an EUR gift card, a PayPal, the Litecoin test row; for each take the payout day's rate from the ECB site (reference rates page), USD / rate must equal `Betrag EUR` to the cent; weekend payouts show the Friday as Kursdatum.
 Next: Phase 4 (summary rows) only after the user's OK.
+
+---
+
+## 2026-12-24: export Phase 4 done (summary at the end) — commit "export: phase 4" on merge-main-test
+
+Phase 3 was checked on staging first (Litecoin 2,85 USD -> 2,67 EUR at the ECB rate 1,0678 of 12-23, matched by hand).
+- After the data rows: one empty line, then the block (label in column 1, value in column 2, rest empty, 19 cells per line like a data row): `Zusammenfassung`, `Zeitraum (Berlin)`, `Anzahl Auszahlungen gesamt`, `Anzahl Geldauszahlungen`, `Summe Geldauszahlungen (EUR)`, `Anzahl Sachauszahlungen (Bücher)`, `Wert Sachauszahlungen (Bücher, EUR; nicht in der Geldsumme)`, and only when > 0 `Zeilen ohne EUR-Betrag (in keiner Summe enthalten)`.
+- Books (method book) are never inside the money total. Totals are whole cents (no float drift) and use the SAME per-row EUR as the row cells (`eurCentsOf` in `export.js`). A row without EUR (no ECB rate) is in no total and is counted in the warning line.
+- Fees are NOT in the summary: Harun has not said yes (default no). If he does: one more line, sum of `fee` coins / coinsPerUSD -> EUR.
+- Tests: backend 804 tests, 800 pass, the same 4 known failures. Frontend untouched.
+
+Check on staging (backend deploy only: `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend`): export a range with money rows and one delivered book; add the `Betrag EUR` of the money rows by hand = `Summe Geldauszahlungen (EUR)`; the book value is only on its own line; counts = number of rows.
+Next: Phase 5 (sandbox e-mail + Campaign ID) only after the user's OK.
