@@ -1075,7 +1075,7 @@ router.get('/withdrawals/export', requirePermission('manage_withdrawals'), async
     const bookIds = rows.filter((tx) => tx.method === 'book').map((tx) => tx._id);
     const bookOrders = new Map();
     if (bookIds.length) {
-      const orders = await BookOrder.find({ transactionId: { $in: bookIds } }).select('transactionId fullName bookTitle').lean();
+      const orders = await BookOrder.find({ transactionId: { $in: bookIds } }).select('transactionId fullName bookTitle trackingNumber').lean();
       orders.forEach((o) => bookOrders.set(String(o.transactionId), o));
     }
     const settings = await Settings.getSingleton();

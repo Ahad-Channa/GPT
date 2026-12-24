@@ -105,7 +105,7 @@ const METHOD_LABEL = { litecoin: 'Krypto', paypal: 'PayPal', giftcard: 'Gutschei
 
 const HEADER = [
   'Auszahlungsdatum (Berlin)', 'Auszahlungs-ID', 'Nutzer-ID', 'Nutzer-E-Mail', 'Art', 'Methode', 'Anbieter / Produkt',
-  'Empfänger', 'Betrag', 'Währung', 'Betrag EUR', 'Kurs (Währung je EUR)', 'Kursdatum', 'Kursquelle', 'Coins', 'Gebühr (Coins)', 'Tremendous Order-ID', 'Blockchain-TxID', 'Freigegeben von',
+  'Empfänger', 'Betrag', 'Währung', 'Betrag EUR', 'Kurs (Währung je EUR)', 'Kursdatum', 'Kursquelle', 'Coins', 'Gebühr (Coins)', 'Tremendous Order-ID', 'Blockchain-TxID', 'Freigegeben von', 'Sendungsnummer',
 ];
 
 const bookTitleOf = (tx, order) => order?.bookTitle || String(tx.payoutDestination || tx.description || '').replace(/^Book Order:\s*/i, '');
@@ -196,7 +196,19 @@ function summarize(transactions, { coinsPerUSD, rates } = {}) {
   return sum;
 }
 
-function summaryLines(sum, range) {
+// How many books of each title, sorted by title: [[title, count], ...]. One book order is one book.
+function bookTitleCounts(transactions, bookOrders) {
+  const counts = new Map();
+  for (const tx of transactions) {
+    if (tx.method !== 'book') continue;
+    const order = bookOrders ? bookOrders.get(String(tx._id)) : undefined;
+    const title = bookTitleOf(tx, order) || '(ohne Titel)';
+    counts.set(title, (counts.get(title) || 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], 'de'));
+}
+
+function summaryLines(sum, range, bookTitles = []) {
   const lines = [
     ['Zusammenfassung', ''],
     ...(range ? [['Zeitraum (Berlin)', `${range.from} bis ${range.to}`]] : []),
@@ -205,6 +217,7 @@ function summaryLines(sum, range) {
     ['Summe Geldauszahlungen (EUR)', eurText(sum.moneyCents)],
     ['Anzahl Sachauszahlungen (Bücher)', sum.books],
     ['Wert Sachauszahlungen (Bücher, EUR; nicht in der Geldsumme)', eurText(sum.booksCents)],
+    ...(bookTitles.length ? [['Bücher je Titel (Anzahl)', ''], ...bookTitles.map(([title, count]) => [title, count])] : []),
     ['Einbehaltene Gebühren Krypto (Coins)', sum.feeCoins],
     ['Einbehaltene Gebühren Krypto (EUR)', eurText(sum.feeCents)],
     ...(sum.withoutEur ? [['Zeilen ohne EUR-Betrag (in keiner Summe enthalten)', sum.withoutEur]] : []),
@@ -237,6 +250,8 @@ function rowOf(tx, { order, coinsPerUSD, rates } = {}) {
     p.orderId || '',
     tx.method === 'litecoin' ? (tx.metadata?.txid || '') : '',
     tx.metadata?.approvedBy || '',
+    // Books only: the tracking number the admin saved on the book order.
+    isBook ? (order?.trackingNumber || '') : '',
   ];
 }
 
@@ -249,10 +264,10 @@ function toCsv(transactions, { bookOrders, coinsPerUSD, rates, range } = {}) {
     lines.push(rowOf(tx, { order, coinsPerUSD, rates }).map(csvCell).join(DELIMITER));
   }
   lines.push(Array(HEADER.length).fill('').join(DELIMITER)); // empty line, then the totals
-  for (const cells of summaryLines(summarize(transactions, { coinsPerUSD, rates }), range)) lines.push(cells.map(csvCell).join(DELIMITER));
+  for (const cells of summaryLines(summarize(transactions, { coinsPerUSD, rates }), range, bookTitleCounts(transactions, bookOrders))) lines.push(cells.map(csvCell).join(DELIMITER));
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
 module.exports = {
-  parseRange, toCsv, csvCell, DELIMITER, safeText, rowOf, selectRows, ratesNeeded, summarize, summaryLines, eurCentsOf, isSuccessful, payoutDate, localStamp, HEADER, MAX_DAYS, EXPORT_TZ,
+  parseRange, toCsv, csvCell, bookTitleCounts, DELIMITER, safeText, rowOf, selectRows, ratesNeeded, summarize, summaryLines, eurCentsOf, isSuccessful, payoutDate, localStamp, HEADER, MAX_DAYS, EXPORT_TZ,
 };
