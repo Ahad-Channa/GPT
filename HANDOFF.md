@@ -1903,3 +1903,35 @@ Zur E-Mail im Sandbox-Test: Dort wird die Auszahlung als Link angelegt, und ein 
 Zu nowpayments: Litecoin wird unterstützt und die TXID kommt per API zurück, aber vollautomatisch geht es nicht einfach: Auszahlungen laufen nur von einer freigegebenen IP an vorher freigegebene Wallet-Adressen (jeder Nutzer hat eine andere), jede Auszahlung braucht einen 2FA-Code, der Login läuft mit E-Mail und Passwort des Dashboards, das Guthaben liegt bei ihnen, und die Gebühren sind auf ihrer Seite widersprüchlich angegeben. Ich würde Litecoin vorerst manuell lassen, der Export ist dafür jetzt sauber.
 Vier Fragen: 1) Sollen die Gebühren in der Zusammenfassung stehen? 2) Beim Nutzer E-Mail, ID oder beides (aktuell beides)? 3) Berliner Zeit oder UTC (aktuell Berlin)? 4) Wie soll ein Buch bewertet werden (aktuell Coins durch Kurs, dann EZB-Kurs)?
 ```
+
+---
+
+## ROMAN URDU SUMMARY (user ke liye; har bar yehi section parho, German message ka matlab yahan hai)
+Ye section user ke liye hai. Harun ke liye German message upar wale section mein hai, usay sirf user bhejega.
+
+**1. Export kya ban gaya (Finanzamt wala):**
+- Sirf wo payouts jo sach mein paid hue (pending, rejected ya failed nahi).
+- Date = wo din jab paise nikle, Berlin time mein.
+- Har row mein: date, payout ID, user ID aur email, method (Gutschein, Bank, PayPal, Krypto, Buch), provider, recipient, amount, currency, coins, fee.
+- EUR: agar Tremendous ne EUR mein pay kiya to wahi, warna ECB ka rate us din ka (weekend par Friday ka rate).
+- Litecoin ke liye TXID approve karte waqt lazmi hai, export mein aata hai.
+- Books alag: "Sachauszahlung", kabhi paise ke total mein nahi jorte.
+- Neeche summary: count, paisa total EUR mein, books alag.
+
+**2. Harun ko email kyun nahi aayi:** sandbox mein hamara code payout "LINK" type se banata hai, aur link se email nahi jati. Harun ka logo aur text Tremendous ki "Campaign" mein hota hai. Hum ne admin mein Campaign ID ka field banaya hai aur ek switch (`TREMENDOUS_SANDBOX_DELIVERY=EMAIL`). Ye abhi test nahi hua. Test ke steps upar "Test Phase 5 at the office" mein hain.
+
+**3. nowpayments (crypto automatic) kyun abhi nahi:**
+- Payout sirf pehle se approved IP aur pehle se approved wallet address par jata hai. Har user ka wallet alag, to har address hath se approve karna padega.
+- Har payout par 2FA code chahiye, jo automatic nahi ho sakta bina 2FA ko kamzor kiye.
+- Login dashboard ki email aur password se hota hai, aur wo dono server ki .env mein rakhne parte.
+- Paisa unke paas rehta hai, fees ki info unki website par mukhtalif hai.
+- Meri salah: Litecoin abhi manual rakho (export ab saaf hai). Automatic tab soch sakte hain jab unka support likhit mein ye bataye: whitelist API se off ho sakti hai, bina human 2FA ke payout ho sakta hai, aur Litecoin ki fee likhit mein kya hai.
+
+**4. Harun ko message kab bhejna hai:** abhi nahi. Pehle Phase 5 test hona chahiye aur Visa fee 0 hona chahiye. Phir aap German message dekh kar khud bhejein. Usme kuch add karna ho to aap bataen, main German mein likh dunga. Usme koi price ya wada nahi hai.
+
+**5. Aap ke apne kaam (order se):**
+- Staging deploy (command handoff mein hai).
+- Admin mein Visa fee 0 karein.
+- Phase 5 test (Tremendous sandbox campaign ID Harun se ya aap ke sandbox account se).
+- Harun ke 4 sawalon ke jawab (Gebuhren summary mein? user mein email ya ID? Berlin ya UTC? Buch ki value kaise?). Har jawab ek chhoti tabdeeli hai.
+- Ye sab ho jaye to bata dein, main agla step karunga.
