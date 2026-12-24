@@ -226,13 +226,18 @@ export default function AdminBooks() {
       const url = editing ? `${API}/books/admin/${editing._id}` : `${API}/books/admin/create`;
       const method = editing ? 'PUT' : 'POST';
       const res = await fetch(url, { method, headers: { Authorization: `Bearer ${token}` }, body: fd });
-      const data = await res.json();
+      // 413 = the server refused the request size (cover/preview images too big for the upload limit).
+      if (res.status === 413) {
+        toast.error('The images are too large for the server upload limit. Use smaller images (or upload files instead of pasted image links).');
+        return;
+      }
+      const data = await res.json().catch(() => ({ success: false, error: `Server error (${res.status})` }));
       if (data.success) {
         toast.success(`Book ${editing ? 'updated' : 'created'} successfully`);
         fetchBooks();
         setShowModal(false);
       } else toast.error(data.error || 'Failed to save');
-    } catch { toast.error('Network error'); }
+    } catch { toast.error('Network error: the request did not reach the server (check the upload size limit).'); }
     finally { setSaving(false); }
   };
 
