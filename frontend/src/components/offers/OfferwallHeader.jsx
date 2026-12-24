@@ -25,7 +25,7 @@ export const OfferwallHeader = ({ providerLogo, actions, background }) => (
     <img
       src="/coins/logo final.svg"
       alt="TaskMint Logo"
-      className="h-[22px] sm:h-8 max-w-[110px] sm:max-w-[150px] object-contain select-none pointer-events-none"
+      className="h-[24px] sm:h-9 max-w-[130px] sm:max-w-[200px] object-contain select-none pointer-events-none"
       onError={(e) => {
         e.currentTarget.src = '/coins/logo copy.png';
       }}
