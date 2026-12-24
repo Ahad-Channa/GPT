@@ -51,7 +51,7 @@ test('csv: BOM, clean header, a Tremendous payout is one row of single values', 
   assert.equal(csv.charCodeAt(0), 0xfeff, 'BOM so Excel reads umlauts');
   const [head, row] = csv.slice(1).split('\r\n');
   assert.equal(head, HEADER.join(';'));
-  assert.equal(row, '2026-12-10 12:00;t1;u1;a@b.de;Geldauszahlung;Gutschein;Amazon.de;a@b.de;2;EUR;2;;;Tremendous (EUR);2000;100;o1;;admin@x');
+  assert.equal(row, '2026-12-10 12:00;t1;u1;a@b.de;Geldauszahlung;Gutschein;Amazon.de;a@b.de;2;EUR;2;;;Tremendous (EUR);2000;;o1;;admin@x');
   assert.ok(!HEADER.some((h) => /IP|Adresse|Gerät/i.test(h)), 'no IP, address or device column');
 });
 
@@ -79,7 +79,7 @@ test('csv: manual payouts (PayPal, Litecoin) use coins / rate in USD and the rig
   const base = { createdAt: new Date('2026-12-10T10:00:00Z'), status: 'completed', userId: { _id: 'u2', email: 'p@x.de' }, metadata: { approvedBy: 'adm', approvedAt: '2026-12-10T12:00:00.000Z', coinsPerUSD: 1000 } };
   const rates = new Map([['USD|2026-12-10', { rate: 1.25, day: '2026-12-10' }]]);
   const pp = rowOf({ ...base, _id: 'p1', amount: -5000, fee: 250, method: 'paypal', payoutDestination: 'pay@x.de', description: 'Withdrawal via PayPal — pay@x.de' }, { rates });
-  assert.deepEqual(pp, ['2026-12-10 13:00', 'p1', 'u2', 'p@x.de', 'Geldauszahlung', 'PayPal', 'PayPal', 'pay@x.de', '5', 'USD', '4', '1,25', '2026-12-10', 'EZB Referenzkurs (Coin-Wert)', 5000, 250, '', '', 'adm']);
+  assert.deepEqual(pp, ['2026-12-10 13:00', 'p1', 'u2', 'p@x.de', 'Geldauszahlung', 'PayPal', 'PayPal', 'pay@x.de', '5', 'USD', '4', '1,25', '2026-12-10', 'EZB Referenzkurs (Coin-Wert)', 5000, '', '', '', 'adm']);
   const ltc = rowOf({ ...base, _id: 'l1', amount: -10000, fee: 0, method: 'litecoin', payoutDestination: 'ltc1qabc' });
   assert.deepEqual(ltc.slice(4, 10), ['Geldauszahlung', 'Krypto', 'Litecoin (LTC)', 'ltc1qabc', '10', 'USD']);
   assert.equal(csvCell(ltc[8]), '10');
@@ -264,11 +264,11 @@ test('summary: counts, money total and book value apart, exact cents', () => {
     { ...pay('b1', {}), method: 'book', amount: -6000 }, // 6 USD / 1.2 = 5.00, a payout in kind
   ];
   const sum = summarize(rows, { coinsPerUSD: 1000, rates });
-  assert.deepEqual(sum, { all: 5, money: 4, moneyCents: 449, books: 1, booksCents: 500, withoutEur: 0 });
+  assert.deepEqual(sum, { all: 5, money: 4, moneyCents: 449, books: 1, booksCents: 500, withoutEur: 0, feeCoins: 0, feeCents: 0 });
   const text = summaryLines(sum, { from: '2026-12-01', to: '2026-12-31' }).map((l) => l.slice(0, 2).join('='));
   assert.deepEqual(text, [
     'Zusammenfassung=', 'Zeitraum (Berlin)=2026-12-01 bis 2026-12-31', 'Anzahl Auszahlungen gesamt=5', 'Anzahl Geldauszahlungen=4',
-    'Summe Geldauszahlungen (EUR)=4,49', 'Anzahl Sachauszahlungen (Bücher)=1', 'Wert Sachauszahlungen (Bücher, EUR; nicht in der Geldsumme)=5,00',
+    'Summe Geldauszahlungen (EUR)=4,49', 'Anzahl Sachauszahlungen (Bücher)=1', 'Wert Sachauszahlungen (Bücher, EUR; nicht in der Geldsumme)=5,00', 'Einbehaltene Gebühren Krypto (Coins)=0', 'Einbehaltene Gebühren Krypto (EUR)=0,00',
   ]);
 });
 
@@ -307,4 +307,20 @@ test('summary: 0.1 + 0.2 style sums are exact (cents, no float drift)', () => {
   const sum = summarize(rows, { coinsPerUSD: 1000, rates: usdRates(1) });
   assert.equal(sum.moneyCents, 3);
   assert.equal(summaryLines(sum)[3][1], '0,03');
+});
+
+test('fees: only crypto fees are listed and summed (EUR); PayPal/bank fees are paid by the user and not listed', () => {
+  const { summarize: sumFees, summaryLines: linesFees } = require('../services/payouts/export');
+  const rates = new Map([['USD|2026-12-10', { rate: 1, day: '2026-12-10' }]]);
+  const ltc = { _id: 'f1', status: 'completed', method: 'litecoin', amount: -10000, fee: 300, userId: 'u', createdAt: new Date('2026-12-10T10:00:00Z'), metadata: { approvedAt: '2026-12-10T12:00:00.000Z', coinsPerUSD: 1000 } };
+  const pp = { ...ltc, _id: 'f2', method: 'paypal', fee: 250 };
+  const row = rowOf(ltc, { rates });
+  assert.equal(row[HEADER.indexOf('Gebühr (Coins)')], 300);
+  assert.equal(rowOf(pp, { rates })[HEADER.indexOf('Gebühr (Coins)')], '');
+  const sum = sumFees([ltc, pp], { coinsPerUSD: 1000, rates });
+  assert.equal(sum.feeCoins, 300);
+  // 10 coins = $10 = EUR 10 at rate 1; fee 300 of 10000 coins = 3 EUR
+  assert.equal(sum.feeCents, 30);
+  const text = linesFees(sum).map((l) => l.slice(0, 2).join('='));
+  assert.ok(text.includes('Einbehaltene Gebühren Krypto (EUR)=0,30'));
 });

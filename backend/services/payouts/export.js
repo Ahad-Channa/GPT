@@ -174,14 +174,24 @@ const eurText = (cents) => (cents / 100).toFixed(2).replace('.', ',');
 
 // Totals in whole cents (no float drift). Books are a payout in kind: counted and valued on their own, never inside the money total.
 // A row without a EUR value is in no total; it is counted so the totals are never silently incomplete.
+function isCrypto(tx) {
+  return tx.method === 'litecoin';
+}
+
 function summarize(transactions, { coinsPerUSD, rates } = {}) {
-  const sum = { all: transactions.length, money: 0, moneyCents: 0, books: 0, booksCents: 0, withoutEur: 0 };
+  const sum = { all: transactions.length, money: 0, moneyCents: 0, books: 0, booksCents: 0, withoutEur: 0, feeCoins: 0, feeCents: 0 };
   for (const tx of transactions) {
     const isBook = tx.method === 'book';
     const cents = eurCentsOf(tx, { coinsPerUSD, rates });
     if (isBook) sum.books += 1; else sum.money += 1;
-    if (cents === null) { sum.withoutEur += 1; continue; }
-    if (isBook) sum.booksCents += cents; else sum.moneyCents += cents;
+    if (cents === null) { sum.withoutEur += 1; } else if (isBook) sum.booksCents += cents; else sum.moneyCents += cents;
+    // Crypto fee: kept by TaskMint, converted to EUR with the same rate as the payout (fee / amount share).
+    const fee = Number(tx.fee) || 0;
+    const coins = Math.abs(Number(tx.amount) || 0);
+    if (isCrypto(tx) && fee > 0) {
+      sum.feeCoins += fee;
+      if (cents !== null && coins > 0) sum.feeCents += Math.round((cents * fee) / coins);
+    }
   }
   return sum;
 }
@@ -195,6 +205,8 @@ function summaryLines(sum, range) {
     ['Summe Geldauszahlungen (EUR)', eurText(sum.moneyCents)],
     ['Anzahl Sachauszahlungen (Bücher)', sum.books],
     ['Wert Sachauszahlungen (Bücher, EUR; nicht in der Geldsumme)', eurText(sum.booksCents)],
+    ['Einbehaltene Gebühren Krypto (Coins)', sum.feeCoins],
+    ['Einbehaltene Gebühren Krypto (EUR)', eurText(sum.feeCents)],
     ...(sum.withoutEur ? [['Zeilen ohne EUR-Betrag (in keiner Summe enthalten)', sum.withoutEur]] : []),
   ];
   // Same number of cells as a data row, so an import keeps a fixed column count.
@@ -220,7 +232,8 @@ function rowOf(tx, { order, coinsPerUSD, rates } = {}) {
     currency,
     ...eurCells(tx, value, currency, rates, eurCentsOf(tx, { coinsPerUSD, rates })),
     Math.abs(Number(tx.amount) || 0),
-    Number(tx.fee) || 0,
+    // Only crypto fees are kept by TaskMint. PayPal/bank/gift card fees are paid by the user through Tremendous, so no fee is listed.
+    isCrypto(tx) ? (Number(tx.fee) || 0) : '',
     p.orderId || '',
     tx.method === 'litecoin' ? (tx.metadata?.txid || '') : '',
     tx.metadata?.approvedBy || '',
