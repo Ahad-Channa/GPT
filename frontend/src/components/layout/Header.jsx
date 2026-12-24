@@ -906,22 +906,14 @@ const Header = ({ onChatToggle, chatOpen, fullWidth }) => {
             className="flex items-center cursor-pointer"
             style={{ border: 'none', background: 'transparent', padding: 0 }}
           >
-            <svg
-              width="161"
-              height="29"
-              viewBox="0 0 161 29"
+            <img
+              src={isDarkMode ? '/coins/logo final dark.svg' : '/coins/logo final.svg'}
+              alt="TaskMint"
               style={{ display: 'block' }}
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="object-contain"
-            >
-              <path fillRule="evenodd" clipRule="evenodd" d={LOGO_ICON_PATH} fill="#00A247"/>
-              <path fillRule="evenodd" clipRule="evenodd" d={LOGO_WORDMARK_PATH}
-              fill={isDarkMode ? "#FFFFFF" : "#262C33"}
+              className="h-[24px] sm:h-9 max-w-[130px] sm:max-w-[200px] object-contain"
             />
-          </svg>
-        </button>
-      </div>
+          </button>
+        </div>
 
       {/* Group 2: Main Links (Desktop) */}
       <div
