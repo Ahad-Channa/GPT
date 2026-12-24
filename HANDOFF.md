@@ -1935,3 +1935,12 @@ Ye section user ke liye hai. Harun ke liye German message upar wale section mein
 - Phase 5 test (Tremendous sandbox campaign ID Harun se ya aap ke sandbox account se).
 - Harun ke 4 sawalon ke jawab (Gebuhren summary mein? user mein email ya ID? Berlin ya UTC? Buch ki value kaise?). Har jawab ek chhoti tabdeeli hai.
 - Ye sab ho jaye to bata dein, main agla step karunga.
+
+## 24 Dec 2026 (evening) - status after the staging checks
+
+- **Staging is at `2d87228`** (user checked `git log --oneline -1` on the server). Checked by the user on staging: Admin Settings (Visa fee 0, Gift card fee 0, campaign ID saved, brand chips), Withdraw page (Visa under Gift cards, search, no doubled country), export CSV (`withdrawals_2026-12-01_2026-12-31.csv`).
+- **Export (2d7198d):** the "Gebühr (Coins)" column is filled only for Litecoin. PayPal, bank, gift card and Visa show no fee, because the user pays it through Tremendous. The summary has "Einbehaltene Gebühren Krypto (Coins)" and "(EUR)" (fee share of the payout's EUR value). Checked against the CSV: 150 coins of 2850 coins at EUR 2,67 = 0,14.
+- **Logo (a7290b4, 2d87228):** `frontend/public/coins/logo final.svg` replaced by the designer's file (`TaskMint_Header_Logo_Sharp.zip`, in the GPT folder, not committed). `logo final dark.svg` added. Main header (desktop) is now an image (dark file in dark mode) with `h-[24px] sm:h-9 max-w-[130px] sm:max-w-[200px]`; mobile header unchanged; offerwall header class changed the same way. Harun confirmed it was meant for the main header (screenshot).
+- **Automatic payout:** Harun tested with the TaskMint e-mail: a payout under $5 went through automatically and counted in the live counter. The earlier "left for the admin" was the Tremendous sandbox rule (e-mail delivery only to team members): the recipient e-mail was not a team member.
+- **Brand list:** Harun said the chips are fine ("ja das ist gut so"). No big text box.
+- **Still open:** book value (Sachprämie): option A coins and ECB rate (now), option B an admin purchase-price field per book (new work) - user to decide. Cookie list: final text not written; offerwall iframes not checked. Crypto provider (NOWPayments): docs could not be read (page needs JavaScript, official page 404 for the fetch tool); Harun was told the answer comes tonight; the user should paste the payout section or ask support (whitelist per key or wallet, 2FA per payout and bypass, LTC fee, required balance). Phase 5 step 5 (empty campaign ID default look) and the Harun reply for the logo / fees text.
