@@ -1974,3 +1974,10 @@ Effort estimate (the user's, for pricing; no price was said by Claude): about 35
 Full working spec (rules, proposal, open points, build plan, tests) is the Claude doc "Survey leaderboard: what Harun wants and how to build it" (https://claude.ai/artifact/T48UBYUNecdvsg1VUxxaPp).
 Still to confirm with Harun (each has a proposal in the doc): exact prize split of places 1-3 (35 / 20 / 10 % of the pool, places 4..N share 35 %), the stop for "dynamic" (last prize at least 100 coins, at most 50 places), Lootably, rounding.
 Security: Harun also pasted a nowpayments login with a password in Discord. It is NOT stored here and must not be used; Claude advised against logging into his account and asked that he changes the password and uses 2FA.
+
+## 25 Dec 2026 (night) - NOWPayments support answer, scope note, chargeback rule
+
+- Harun relayed the NOWPayments support answer: wallet whitelisting and IP whitelisting CAN be disabled for his account. So a fully automatic crypto payout via API is possible. Still needed on the server (live `.env` only, never in chat or repo): dashboard login and the 2FA secret for automatic code generation.
+- Harun says he paid 75 USD extra because some things were unclear before (scope: Tremendous + a crypto provider via API). The user checks the exact words and amounts on Discord. Nothing was agreed by Claude.
+- Open for the crypto build: which 4 coins, whether the user picks the coin, a per-payout cap, support confirmation in writing, a test account (no password in chat).
+- Survey leaderboard chargeback rule confirmed by Harun: it always applies the same way. A chargeback lowers the pool on the day it arrives, whatever month the survey was in, and removes points from that user (never below 0). No per-month special handling.
