@@ -2013,3 +2013,50 @@ Security: Harun also pasted a nowpayments login with a password in Discord. It i
 - **Tests:** new `backend/tests/phase67-crypto-withdrawal.test.js` (11), `frontend/tests/crypto-payouts.test.js` (6); two older source tests updated to the new rule (TXID for crypto; the client is used by `cryptoCoins.js` for the address check). Backend 827 tests, 823 pass, 4 fail = the 4 known failures; frontend 169 tests, 164 pass, 5 fail = the 5 known failures; `npm run build` ok.
 - **Deploy to check Phase 2 on staging (user):** `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend; cd ../frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`. Check: Admin > Settings > Crypto card (switch on, tick 3 coins, a 5th tick is refused); Wallet > Crypto shows the tiles; a wrong address is refused; a right test address creates a `pending` request and the coins leave the wallet; Admin > Withdrawals shows the coin and needs a TXID to approve; switch off = the old Litecoin tile as before.
 - **Next (only after the user's OK): Phase 3** = send through NOWPayments (automatic under the admin limit and daily cap, manual approval above, same send function), status, TXID from the provider.
+
+## 26 Dec 2026 - WHERE WE STOPPED (start here on "read handoff"; written after Phase 2 of the crypto payout)
+
+**Branches:** code on `merge-main-test` (latest `ac07ce4`), this file on `delivery-postback-clean`. Staging was last deployed before `1cabd20` (book tracking column) and `ac07ce4` (crypto Phase 2): **both still need the staging deploy** (command is in the Phase 2 section above). Never push to `main` without the user's explicit go-ahead.
+**Test baselines now:** backend 827 tests / 823 pass / 4 known failures (admin form USD fields, reward calculation "untouched" check, offerwall provider-name, frontend direct-offer start); frontend 169 / 164 / 5 known (Add Goal x3, logo paths, locale registry); `npm run build` ok.
+
+### Status of every thread
+| Thread | State |
+|---|---|
+| Finanzamt export (CSV, EUR, TXID, summary, books, campaign id) | Done and checked on staging, phases 1-6 (see the sections above). |
+| Crypto payout via NOWPayments, 4 coins | Phase 1 (API client, 2FA code, status mapping) DONE `ff12eb2`. Phase 2 (coin list in admin, coin tiles, request saved pending) DONE `ac07ce4`, switch OFF by default. **Phase 3 and 4 NOT started.** |
+| Survey leaderboard ("Umfragen") | Requirements in the section of 25 Dec and in the Claude Doc. NOT built, NOT agreed with Harun. Three questions still open (prize split, winners rule, Lootably). |
+| Harun's new asks of 25 Dec | PDF version of the export (new work, nothing agreed, the user decides); Tremendous fees: Harun says users may pay the fee twice (our admin fee plus the Tremendous recipient fee). **Not checked in code yet.** |
+| Export questions to Harun (fees in summary, user column, time zone, book value) | Still open. |
+| Price / scope discussion with Harun | Open and heated; amounts are only in Discord (none in this file). The user checks the exact words of the earlier agreement on Discord (was an automatic crypto provider in the paid scope?). Facts from this file: scope line "automatic below an admin-set amount, manual above, unique transaction id, plus a crypto provider"; "Litecoin only" was Claude's assumption, Harun wrote "maybe only Litecoin, at most 4 coins"; Harun says he paid extra because things were unclear. |
+
+### Crypto payout: decisions so far
+- User picks one of max 4 coins (like gift cards); start Litecoin; more than 4 = extra work (a hard cap of 4 is in the code). Harun asked for 8: **nothing was agreed**; technically it is one list entry per coin plus a test per coin, USDT counts per network, coins with a memo/tag are extra.
+- **Automatic below an admin limit, manual approval above, daily cap per user, flagged users manual** (same as Tremendous). One send function for both ways (Phase 3).
+- NOWPayments support (via Harun): wallet whitelist can be switched off in the menu; IP whitelist needs a mail to `whitelist@nowpayments.io` from the registration e-mail (2 working days). **Recommended instead: put the live server IP in Settings > Whitelist > Whitelist IPs (instant, safer).** 2FA: Harun uses Google Authenticator; the server needs the **setup key** (not only the QR code) to make the codes. Honest risk to tell Harun: with automatic sending, login + 2FA secret sit on the server, so keep only the needed balance in NOWPayments and start with a low automatic limit.
+- Needed from Harun before Phase 4 (real test): the coins (start Litecoin), live/staging server IP in "Whitelist IPs", wallet whitelist off, setup key, funded balance, written support confirmation. Login and keys go ONLY into the server `.env` (`NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_EMAIL`, `NOWPAYMENTS_PASSWORD`, `NOWPAYMENTS_2FA_SECRET`), never into chat, repo or this file. The login pasted in Discord on 24 Dec was NOT used and must not be.
+- Phase 3 will: send on request when under the limit / on admin approve above it, state machine like Tremendous (sending / sent / failed / unknown), never a blind second payout after FAILED or a timeout, TXID from the provider, `paidAt` once. Phase 4: export + admin display + a real tiny payout per coin + go-live list.
+- Time estimate given to the user: Phase 3 about 5-6 h, Phase 4 about 4-5 h plus waiting for Harun; not one day.
+
+### How to talk to Harun (rules the user set)
+- German, informal "du", short, copy-paste block, **no greeting**, first line `Written for: Harun (German, informal "du").`; the user reads Roman Urdu, so explanations to the user are in Roman Urdu and German appears only inside the draft.
+- **Only repeat what was actually agreed.** Anything beyond it (8 coins, PDF, survey leaderboard, new design) is "extra, we talk about it separately", never a soft yes. Questions and facts are fine; offers, prices and promises are the user's alone. (Claude's draft once sounded like a yes to 8 coins; the user was angry; saved as a memory rule.)
+- Technical work always goes in phases so each one can be tested; same way as Tremendous and the export. The user told Harun this.
+- Do not say something is on the test site before the user has deployed it. Harun's passwords or keys in chat are never stored or used.
+
+### Open points for the next session (in this order)
+1. User deploys `1cabd20` + `ac07ce4` on staging and runs the Phase 2 check list; tells the result.
+2. User's OK for Phase 3 (then Phase 4 with Harun's NOWPayments setup).
+3. Check the Tremendous double-fee question in code (`services/payouts/withdrawal.js` fee vs. what Tremendous charges the recipient) before answering Harun.
+4. Harun's answers to the 4 export questions; PDF export decision (user).
+5. Survey leaderboard: only if the user and Harun agree scope and price; send the 3 open questions first.
+6. Older open items: nginx/Cloudflare output from the user, book value option A/B, cookie list, Phase 5 "empty campaign ID" test, the user deletes the downloaded `withdrawals_*.csv` in the repo root.
+
+### Never commit (untracked in `GPT-main`)
+`TaskMint_CashSpin.zip`, `TaskMint_PackOpening_Step2.zip`, `TaskMint_SmallerPack_Fix_v9.2.zip`, `TaskMint_Header_Logo_Sharp.zip`, `Aufzeichnung 2026-12-15 152240.mp4`, `withdrawals_*.csv`.
+
+### ROMAN URDU SUMMARY (aaj ka, 25-26 Dec)
+- **Crypto kaam 4 phases mein hai.** Phase 1 (NOWPayments se connection) aur Phase 2 (admin mein coins ki list max 4, user ka coin chunna, address daal kar `pending` request) ho chuke hain. Phase 3 (asli bhejna: hadd se neeche automatic, oopar admin approve) aur Phase 4 (export, asli chhota test) baqi hain. Switch shuru mein OFF hai, to purana Litecoin waise hi chalta hai.
+- **Staging deploy baqi hai** (`1cabd20` aur `ac07ce4`). Command Phase 2 wale section mein hai.
+- **Harun ko sirf wahi likhna jo agree hua hai.** 8 coins, PDF, survey leaderboard sab "extra, alag se baat" hain. Kisi draft mein narm "haan" nahi.
+- **NOWPayments:** IP whitelist band karne ke bajaye server ka IP daalna behtar hai. 2FA ke liye Harun ko setup key chahiye. Password sirf server ki `.env` mein, kabhi chat mein nahi. Balance sirf zaroorat jitna rakhein.
+- **Abhi ka pehla kaam:** deploy karke Phase 2 check karein, phir mujhe Phase 3 ka OK dein.
