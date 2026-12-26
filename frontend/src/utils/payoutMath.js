@@ -23,3 +23,16 @@ export function minCoinsFor(option, { coinsPerUSD, feePercent, minUSD = 1 }) {
     : Math.max(minUSD, ceilCents(option.range.min / option.rate));
   return Math.ceil((Math.ceil(usd * coinsPerUSD) * 100) / (100 - feePercent));
 }
+
+// Crypto coin request. Same sums as backend/services/payouts/cryptoCoins.js (quoteCrypto), which decides.
+// The minimum counts on the requested coins; the fee is taken out of them.
+export function cryptoBreakdown(coin, coins, { coinsPerUSD }) {
+  if (!Number.isInteger(coins) || coins <= 0 || !(coinsPerUSD > 0)) return null;
+  const fee = Math.ceil((coins * coin.feePercent) / 100);
+  const net = coins - fee;
+  return { total: coins, fee, net, usd: net / coinsPerUSD, ok: net > 0 && coins >= minCoinsForCrypto(coin, { coinsPerUSD }) };
+}
+
+export function minCoinsForCrypto(coin, { coinsPerUSD }) {
+  return Math.ceil(coin.minUSD * coinsPerUSD);
+}

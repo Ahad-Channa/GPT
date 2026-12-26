@@ -101,7 +101,7 @@ function selectRows(transactions, range) {
     .map(({ tx }) => tx);
 }
 
-const METHOD_LABEL = { litecoin: 'Krypto', paypal: 'PayPal', giftcard: 'Gutschein', visa: 'Gutschein', bank: 'Bank', book: 'Buch' };
+const METHOD_LABEL = { litecoin: 'Krypto', crypto: 'Krypto', paypal: 'PayPal', giftcard: 'Gutschein', visa: 'Gutschein', bank: 'Bank', book: 'Buch' };
 
 const HEADER = [
   'Auszahlungsdatum (Berlin)', 'Auszahlungs-ID', 'Nutzer-ID', 'Nutzer-E-Mail', 'Art', 'Methode', 'Anbieter / Produkt',
@@ -115,6 +115,10 @@ function providerOf(tx, order) {
   switch (tx.method) {
     case 'book': return bookTitleOf(tx, order);
     case 'litecoin': return 'Litecoin (LTC)';
+    case 'crypto': {
+      const c = tx.metadata?.crypto || {};
+      return c.label ? `${c.label}${c.symbol ? ` (${c.symbol})` : ''}` : 'Krypto';
+    }
     case 'paypal': return 'PayPal';
     default: return t.productName || tx.metadata?.brand || '';
   }
@@ -175,7 +179,7 @@ const eurText = (cents) => (cents / 100).toFixed(2).replace('.', ',');
 // Totals in whole cents (no float drift). Books are a payout in kind: counted and valued on their own, never inside the money total.
 // A row without a EUR value is in no total; it is counted so the totals are never silently incomplete.
 function isCrypto(tx) {
-  return tx.method === 'litecoin';
+  return tx.method === 'litecoin' || tx.method === 'crypto';
 }
 
 function summarize(transactions, { coinsPerUSD, rates } = {}) {
@@ -248,7 +252,7 @@ function rowOf(tx, { order, coinsPerUSD, rates } = {}) {
     // Only crypto fees are kept by TaskMint. PayPal/bank/gift card fees are paid by the user through Tremendous, so no fee is listed.
     isCrypto(tx) ? (Number(tx.fee) || 0) : '',
     p.orderId || '',
-    tx.method === 'litecoin' ? (tx.metadata?.txid || '') : '',
+    isCrypto(tx) ? (tx.metadata?.txid || '') : '',
     tx.metadata?.approvedBy || '',
     // Books only: the tracking number the admin saved on the book order.
     isBook ? (order?.trackingNumber || '') : '',

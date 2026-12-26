@@ -119,13 +119,13 @@ test('paidAt: saved once when a payout completes, never for pending, failed or u
   assert.equal(tx.metadata.paidAt, '2026-12-01T00:00:00.000Z', 'an existing date is kept');
 });
 
-test('manual approve saves paidAt and demands a Litecoin TXID before anything is claimed', () => {
+test('manual approve saves paidAt and demands a TXID for a crypto payout before anything is claimed', () => {
   const source = fs.readFileSync(path.join(__dirname, '../routes/admin.js'), 'utf8');
   const approve = source.slice(source.indexOf("router.put('/withdrawals/:id/approve'"), source.indexOf("router.put('/withdrawals/:id/reject'"));
-  assert.ok(approve.indexOf("tx.method === 'litecoin'") > 0);
+  assert.ok(approve.indexOf("tx.method === 'litecoin' || tx.method === 'crypto'") > 0); // Litecoin and the other coins
   assert.ok(approve.indexOf('TXID') > 0 && approve.indexOf('TXID') < approve.indexOf('claimAdminAction'), 'TXID check comes first');
   assert.match(approve, /paidAt: paidAtNow/);
-  assert.match(approve, /\.\.\.\(tx\.method === 'litecoin' && \{ txid \}\)/);
+  assert.match(approve, /\.\.\.\(isCryptoPayout && \{ txid \}\)/);
 });
 
 test('a delivered book order saves the payout date once', () => {

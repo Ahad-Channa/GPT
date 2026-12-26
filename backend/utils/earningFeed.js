@@ -53,7 +53,8 @@ function scrubTransaction(tx) {
 function sanitizePublicWithdrawal(tx) {
   const doc = tx._doc || tx;
   const method = doc.method || null;
-  const brand = String(doc.metadata?.brand || '').trim();
+  // A crypto withdrawal shows its coin name where a gift card shows its brand. The address is never sent.
+  const brand = String((method === 'crypto' ? doc.metadata?.crypto?.label : doc.metadata?.brand) || '').trim();
   const bookTitle = method === 'book' ? String(doc.payoutDestination || '').trim() : '';
   const { payoutDestination, fee, balanceAfter, ...rest } = doc;
   return {

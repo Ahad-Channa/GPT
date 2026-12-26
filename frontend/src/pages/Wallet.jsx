@@ -280,6 +280,7 @@ const Wallet = () => {
   const { isDarkMode } = useTheme();
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [filterType, setFilterType] = useState(null);
+  const [cryptoOptions, setCryptoOptions] = useState(null);
   const [settings, setSettings] = useState(DEFAULT_WALLET_SETTINGS);
   const [txRefresh, setTxRefresh] = useState(0);
   const [settingsLoad, setSettingsLoad] = useState(false);
@@ -311,6 +312,24 @@ const Wallet = () => {
       }
     };
     if (currentUser) fetchSettings();
+  }, [currentUser]);
+
+  // Crypto coins the admin switched on (null = off: the single Litecoin tile stays).
+  useEffect(() => {
+    const fetchCryptoOptions = async () => {
+      try {
+        const token = await currentUser.getIdToken();
+        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/wallet/crypto-options`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json();
+        setCryptoOptions(data.success && data.enabled && data.coins?.length ? data : null);
+      } catch (err) {
+        console.error('Failed to load crypto options:', err);
+        setCryptoOptions(null);
+      }
+    };
+    if (currentUser) fetchCryptoOptions();
   }, [currentUser]);
 
   useEffect(() => {
@@ -562,6 +581,7 @@ const Wallet = () => {
               <PayoutOptions
                 payout={payout}
                 litecoin={settings.withdrawalMethods?.some((m) => m.id === 'litecoin')}
+                crypto={cryptoOptions}
                 books={booksVisible ? books : []}
                 balance={balance}
                 onBookOrdered={(book, newBalance, order) => {

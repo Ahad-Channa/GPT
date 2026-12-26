@@ -268,7 +268,7 @@ test('minimum amount per coin', async () => {
   await assert.rejects(() => make(json({ success: true, result: 'x' })).getMinAmount('ltc'), NowPaymentsError);
 });
 
-test('Phase 1 only: nothing calls the client yet, and no secret is written into the source', () => {
+test('only the coin service uses the client (address check), and no secret is written into the source', () => {
   const root = path.join(__dirname, '..');
   const source = fs.readFileSync(path.join(root, 'services/payouts/nowpaymentsClient.js'), 'utf8');
   assert.ok(!/console\.(log|error|warn)/.test(source), 'the client never logs');
@@ -282,5 +282,6 @@ test('Phase 1 only: nothing calls the client yet, and no secret is written into 
         && fs.readFileSync(full, 'utf8').includes('nowpaymentsClient')) users.push(full);
     }
   }(root));
-  assert.deepEqual(users, []);
+  // Phase 2 added the address check in cryptoCoins.js; sending a payout (Phase 3) is not wired anywhere yet.
+  assert.deepEqual(users.map((file) => path.relative(root, file).split(path.sep).join('/')), ['services/payouts/cryptoCoins.js']);
 });

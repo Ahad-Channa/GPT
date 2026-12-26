@@ -257,8 +257,11 @@ export const getWithdrawalFeedDisplay = (tx = {}) => {
   const method = clean(tx.method).toLowerCase();
   const meta = tx.metadata || {};
   const brand = clean(meta.brand);
+  // A crypto withdrawal arrives with its coin name in the brand field (the server sends the name, never the address).
   const label = method === 'giftcard'
     ? (brand || WITHDRAWAL_METHOD_LABELS.giftcard)
+    : method === 'crypto'
+    ? (brand || 'Crypto')
     : (WITHDRAWAL_METHOD_LABELS[method] || (method ? method.charAt(0).toUpperCase() + method.slice(1) : 'Withdrawal'));
   const bookTitle = method === 'book' ? clean(meta.bookTitle) : '';
   return { label, bookTitle };

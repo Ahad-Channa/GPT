@@ -3,13 +3,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { FiX, FiAlertCircle, FiLoader, FiBook } from 'react-icons/fi';
-import { FaPaypal, FaUniversity, FaCreditCard, FaGift } from 'react-icons/fa';
-import { SiLitecoin } from 'react-icons/si';
+import { FaPaypal, FaUniversity, FaCreditCard, FaGift, FaCoins } from 'react-icons/fa';
+import { SiLitecoin, SiBitcoin, SiEthereum, SiTether, SiDogecoin } from 'react-icons/si';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { formatCoins } from '../../config/platform';
-import { payoutBreakdown, minCoinsFor } from '../../utils/payoutMath';
+import { payoutBreakdown, minCoinsFor, cryptoBreakdown, minCoinsForCrypto } from '../../utils/payoutMath';
 import { BookOrderFlow } from './MyBooksSection';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -17,11 +17,18 @@ const HEADING = { fontFamily: '"Bricolage Grotesque", sans-serif' };
 const BODY = { fontFamily: '"Poppins", sans-serif' };
 const ICONS = { book: FiBook, paypal: FaPaypal, bank: FaUniversity, visa: FaCreditCard, giftcard: FaGift, litecoin: SiLitecoin };
 const ICON_COLORS = { paypal: '#00457C', bank: '#24324D', visa: '#1A1F71', giftcard: '#7C3AED', litecoin: '#345D9D' };
+// One icon per crypto coin (ids as in backend/services/payouts/cryptoCoins.js).
+const COIN_ICONS = { ltc: SiLitecoin, btc: SiBitcoin, eth: SiEthereum, usdttrc20: SiTether, doge: SiDogecoin, trx: FaCoins };
+const COIN_COLORS = { ltc: '#345D9D', btc: '#F7931A', eth: '#627EEA', usdttrc20: '#26A17B', doge: '#C2A633', trx: '#E50914' };
 
 const money = (value, currency) => `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${currency}`;
 
 const OptionIcon = ({ option }) => {
   const [broken, setBroken] = useState(false);
+  if (option.kind === 'crypto') {
+    const CoinIcon = COIN_ICONS[option.coin.id] || FaCoins;
+    return <CoinIcon size={34} style={{ color: COIN_COLORS[option.coin.id] }} />;
+  }
   const Icon = ICONS[option.kind] || FaGift;
   if (option.image && !broken) {
     return <img src={option.image} alt="" onError={() => setBroken(true)} className="max-w-full max-h-full object-contain" />;
@@ -217,26 +224,188 @@ const PayoutModal = ({ option, payout, balance, onClose, onSuccess }) => {
   );
 };
 
+// A crypto coin the admin switched on: coin amount in platform coins and the user's wallet address.
+// The server checks the coin, the address, the minimum and the fee again; nothing is sent from here.
+const CryptoPayoutModal = ({ coin, crypto, balance, onClose, onSuccess }) => {
+  const { t } = useTranslation();
+  const { currentUser } = useAuth();
+  const { isDarkMode } = useTheme();
+  const [step, setStep] = useState(1); // 1 = details, 2 = confirm, 3 = done
+  const [coins, setCoins] = useState('');
+  const [address, setAddress] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const rules = { coinsPerUSD: crypto.coinsPerUSD };
+  const q = cryptoBreakdown(coin, Number(coins), rules);
+  const minCoins = minCoinsForCrypto(coin, rules);
+  const addressOk = address.trim().length >= 20;
+  const enough = q ? q.total <= balance : true;
+  const ready = Boolean(q?.ok) && enough && addressOk;
+
+  const text = isDarkMode ? 'text-white' : 'text-black';
+  const soft = isDarkMode ? 'bg-[rgba(23,26,29,1)]' : 'bg-[#F8F5EF]';
+  const pill = `w-full h-[58px] rounded-full px-6 border-none outline-none ${isDarkMode ? 'bg-[rgba(34,39,48,1)] text-white placeholder:text-white/40' : 'bg-[#EFEFEF] text-black placeholder:text-black/50'}`;
+  const button = 'w-full h-[55px] rounded-[30px] border-none bg-[#24324D] text-white font-medium text-[16px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2';
+  const usd = (value) => `$${Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const row = (label, content) => (
+    <div className="flex justify-between items-center gap-3 px-3.5 py-2">
+      <span className={`text-[14px] font-medium ${text}`} style={BODY}>{label}</span>
+      <span className={`text-[15px] font-bold text-right break-all ${text}`} style={BODY}>{content}</span>
+    </div>
+  );
+
+  const submit = async () => {
+    setSubmitting(true);
+    setError('');
+    try {
+      const token = await currentUser.getIdToken();
+      const res = await fetch(`${API}/wallet/withdraw`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coin: coin.id, amount: Number(coins), payoutDestination: address.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setError(data.error || t('withdraw.poFailed', 'Withdrawal failed. Please try again.'));
+        setSubmitting(false);
+        return;
+      }
+      setStep(3);
+      onSuccess(data.newBalance);
+      toast.success(t('withdrawal.submittedSuccess', { amount: formatCoins(q.total), defaultValue: `Withdrawal of ${formatCoins(q.total)} submitted!` }));
+    } catch {
+      setError(t('withdraw.poFailed', 'Withdrawal failed. Please try again.'));
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 overflow-y-auto"
+      style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}
+      onClick={(e) => { if (e.target === e.currentTarget && !submitting) onClose(); }}
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
+        className={`relative w-full max-w-[626px] my-auto rounded-[30px] p-[10px] flex flex-col gap-3 shadow-2xl ${isDarkMode ? 'bg-black' : 'bg-white'}`}
+      >
+        <div className={`relative rounded-[20px] p-4 sm:p-5 ${soft}`}>
+          <button type="button" onClick={onClose} title={t('withdraw.poClose', 'Close')} className={`absolute top-4 right-4 w-[24px] h-[24px] rounded-full border-none flex items-center justify-center cursor-pointer ${isDarkMode ? 'bg-white text-black' : 'bg-black text-white'}`}>
+            <FiX size={13} strokeWidth={2.5} />
+          </button>
+          <h2 className={`text-[23px] sm:text-[30px] font-bold m-0 pr-8 ${text}`} style={HEADING}>{coin.label}</h2>
+        </div>
+
+        {step === 1 && (
+          <div className="flex flex-col gap-3 px-1 pb-1">
+            <div className="flex flex-col gap-2">
+              <label className={`text-[16px] font-medium ${text}`} style={BODY}>{t('withdraw.enterAmount', 'Enter amount')} ({t('withdraw.coins', 'Coins')})</label>
+              <input type="number" step="1" min="0" value={coins} onChange={(e) => { setCoins(e.target.value); setError(''); }} placeholder={formatCoins(minCoins)} className={pill} />
+              <span className={`text-[12px] px-2 ${isDarkMode ? 'text-white/60' : 'text-black/50'}`} style={BODY}>
+                {t('withdraw.poCryptoMin', { coins: formatCoins(minCoins), defaultValue: 'At least {{coins}} coins' })}
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <label className={`text-[16px] font-medium ${text}`} style={BODY}>{t('withdraw.poCryptoAddress', { coin: coin.label, defaultValue: '{{coin}} wallet address' })}</label>
+              <input type="text" value={address} onChange={(e) => { setAddress(e.target.value); setError(''); }} maxLength={128} autoComplete="off" spellCheck={false} className={pill} />
+              <p className="text-[11px] sm:text-[12px] text-[#E50914] font-medium m-0 px-2" style={BODY}>
+                {t('withdraw.poCryptoAddressNote', 'Please check the address carefully. A sent payout cannot be undone or refunded.')}
+              </p>
+            </div>
+
+            {coin.feePercent > 0 && (
+              <p className={`text-[12px] font-medium m-0 px-2 ${isDarkMode ? 'text-white/70' : 'text-black/60'}`} style={BODY}>
+                {t('withdraw.poFeeNote', { percent: coin.feePercent, defaultValue: '{{percent}}% fee' })}
+              </p>
+            )}
+
+            {q && (
+              <div className={`rounded-[16px] py-2 ${soft}`}>
+                {row(t('withdraw.poCryptoValue', 'Value of your payout'), usd(q.usd))}
+                {q.fee > 0 && row(t('withdraw.poFee', 'Fee'), `${formatCoins(q.fee)} (${coin.feePercent}%)`)}
+                {row(t('withdraw.totalDeducted', 'Total Deducted From Balance'), formatCoins(q.total))}
+              </div>
+            )}
+            {q && !enough && (
+              <p className="text-red-500 text-xs m-0 px-2" style={BODY}>{t('withdraw.insufficientBalance', { needed: formatCoins(q.total), defaultValue: `Insufficient balance (need ${formatCoins(q.total)} including fee)` })}</p>
+            )}
+
+            <button type="button" disabled={!ready} onClick={() => setStep(2)} className={button} style={BODY}>
+              {t('withdraw.reviewWithdrawal', 'Review Withdrawal')}
+            </button>
+          </div>
+        )}
+
+        {step === 2 && q && (
+          <div className="flex flex-col gap-3 px-1 pb-1">
+            <div className={`rounded-[16px] py-2 ${soft}`}>
+              {row(t('withdraw.poCryptoValue', 'Value of your payout'), usd(q.usd))}
+              {row(t('withdraw.poCryptoAddress', { coin: coin.label, defaultValue: '{{coin}} wallet address' }), address.trim())}
+              {q.fee > 0 && row(t('withdraw.poFee', 'Fee'), `${formatCoins(q.fee)} (${coin.feePercent}%)`)}
+              {row(t('withdraw.totalDeducted', 'Total Deducted From Balance'), formatCoins(q.total))}
+            </div>
+            <p className="text-[12px] text-[#E50914] font-medium m-0 px-2" style={BODY}>
+              {t('withdraw.poCryptoAddressNote', 'Please check the address carefully. A sent payout cannot be undone or refunded.')}
+            </p>
+            {error && (
+              <div className="flex items-start gap-2 p-2.5 rounded-xl bg-red-50 border border-red-200">
+                <FiAlertCircle className="text-red-500 text-sm mt-0.5 shrink-0" />
+                <p className="text-red-600 text-xs m-0">{error}</p>
+              </div>
+            )}
+            <button type="button" disabled={submitting} onClick={submit} className={button} style={BODY}>
+              {submitting && <FiLoader className="animate-spin" />}
+              {t('withdraw.modalTitleStep3Confirm', 'Confirm Withdrawal')}
+            </button>
+            <button type="button" disabled={submitting} onClick={() => { setStep(1); setError(''); }} className={`bg-transparent border-none cursor-pointer text-[14px] ${text}`} style={BODY}>
+              {t('withdraw.poBack', 'Back')}
+            </button>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="flex flex-col gap-3 px-3 pb-2 text-center">
+            <p className={`text-[16px] m-0 py-4 ${text}`} style={BODY}>
+              {t('withdraw.poCryptoPending', 'Your request was received and will be checked. The coins are sent to your wallet address once it is approved.')}
+            </p>
+            <button type="button" onClick={onClose} className={button} style={BODY}>{t('withdraw.poClose', 'Close')}</button>
+          </div>
+        )}
+      </motion.div>
+    </div>
+  );
+};
+
 const BACKEND = API.replace(/\/api\/?$/, '');
 const coverUrl = (url) => (!url || url.startsWith('data:') || url.startsWith('http') ? url : `${BACKEND}${url}`);
 
-const PayoutOptions = ({ payout, litecoin, books = [], balance, onLitecoin, onSuccess, onBookOrdered }) => {
+const PayoutOptions = ({ payout, litecoin, crypto, books = [], balance, onLitecoin, onSuccess, onBookOrdered }) => {
   const { t } = useTranslation();
   const { isDarkMode } = useTheme();
   const [selected, setSelected] = useState(null);
   const [bookId, setBookId] = useState(null);
+  const [cryptoCoin, setCryptoCoin] = useState(null);
   const book = books.find((b) => b._id === bookId);
 
   const payTiles = [
     ...payout.options.filter((o) => o.kind !== 'giftcard' && o.kind !== 'visa').map((o) => ({ ...o, title: titleOf(o) })),
   ];
-  const cryptoTiles = litecoin ? [{ id: 'litecoin', kind: 'litecoin', title: 'Litecoin' }] : [];
+  // Crypto switched on in the admin: one tile per coin (max 4). Otherwise the single Litecoin tile as before.
+  const cryptoTiles = crypto?.coins?.length
+    ? crypto.coins.map((c) => ({ id: `coin-${c.id}`, kind: 'crypto', coin: c, title: c.label }))
+    : (litecoin ? [{ id: 'litecoin', kind: 'litecoin', title: 'Litecoin' }] : []);
   // Virtual Visa has no fee at Tremendous, so it sits with the gift cards (no cash-out feel).
   const giftTiles = payout.options.filter((o) => o.kind === 'giftcard' || o.kind === 'visa').map((o) => ({ ...o, title: titleOf(o) }));
   const bookTiles = books.map((b) => ({ id: `book-${b._id}`, kind: 'book', title: b.title, image: coverUrl(b.coverImage), bookId: b._id }));
 
   const open = (tile) => {
     if (tile.kind === 'litecoin') onLitecoin();
+    else if (tile.kind === 'crypto') setCryptoCoin(tile.coin);
     else if (tile.kind === 'book') setBookId(tile.bookId);
     else setSelected(tile);
   };
@@ -248,7 +417,7 @@ const PayoutOptions = ({ payout, litecoin, books = [], balance, onLitecoin, onSu
       <h3 className={`text-[18px] sm:text-[20px] font-bold m-0 mb-3 ${isDarkMode ? 'text-white' : 'text-[#0E0F0C]'}`} style={HEADING}>{label}</h3>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
         {list.map((tile) => {
-          const fee = payout.fees[tile.kind] ?? 0;
+          const fee = tile.kind === 'crypto' ? tile.coin.feePercent : (payout.fees[tile.kind] ?? 0);
           return (
             <button
               key={tile.id}
@@ -299,6 +468,10 @@ const PayoutOptions = ({ payout, litecoin, books = [], balance, onLitecoin, onSu
 
       {book && (
         <BookOrderFlow book={book} balance={balance} onClose={() => setBookId(null)} onOrdered={onBookOrdered} />
+      )}
+
+      {cryptoCoin && crypto && (
+        <CryptoPayoutModal coin={cryptoCoin} crypto={crypto} balance={balance} onClose={() => setCryptoCoin(null)} onSuccess={onSuccess} />
       )}
 
       {selected && (

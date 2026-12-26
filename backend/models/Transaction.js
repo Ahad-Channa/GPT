@@ -84,7 +84,7 @@ const transactionSchema = new mongoose.Schema(
     // Withdrawal-specific fields
     method: {
       type: String,
-      enum: ['litecoin', 'paypal', 'giftcard', 'bank', 'visa', 'book', null],
+      enum: ['litecoin', 'crypto', 'paypal', 'giftcard', 'bank', 'visa', 'book', null],
       default: null,
     },
     // Address/account for withdrawal payout

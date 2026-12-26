@@ -24,6 +24,7 @@ const {
 } = require('../utils/earningTypes');
 const { sortOfferwallProviders } = require('../utils/offerwallOrder');
 const { createTremendousWithdrawal, payoutOptions, payoutConfig, WithdrawalError } = require('../services/payouts/withdrawal');
+const { createCryptoWithdrawal, cryptoOptions } = require('../services/payouts/cryptoCoins');
 
 /* ─────────────────────────────────────────────────────────────────
    UTILITY: Fetch live USD rates via CoinGecko (free, no key needed)
@@ -363,6 +364,20 @@ router.get('/payout-options', verifyToken, async (req, res) => {
 });
 
 /* ─────────────────────────────────────────────────────────────────
+   GET /api/wallet/crypto-options
+   Coins the admin switched on (max 4) with their minimum and fee. Off = { enabled: false }.
+───────────────────────────────────────────────────────────────── */
+router.get('/crypto-options', verifyToken, async (req, res) => {
+  try {
+    const settings = await Settings.getSingleton();
+    res.status(200).json({ success: true, ...cryptoOptions(settings) });
+  } catch (error) {
+    console.error('[/api/wallet/crypto-options] Error:', error.message);
+    res.status(500).json({ success: false, error: 'Crypto options are not available right now' });
+  }
+});
+
+/* ─────────────────────────────────────────────────────────────────
    POST /api/wallet/withdraw
    Body: { method, amount (in coins), payoutDestination }
    
@@ -383,6 +398,28 @@ router.post('/withdraw', verifyToken, fraudCheck('withdrawal', 'full'), async (r
     const withdrawUser = await User.findOne({ firebaseUid: req.user.uid });
     if (withdrawUser && withdrawUser.fraudStatus === 'blocked') {
       return res.status(403).json({ success: false, error: 'Your account has been flagged for suspicious activity. Please contact support.' });
+    }
+
+    // --- Crypto coin (switch in Admin > Settings): the browser names the coin, the server checks everything else ---
+    if (req.body.coin) {
+      if (!withdrawUser) return res.status(404).json({ success: false, error: 'User not found' });
+      const settings = await Settings.getSingleton();
+      const { transaction, user } = await createCryptoWithdrawal({ settings, user: withdrawUser, body: req.body });
+      broadcastNewEarning({ transaction, user });
+      await notify(user._id, 'withdrawal_submitted', 'Withdrawal Pending', `Your payout of ${Math.abs(transaction.amount)} coins is pending.`, { txId: transaction._id });
+      return res.status(200).json({
+        success: true,
+        message: 'Withdrawal request submitted',
+        transaction: {
+          _id: transaction._id,
+          amount: Math.abs(transaction.amount),
+          fee: transaction.fee,
+          method: transaction.method,
+          payoutDestination: transaction.payoutDestination,
+          status: 'pending',
+        },
+        newBalance: user.walletBalance,
+      });
     }
 
     // --- Tremendous option: the browser names the product, the server checks everything else ---

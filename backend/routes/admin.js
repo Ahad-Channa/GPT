@@ -34,6 +34,7 @@ const { parseRange, toCsv, selectRows, ratesNeeded, MAX_DAYS } = require('../ser
 const BookOrder = require('../models/BookOrder');
 const EXPORT_MAX_ROWS = 20000;
 const { payoutConfig } = require('../services/payouts/withdrawal');
+const { cryptoConfig, COIN_CATALOG, MAX_ENABLED_COINS } = require('../services/payouts/cryptoCoins');
 const { normalizeCampaignId } = require('../services/payouts/tremendousClient');
 const { buildChargebackNotification } = require('../services/notifications/offerRewardMessage');
 const { notifyAdmins } = require('../utils/adminNotify');
@@ -1137,10 +1138,11 @@ router.put('/withdrawals/:id/approve', requirePermission('manage_withdrawals'), 
     if (!tx) return res.status(404).json({ success: false, error: 'Withdrawal not found' });
     if (tx.transactionType !== 'withdrawal') return res.status(400).json({ success: false, error: 'Not a withdrawal transaction' });
     if (tx.status !== 'pending') return res.status(400).json({ success: false, error: `Cannot approve a ${tx.status} withdrawal` });
-    // A Litecoin payout is proven by its blockchain transaction id: required before anything is claimed.
+    // A crypto payout (Litecoin or another coin) is proven by its blockchain transaction id: required before anything is claimed.
+    const isCryptoPayout = tx.method === 'litecoin' || tx.method === 'crypto';
     const txid = typeof req.body.txid === 'string' ? req.body.txid.trim() : '';
-    if (tx.method === 'litecoin' && !/^[A-Za-z0-9]{20,128}$/.test(txid)) {
-      return res.status(400).json({ success: false, error: 'Transaction ID (TXID) required for a Litecoin payout' });
+    if (isCryptoPayout && !/^[A-Za-z0-9]{20,128}$/.test(txid)) {
+      return res.status(400).json({ success: false, error: 'Transaction ID (TXID) required for a crypto payout' });
     }
     // A withdrawal with a Tremendous option is paid by this click; older ones stay manual.
     const productId = tx.metadata?.tremendous?.productId;
@@ -1173,7 +1175,7 @@ router.put('/withdrawals/:id/approve', requirePermission('manage_withdrawals'), 
       approvedBy: req.dbUser.email,
       approvedAt: paidAtNow,
       paidAt: paidAtNow,
-      ...(tx.method === 'litecoin' && { txid }),
+      ...(isCryptoPayout && { txid }),
       ...(note && { note })
     };
     try {
@@ -1328,8 +1330,38 @@ router.get('/settings', requirePermission('manage_withdrawals'), async (req, res
 // PUT update platform settings
 router.put('/settings', requirePermission('manage_withdrawals'), async (req, res) => {
   try {
-    const { withdrawalFeePercent, withdrawalMethods, coinsPerUSD, rewardEngine, referralConfig, earningHoldConfig, showGlobalStats, tremendousPayouts } = req.body;
+    const { withdrawalFeePercent, withdrawalMethods, coinsPerUSD, rewardEngine, referralConfig, earningHoldConfig, showGlobalStats, tremendousPayouts, cryptoPayouts } = req.body;
     const settings = await Settings.getSingleton();
+
+    // Crypto payouts: only coins of the catalog, values bounded, never more than 4 switched on. Checked before anything is changed.
+    let cryptoNext = null;
+    if (cryptoPayouts !== undefined && cryptoPayouts !== null && typeof cryptoPayouts === 'object') {
+      const current = cryptoConfig(settings);
+      const incoming = Array.isArray(cryptoPayouts.coins) ? cryptoPayouts.coins : [];
+      const within = (value, fallback, min, max) => {
+        const n = Number(value);
+        return value !== '' && value !== null && value !== undefined && Number.isFinite(n) && n >= min && n <= max ? n : fallback;
+      };
+      const coins = COIN_CATALOG.map((coin) => {
+        const now = current.coins.find((c) => c.id === coin.id);
+        const own = incoming.find((c) => String(c?.id).toLowerCase() === coin.id);
+        return {
+          id: coin.id,
+          enabled: own && own.enabled !== undefined ? own.enabled === true : now.enabled,
+          minUSD: within(own?.minUSD, now.minUSD, 0.01, 100000),
+          feePercent: within(own?.feePercent, now.feePercent, 0, 50),
+        };
+      });
+      if (coins.filter((c) => c.enabled).length > MAX_ENABLED_COINS) {
+        return res.status(400).json({ success: false, error: `At most ${MAX_ENABLED_COINS} coins can be switched on` });
+      }
+      cryptoNext = {
+        enabled: cryptoPayouts.enabled !== undefined ? cryptoPayouts.enabled === true : current.enabled,
+        coins,
+        autoLimitUSD: within(cryptoPayouts.autoLimitUSD, current.autoLimitUSD, 0, 1000),
+        autoDailyUSD: within(cryptoPayouts.autoDailyUSD, current.autoDailyUSD, 0, 10000),
+      };
+    }
 
     if (showGlobalStats !== undefined) {
       settings.showGlobalStats = Boolean(showGlobalStats);
@@ -1395,6 +1427,8 @@ router.put('/settings', requirePermission('manage_withdrawals'), async (req, res
       });
     }
 
+    if (cryptoNext) settings.set('cryptoPayouts', cryptoNext);
+
     if (rewardEngine !== undefined) {
       settings.rewardEngine = { ...settings.rewardEngine, ...rewardEngine };
     }
@@ -1403,7 +1437,7 @@ router.put('/settings', requirePermission('manage_withdrawals'), async (req, res
 
     await createLog(req.dbUser._id, 'ADJUST_BALANCE', null, {
       action: 'UPDATE_SETTINGS',
-      changes: { withdrawalFeePercent, coinsPerUSD, withdrawalMethods, rewardEngine, tremendousPayouts },
+      changes: { withdrawalFeePercent, coinsPerUSD, withdrawalMethods, rewardEngine, tremendousPayouts, cryptoPayouts },
     });
 
     res.json({ success: true, settings: withoutCashSpin(settings) });

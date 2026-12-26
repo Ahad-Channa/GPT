@@ -50,6 +50,25 @@ const settingsSchema = new mongoose.Schema(
       campaignId: { type: String, default: '' },            // Tremendous campaign: logo and text of the payout e-mail (optional)
       brands: { type: [String], default: ['Amazon', 'Netflix', 'Google Play', 'Steam', 'PlayStation', 'Xbox', 'Spotify', 'Apple'] },
     },
+    // Crypto payouts (NOWPayments). Off = the old Litecoin method above works as before.
+    // coins: only the ids of services/payouts/cryptoCoins.js count, at most 4 switched on (checked in cryptoConfig).
+    cryptoPayouts: {
+      enabled: { type: Boolean, default: false },
+      coins: {
+        type: [
+          {
+            _id: false,
+            id: { type: String, required: true },
+            enabled: { type: Boolean, default: false },
+            minUSD: { type: Number, default: 1, min: 0.01 },
+            feePercent: { type: Number, default: 5, min: 0, max: 50 },
+          },
+        ],
+        default: [{ id: 'ltc', enabled: true, minUSD: 1, feePercent: 5 }],
+      },
+      autoLimitUSD: { type: Number, default: 5, min: 0 },   // used in Phase 3: up to this per request is sent without an admin
+      autoDailyUSD: { type: Number, default: 10, min: 0 },  // used in Phase 3: per user in 24 hours; 0 = no daily cap
+    },
     // Coins-per-USD rate — how many platform coins = $1 USD
     // e.g. 1000 = 1,000 coins per dollar. This only drives withdrawals and
     // display; it is NOT used by offerwall crediting. The default applies to

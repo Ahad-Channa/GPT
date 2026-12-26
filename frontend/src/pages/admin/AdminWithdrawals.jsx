@@ -9,11 +9,15 @@ const STATUS_FILTERS = ['all', 'pending', 'completed', 'rejected'];
 
 const METHOD_LABELS = {
   litecoin: { label: 'Ł Litecoin',   color: '#D97706' },
+  crypto:   { label: '₿ Crypto',     color: '#D97706' },
   paypal:   { label: '💳 PayPal',    color: '#2563EB' },
   giftcard: { label: '🎁 Gift Card', color: '#7C3AED' },
   bank:     { label: '🏦 Bank',      color: '#0F766E' },
   visa:     { label: '💳 Visa',      color: '#1A1F71' },
 };
+
+// A crypto payout (Litecoin or another coin) is proven by its blockchain transaction id.
+const needsTxid = (w) => w?.method === 'litecoin' || w?.method === 'crypto';
 
 const statusBadgeClass = (status) => {
   if (status === 'completed') return { dot: '#059669', text: '#059669', label: 'Completed' };
@@ -222,7 +226,7 @@ const AdminWithdrawals = () => {
                 const baseMethod = METHOD_LABELS[w.method] || { label: w.method || '—', color: '#6B7280' };
                 const methodLabel = w.method === 'giftcard' && w.metadata?.brand 
                   ? `🎁 Gift Card (${w.metadata.brand})` 
-                  : baseMethod.label;
+                  : (w.method === 'crypto' && w.metadata?.crypto?.label ? `₿ ${w.metadata.crypto.label}` : baseMethod.label);
                 const isActing = actionLoading === w._id;
 
                 return (
@@ -342,12 +346,12 @@ const AdminWithdrawals = () => {
                 )}
               </span>
             </p>
-            {approveTarget.method === 'litecoin' && (
+            {needsTxid(approveTarget) && (
               <input
                 type="text"
                 value={approveTxid}
                 onChange={(e) => setApproveTxid(e.target.value)}
-                placeholder="Transaction ID (TXID) of the Litecoin payment (required)"
+                placeholder={`Transaction ID (TXID) of the ${approveTarget.metadata?.crypto?.label || 'Litecoin'} payment (required)`}
                 maxLength={128}
                 style={{ width: '100%', marginBottom: '0.6rem', padding: '0.6rem 0.75rem', border: '1px solid #d6d9d2', borderRadius: '8px', fontFamily: 'monospace', boxSizing: 'border-box' }}
               />
@@ -362,7 +366,7 @@ const AdminWithdrawals = () => {
               <button
                 className="action-btn success"
                 onClick={handleApproveSubmit}
-                disabled={!!actionLoading || (approveTarget.method === 'litecoin' && !/^[A-Za-z0-9]{20,128}$/.test(approveTxid.trim()))}
+                disabled={!!actionLoading || (needsTxid(approveTarget) && !/^[A-Za-z0-9]{20,128}$/.test(approveTxid.trim()))}
                 style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
               >
                 {actionLoading ? <FiLoader style={{ animation: 'spin 1s linear infinite' }} /> : <FiCheck />}
