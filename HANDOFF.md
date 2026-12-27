@@ -2060,3 +2060,13 @@ Security: Harun also pasted a nowpayments login with a password in Discord. It i
 - **Harun ko sirf wahi likhna jo agree hua hai.** 8 coins, PDF, survey leaderboard sab "extra, alag se baat" hain. Kisi draft mein narm "haan" nahi.
 - **NOWPayments:** IP whitelist band karne ke bajaye server ka IP daalna behtar hai. 2FA ke liye Harun ko setup key chahiye. Password sirf server ki `.env` mein, kabhi chat mein nahi. Balance sirf zaroorat jitna rakhein.
 - **Abhi ka pehla kaam:** deploy karke Phase 2 check karein, phir mujhe Phase 3 ka OK dein.
+
+## 27 Dec 2026 - Crypto payout Phase 3 PLAN (approved by the user, building now)
+
+Code goes to `merge-main-test` (worktree `GPT-merge-test`), this file to `delivery-postback-clean`. Plan file: `C:\Users\farru\.claude\plans\curried-singing-acorn-of-514270cd-3123-44df-931d-9ed5af5e7cc8.md`.
+- **State** in `metadata.cryptoPayout` (not `metadata.payout`): sending, created (2FA verify still to do), sent, refused (provider REJECTED, may be resent with a new external id), failed, unknown. After `failed` or `unknown` NEVER an automatic second create (NOWPayments may still process a FAILED one); the admin checks the NOWPayments dashboard, then enters the TXID (paid) or confirms "not sent" and rejects.
+- **Completed + paidAt + txid only when the provider says FINISHED.**
+- **Automatic** when all four `NOWPAYMENTS_*` env values exist, user clean, usd <= admin limit (limit 0 = all manual), daily cap per user not exceeded. Otherwise `pending` and the admin approve sends (same function). Old Litecoin rows and servers without env keep the manual TXID path.
+- **Steps:** (1) `services/payouts/cryptoPayout.js` send + refresh, (2) auto send in `createCryptoWithdrawal` + wallet route, (3) admin approve/reject rules, (4) cron every 5 min (`utils/cryptoPayoutJob.js`), (5) admin UI chip + optional TXID, (6) tests `phase68-crypto-send.test.js`, (7) this file after each step.
+- **Open (not decided silently):** who pays the NOWPayments fee; whether a repeated `unique_external_id` is accepted after a timeout (unverified); TOTP reuse inside one 30 s window.
+- Status: step 1 starting.
