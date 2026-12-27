@@ -48,11 +48,16 @@ test('the Crypto section shows the coin tiles when the switch is on, else the ol
   assert.match(wallet, /setCryptoOptions\(data\.success && data\.enabled && data\.coins\?\.length \? data : null\)/);
 });
 
-test('admin: a crypto payout needs a TXID like Litecoin, and shows its coin', () => {
+test('admin: a crypto payout needs a TXID like Litecoin (optional only for coin-list requests), and shows its coin and NOWPayments state', () => {
   const withdrawals = read('pages/admin/AdminWithdrawals.jsx');
   assert.match(withdrawals, /const needsTxid = \(w\) => w\?\.method === 'litecoin' \|\| w\?\.method === 'crypto';/);
-  assert.match(withdrawals, /needsTxid\(approveTarget\) && !\/\^\[A-Za-z0-9\]\{20,128\}\$\/\.test\(approveTxid\.trim\(\)\)/);
-  assert.match(withdrawals, /w\.metadata\.crypto\.label/);
+  // coin-list requests may be sent by NOWPayments: empty TXID is allowed there, a typed one must still be valid; old Litecoin rows always need it
+  assert.match(withdrawals, /const txidOptional = \(w\) => needsTxid\(w\) && Boolean\(w\?\.metadata\?\.crypto\?\.coin\);/);
+  assert.match(withdrawals, /needsTxid\(approveTarget\) && !\(txidOptional\(approveTarget\) && !approveTxid\.trim\(\)\) && !TXID_OK\.test\(approveTxid\.trim\(\)\)/);
+  assert.match(withdrawals, /w\.metadata\.crypto\.label|approveTarget\.metadata\.crypto\.label/);
+  // failed / unknown cannot be rejected without the "I checked, it was not sent" confirmation
+  assert.match(withdrawals, /UNCLEAR_STATES = \['failed', 'unknown'\]/);
+  assert.match(withdrawals, /confirmedNotSent: true/);
 });
 
 test('live feed shows the coin name for a crypto withdrawal', () => {

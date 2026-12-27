@@ -24,6 +24,7 @@ const ADDRESS = {
 const settingsWith = (crypto, extra = {}) => ({ coinsPerUSD: 1000, cryptoPayouts: crypto, ...extra });
 const on = (...ids) => settingsWith({
   enabled: true,
+  autoLimitUSD: 0, // these tests are about the request; the automatic payout is tested in phase68
   coins: ids.map((id) => ({ id, enabled: true, minUSD: 1, feePercent: 5 })),
 });
 
@@ -112,7 +113,11 @@ test('a request is saved as pending, the coins leave the wallet, nothing is sent
   assert.equal(tx.amount, -4750);
   assert.equal(tx.fee, 250);
   assert.equal(tx.payoutDestination, ADDRESS.ltcLegacy);
-  assert.deepEqual(tx.metadata.crypto, { coin: 'ltc', symbol: 'LTC', label: 'Litecoin', network: 'Litecoin', address: ADDRESS.ltcLegacy });
+  // usd and auto are saved for the automatic payout (Phase 3); no NOWPayments values in .env = never automatic
+  assert.equal(tx.metadata.crypto.auto, false);
+  assert.ok(tx.metadata.crypto.usd > 0);
+  const { usd, auto, ...shape } = tx.metadata.crypto;
+  assert.deepEqual(shape, { coin: 'ltc', symbol: 'LTC', label: 'Litecoin', network: 'Litecoin', address: ADDRESS.ltcLegacy });
   assert.equal(tx.metadata.coinsPerUSD, 1000);
   assert.equal(tx.metadata.feePercent, 5);
   assert.equal(tx.metadata.payout, undefined); // Phase 3 writes that, not now
@@ -245,7 +250,7 @@ test('wiring: model, wallet route, settings route and approve rule', () => {
   assert.match(admin, /At most \$\{MAX_ENABLED_COINS\} coins can be switched on/);
   assert.ok(admin.indexOf('MAX_ENABLED_COINS) {') < admin.indexOf("settings.set('tremendousPayouts'"), 'the 4-coin check runs before any setting changes');
   assert.match(admin, /const isCryptoPayout = tx\.method === 'litecoin' \|\| tx\.method === 'crypto';/);
-  assert.ok(admin.indexOf('isCryptoPayout && !/^[A-Za-z0-9]{20,128}$/') < admin.indexOf("claimAdminAction(tx._id, 'approve')"), 'TXID is checked before the claim');
+  assert.ok(admin.indexOf('isCryptoPayout && !viaProvider && !txidValid') < admin.indexOf("claimAdminAction(tx._id, 'approve'"), 'TXID is checked before the claim');
   assert.match(admin, /\.\.\.\(isCryptoPayout && \{ txid \}\)/);
 
   // nothing sends a payout in this phase

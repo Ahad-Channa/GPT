@@ -282,6 +282,7 @@ test('only the coin service uses the client (address check), and no secret is wr
         && fs.readFileSync(full, 'utf8').includes('nowpaymentsClient')) users.push(full);
     }
   }(root));
-  // Phase 2 added the address check in cryptoCoins.js; sending a payout (Phase 3) is not wired anywhere yet.
-  assert.deepEqual(users.map((file) => path.relative(root, file).split(path.sep).join('/')), ['services/payouts/cryptoCoins.js']);
+  // Phase 2: address check (cryptoCoins.js). Phase 3: sending (cryptoPayout.js), the job that asks again, and the admin approve (only reads isConfigured).
+  const found = users.map((file) => path.relative(root, file).split(path.sep).join('/')).sort();
+  assert.deepEqual(found, ['routes/admin.js', 'services/payouts/cryptoCoins.js', 'services/payouts/cryptoPayout.js', 'utils/cryptoPayoutJob.js']);
 });

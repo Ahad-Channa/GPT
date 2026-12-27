@@ -18,6 +18,21 @@ const METHOD_LABELS = {
 
 // A crypto payout (Litecoin or another coin) is proven by its blockchain transaction id.
 const needsTxid = (w) => w?.method === 'litecoin' || w?.method === 'crypto';
+// A request made through the coin list is sent by NOWPayments when it is set up: the TXID is then only for "I paid it by hand / checked the dashboard".
+const txidOptional = (w) => needsTxid(w) && Boolean(w?.metadata?.crypto?.coin);
+const TXID_OK = /^[A-Za-z0-9]{20,128}$/;
+// failed / unknown may still turn out paid at NOWPayments: a person checks the dashboard first.
+const UNCLEAR_STATES = ['failed', 'unknown'];
+const CRYPTO_STATE_TEXT = {
+  sending: { text: 'sending', color: '#D97706' },
+  created: { text: 'created, waiting for the 2FA confirmation', color: '#D97706' },
+  verifying: { text: 'confirming', color: '#D97706' },
+  sent: { text: 'sent, waiting for FINISHED', color: '#2563EB' },
+  refused: { text: 'refused, nothing was sent (approve to try again)', color: '#6B7280' },
+  failed: { text: 'FAILED: check the dashboard before doing anything', color: '#DC2626' },
+  unknown: { text: 'no answer: check the dashboard before doing anything', color: '#DC2626' },
+};
+const cryptoStateLabel = (w) => (w?.status === 'pending' ? CRYPTO_STATE_TEXT[w?.metadata?.cryptoPayout?.state] : null);
 
 const statusBadgeClass = (status) => {
   if (status === 'completed') return { dot: '#059669', text: '#059669', label: 'Completed' };
@@ -39,6 +54,8 @@ const AdminWithdrawals = () => {
   const [approveTxid,   setApproveTxid]   = useState('');
   const [rejectTarget,  setRejectTarget]  = useState(null);
   const [rejectReason,  setRejectReason]  = useState('');
+  const [confirmNotSent, setConfirmNotSent] = useState(false);
+  useEffect(() => { setConfirmNotSent(false); }, [rejectTarget]);
   const [rejectError,   setRejectError]   = useState('');
   const [actionLoading, setActionLoading] = useState('');
 
@@ -124,7 +141,7 @@ const AdminWithdrawals = () => {
       const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/admin/withdrawals/${rejectTarget._id}/reject`, {
         method: 'PUT',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason: rejectReason }),
+        body: JSON.stringify({ reason: rejectReason, ...(confirmNotSent && { confirmedNotSent: true }) }),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error);
@@ -265,6 +282,11 @@ const AdminWithdrawals = () => {
                         <span style={{ width: 7, height: 7, borderRadius: '50%', background: badge.dot, display: 'inline-block' }} />
                         {badge.label}
                       </span>
+                      {cryptoStateLabel(w) && (
+                        <span title={w.metadata?.cryptoPayout?.error || ''} style={{ display: 'block', marginTop: 2, fontSize: '0.7rem', fontWeight: 600, color: cryptoStateLabel(w).color }}>
+                          NOWPayments: {cryptoStateLabel(w).text}
+                        </span>
+                      )}
                     </td>
                     <td style={{ fontSize: '0.78rem', color: '#6B7280' }}>
                       {new Date(w.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
@@ -351,7 +373,9 @@ const AdminWithdrawals = () => {
                 type="text"
                 value={approveTxid}
                 onChange={(e) => setApproveTxid(e.target.value)}
-                placeholder={`Transaction ID (TXID) of the ${approveTarget.metadata?.crypto?.label || 'Litecoin'} payment (required)`}
+                placeholder={txidOptional(approveTarget)
+                  ? `TXID: leave empty to send through NOWPayments. Fill in only if it was already paid (${approveTarget.metadata.crypto.label})`
+                  : `Transaction ID (TXID) of the ${approveTarget.metadata?.crypto?.label || 'Litecoin'} payment (required)`}
                 maxLength={128}
                 style={{ width: '100%', marginBottom: '0.6rem', padding: '0.6rem 0.75rem', border: '1px solid #d6d9d2', borderRadius: '8px', fontFamily: 'monospace', boxSizing: 'border-box' }}
               />
@@ -366,7 +390,7 @@ const AdminWithdrawals = () => {
               <button
                 className="action-btn success"
                 onClick={handleApproveSubmit}
-                disabled={!!actionLoading || (needsTxid(approveTarget) && !/^[A-Za-z0-9]{20,128}$/.test(approveTxid.trim()))}
+                disabled={!!actionLoading || (needsTxid(approveTarget) && !(txidOptional(approveTarget) && !approveTxid.trim()) && !TXID_OK.test(approveTxid.trim()))}
                 style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
               >
                 {actionLoading ? <FiLoader style={{ animation: 'spin 1s linear infinite' }} /> : <FiCheck />}
@@ -401,6 +425,12 @@ const AdminWithdrawals = () => {
                 The full amount <strong style={{ color: '#059669', display: 'inline-flex', alignItems: 'center' }}><CoinDisplay amount={Math.abs(rejectTarget.amount) + (rejectTarget.fee || 0)} size={14} compact={false} /></strong> (including fee) will be refunded.
               </span>
             </p>
+            {UNCLEAR_STATES.includes(rejectTarget.metadata?.cryptoPayout?.state) && (
+              <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', marginBottom: '0.75rem', fontSize: '0.85rem', color: '#DC2626' }}>
+                <input type="checkbox" checked={confirmNotSent} onChange={(e) => setConfirmNotSent(e.target.checked)} style={{ marginTop: 3 }} />
+                <span>NOWPayments gave no clear answer and the payout may still have been sent. I checked the NOWPayments dashboard and it was NOT sent.</span>
+              </label>
+            )}
             <textarea
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
@@ -416,7 +446,7 @@ const AdminWithdrawals = () => {
               <button
                 className="action-btn danger"
                 onClick={handleRejectSubmit}
-                disabled={!!actionLoading}
+                disabled={!!actionLoading || (UNCLEAR_STATES.includes(rejectTarget.metadata?.cryptoPayout?.state) && !confirmNotSent)}
                 style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
               >
                 {actionLoading ? <FiLoader style={{ animation: 'spin 1s linear infinite' }} /> : <FiXCircle />}

@@ -35,6 +35,8 @@ const BookOrder = require('../models/BookOrder');
 const EXPORT_MAX_ROWS = 20000;
 const { payoutConfig } = require('../services/payouts/withdrawal');
 const { cryptoConfig, COIN_CATALOG, MAX_ENABLED_COINS } = require('../services/payouts/cryptoCoins');
+const { sendCryptoPayout, refreshCryptoPayout, isNewStyleCrypto } = require('../services/payouts/cryptoPayout');
+const { isConfigured: nowPaymentsConfigured } = require('../services/payouts/nowpaymentsClient');
 const { normalizeCampaignId } = require('../services/payouts/tremendousClient');
 const { buildChargebackNotification } = require('../services/notifications/offerRewardMessage');
 const { notifyAdmins } = require('../utils/adminNotify');
@@ -1141,8 +1143,32 @@ router.put('/withdrawals/:id/approve', requirePermission('manage_withdrawals'), 
     // A crypto payout (Litecoin or another coin) is proven by its blockchain transaction id: required before anything is claimed.
     const isCryptoPayout = tx.method === 'litecoin' || tx.method === 'crypto';
     const txid = typeof req.body.txid === 'string' ? req.body.txid.trim() : '';
-    if (isCryptoPayout && !/^[A-Za-z0-9]{20,128}$/.test(txid)) {
+    const txidValid = /^[A-Za-z0-9]{20,128}$/.test(txid);
+    // A new-style crypto request is paid by NOWPayments through this click. A typed TXID means "I checked the dashboard, it was paid".
+    const cryptoState = tx.metadata?.cryptoPayout?.state;
+    const viaProvider = isNewStyleCrypto(tx) && nowPaymentsConfigured(process.env) && !txidValid;
+    if (viaProvider && ['failed', 'unknown'].includes(cryptoState)) {
+      return res.status(409).json({ success: false, error: 'NOWPayments gave no clear answer for this payout. It may still have been paid: check the NOWPayments dashboard, then enter the TXID (paid) or reject it and confirm it was not sent.' });
+    }
+    if (isCryptoPayout && !viaProvider && !txidValid) {
       return res.status(400).json({ success: false, error: 'Transaction ID (TXID) required for a crypto payout' });
+    }
+    if (viaProvider) {
+      const result = cryptoState === 'sent'
+        ? await refreshCryptoPayout(tx._id)
+        : await sendCryptoPayout(tx._id, { approvedBy: req.dbUser.email });
+      if (!result || !['sent', 'created'].includes(result.state)) {
+        return res.status(502).json({ success: false, error: `NOWPayments did not send it: ${result?.tx?.metadata?.cryptoPayout?.error || result?.state || 'unknown result'}` });
+      }
+      await createLog(req.dbUser._id, 'APPROVE_WITHDRAWAL', tx.userId._id, {
+        txId: tx._id, amount: tx.amount, method: tx.method, destination: tx.payoutDestination, ...(note && { note })
+      });
+      if (!result.completed) {
+        return res.status(409).json({ success: false, error: 'NOWPayments has the payout but it is not finished yet. It completes by itself; check again in a few minutes.' });
+      }
+      if (note) await Transaction.updateOne({ _id: tx._id }, { $set: { 'metadata.note': note } });
+      await notify(tx.userId._id, 'withdrawal_approved', 'Withdrawal Approved!', `Your payout of ${Math.abs(tx.amount)} coins has been sent.`, { txId: tx._id });
+      return res.json({ success: true, transaction: result.tx });
     }
     // A withdrawal with a Tremendous option is paid by this click; older ones stay manual.
     const productId = tx.metadata?.tremendous?.productId;
@@ -1165,7 +1191,8 @@ router.put('/withdrawals/:id/approve', requirePermission('manage_withdrawals'), 
     }
 
     // Atomic claim: a second click (or a reject at the same moment) gets nothing.
-    const claimed = await claimAdminAction(tx._id, 'approve');
+    // A typed TXID may release a crypto row that NOWPayments left unclear (failed / unknown): the admin checked the dashboard.
+    const claimed = await claimAdminAction(tx._id, 'approve', { release: isCryptoPayout && txidValid ? ['failed', 'unknown'] : [] });
     if (!claimed) return res.status(409).json({ success: false, error: 'This withdrawal is already being handled' });
 
     const paidAtNow = new Date().toISOString();
@@ -1216,7 +1243,8 @@ router.put('/withdrawals/:id/reject', requirePermission('manage_withdrawals'), a
     const refundAmount = Math.abs(tx.amount) + (tx.fee || 0);
 
     // Atomic claim before any money moves: two quick clicks must not refund twice.
-    const claimed = await claimAdminAction(tx._id, 'reject');
+    // A crypto payout NOWPayments left unclear may still be paid: refund only when the admin confirmed "not sent" after checking the dashboard.
+    const claimed = await claimAdminAction(tx._id, 'reject', { release: req.body.confirmedNotSent === true ? ['failed', 'unknown'] : [] });
     if (!claimed) return res.status(409).json({ success: false, error: 'This withdrawal is already being handled' });
 
     let updatedUser;

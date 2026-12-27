@@ -13,7 +13,12 @@ const REFUSED = [400, 401, 402, 403, 404, 422, 429];
 class PayoutError extends Error {}
 
 // Admin approve / reject: only one of them, once, and never while a payout is in flight.
-function claimAdminAction(txId, action) {
+// Crypto (NOWPayments) states that block an admin action. `failed` and `unknown` may still turn out paid,
+// so only a person who checked the NOWPayments dashboard may release them (`release: ['failed', 'unknown']`).
+const CRYPTO_IN_FLIGHT = ['sending', 'created', 'verifying', 'sent', 'unknown', 'failed'];
+
+function claimAdminAction(txId, action, { release = [] } = {}) {
+  const blocked = CRYPTO_IN_FLIGHT.filter((state) => !release.includes(state) || !['failed', 'unknown'].includes(state));
   return Transaction.findOneAndUpdate(
     {
       _id: txId,
@@ -21,6 +26,7 @@ function claimAdminAction(txId, action) {
       status: 'pending',
       'metadata.adminAction': { $exists: false },
       'metadata.payout.state': { $nin: IN_FLIGHT },
+      'metadata.cryptoPayout.state': { $nin: blocked },
     },
     { $set: { 'metadata.adminAction': action } },
     { returnDocument: 'after' }
@@ -145,4 +151,4 @@ async function refreshPayout(txId, { client } = {}) {
   return { state: failed ? 'failed' : 'sent', completed: false, tx };
 }
 
-module.exports = { refreshPayout, sendPayout, claimAdminAction, releaseAdminAction, usdOf, PayoutError, IN_FLIGHT, STALE_SENDING_MS };
+module.exports = { refreshPayout, sendPayout, claimAdminAction, releaseAdminAction, usdOf, PayoutError, IN_FLIGHT, CRYPTO_IN_FLIGHT, STALE_SENDING_MS };

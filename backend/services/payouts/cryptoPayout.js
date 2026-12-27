@@ -1,0 +1,186 @@
+// Sends a crypto withdrawal through NOWPayments (Phase 3). One withdrawal can never be paid twice:
+// every action first claims the transaction atomically, and the payout carries the transaction id as unique_external_id.
+// State lives in metadata.cryptoPayout.state (never in metadata.payout, that belongs to Tremendous):
+//   sending   claimed, written BEFORE the call to NOWPayments
+//   created   NOWPayments has the payout, the 2FA confirmation is still to do (a retry only confirms, never creates)
+//   verifying a confirmation is running
+//   sent      confirmed, waiting for FINISHED
+//   refused   NOWPayments proved nothing was created or it was REJECTED: the only state that may be sent again (new external id)
+//   failed    NOWPayments says FAILED: it may still be processed, so NEVER a second payout. The admin checks the dashboard.
+//   unknown   no usable answer (timeout): the payout may exist. Same rule as failed.
+// Completed, paidAt and the TXID are written only when NOWPayments says FINISHED.
+const Transaction = require('../../models/Transaction');
+const { createNowPaymentsClient, describeStatus, NowPaymentsError } = require('./nowpaymentsClient');
+const { usdOf, PayoutError, CRYPTO_IN_FLIGHT } = require('./payoutService');
+
+const STALE_MS = 2 * 60 * 1000;
+const CRYPTO_METHODS = ['litecoin', 'crypto'];
+// Answers that prove NOWPayments did not take the payout.
+const REFUSED = [400, 401, 402, 403, 404, 422, 429];
+
+const stateOf = (tx) => tx?.metadata?.cryptoPayout?.state;
+
+// Only requests made through the coin list carry metadata.crypto; older Litecoin rows stay manual.
+const isNewStyleCrypto = (tx) => CRYPTO_METHODS.includes(tx?.method) && Boolean(tx?.metadata?.crypto?.coin);
+
+async function save(tx, patch, { status, txid, approvedBy } = {}) {
+  const metadata = { ...tx.metadata, cryptoPayout: { ...tx.metadata?.cryptoPayout, ...patch } };
+  if (status) tx.status = status;
+  if (status === 'completed') {
+    const stamp = new Date().toISOString();
+    if (!metadata.paidAt) metadata.paidAt = stamp;
+    if (!metadata.approvedAt) metadata.approvedAt = stamp;
+    if (!metadata.approvedBy) metadata.approvedBy = approvedBy || metadata.cryptoPayout.approvedBy || 'automatic';
+    if (txid) metadata.txid = txid;
+    metadata.cryptoPayout.txidPending = !metadata.txid;
+  } else if (txid) {
+    metadata.txid = txid;
+  }
+  tx.metadata = metadata;
+  await tx.save();
+}
+
+function claim(txId, now, { verifyOnly }) {
+  const stale = new Date(now - STALE_MS);
+  return Transaction.findOneAndUpdate(
+    {
+      _id: txId,
+      transactionType: 'withdrawal',
+      status: 'pending',
+      method: { $in: CRYPTO_METHODS },
+      'metadata.crypto.coin': { $exists: true },
+      'metadata.adminAction': { $exists: false },
+      ...(verifyOnly
+        ? { 'metadata.cryptoPayout.state': 'created' }
+        : { 'metadata.cryptoPayout.state': { $in: [null, 'refused'] } }),
+    },
+    { $set: { 'metadata.cryptoPayout.state': verifyOnly ? 'verifying' : 'sending', 'metadata.cryptoPayout.claimedAt': new Date(now) } },
+    { returnDocument: 'before' }
+  );
+}
+
+// Looks at what NOWPayments says and writes it down. `shaped` comes from the client (payout status).
+async function applyStatus(tx, shaped) {
+  const base = { status: shaped.status, payoutId: shaped.payoutId || tx.metadata?.cryptoPayout?.payoutId, error: shaped.error || null, checkedAt: new Date() };
+  if (shaped.state === 'paid') {
+    await save(tx, { ...base, state: 'sent', providerFee: shaped.fee }, { status: 'completed', txid: shaped.txid });
+    return { state: 'sent', completed: true, tx };
+  }
+  if (shaped.state === 'refused') {
+    await save(tx, { ...base, state: 'refused' });
+    return { state: 'refused', tx };
+  }
+  if (shaped.state === 'failed') {
+    await save(tx, { ...base, state: 'failed' });
+    return { state: 'failed', tx };
+  }
+  if (shaped.state === 'in_progress') {
+    await save(tx, { ...base, state: 'sent' });
+    return { state: 'sent', completed: false, tx };
+  }
+  await save(tx, { ...base, state: 'unknown' });
+  return { state: 'unknown', tx };
+}
+
+// Confirms a created payout with the 2FA code and looks at the status once.
+async function confirm(tx, api, base) {
+  const batchId = tx.metadata?.cryptoPayout?.batchId;
+  await save(tx, { ...base, state: 'verifying' });
+  try {
+    await api.verifyPayout(batchId);
+  } catch (err) {
+    // Not confirmed yet: it stays `created` and the job tries again in the next 30 second window. Never create again.
+    await save(tx, { ...base, state: 'created', error: err.message });
+    return { state: 'created', tx };
+  }
+  await save(tx, { ...base, state: 'sent', error: null });
+  try {
+    return await applyStatus(tx, await api.getPayout(tx.metadata.cryptoPayout.payoutId));
+  } catch {
+    return { state: 'sent', completed: false, tx }; // the job asks again
+  }
+}
+
+async function sendCryptoPayout(txId, { client, env = process.env, now = Date.now(), approvedBy } = {}) {
+  const api = client || createNowPaymentsClient({ env }); // fails before anything is claimed
+
+  // A payout that is `created` is only confirmed, never created a second time.
+  let tx = await claim(txId, now, { verifyOnly: true });
+  if (tx) return confirm(tx, api, { attempts: tx.metadata?.cryptoPayout?.attempts || 1 });
+
+  tx = await claim(txId, now, { verifyOnly: false });
+  if (!tx) throw new PayoutError('This withdrawal cannot be sent (already handled, being sent, or not payable)');
+  const previous = stateOf(tx);
+  const attempts = (tx.metadata?.cryptoPayout?.attempts || 0) + 1;
+  // `refused` is proof that nothing was created; a new try still gets a new id.
+  const externalId = previous === 'refused' ? `${tx._id}-r${attempts}` : String(tx._id);
+  const base = { externalId, attempts, claimedAt: new Date(now), error: null, ...(approvedBy && { approvedBy }) };
+
+  const crypto = tx.metadata.crypto;
+  const usd = usdOf(tx);
+  if (!(usd > 0) || !crypto.address || !crypto.coin) {
+    await save(tx, { ...base, state: 'refused', error: 'Missing amount, coin or address' });
+    return { state: 'refused', tx };
+  }
+
+  // Written down before sending: after a crash this row is never sent again by itself.
+  await save(tx, { ...base, state: 'sending' });
+
+  let created;
+  try {
+    created = await api.createPayout({ externalId, address: crypto.address, currency: crypto.coin, usd, description: `TaskMint withdrawal ${tx._id}` });
+  } catch (err) {
+    const proven = err instanceof NowPaymentsError && REFUSED.includes(err.status);
+    await save(tx, { ...base, state: proven ? 'refused' : 'unknown', error: err.message });
+    return { state: proven ? 'refused' : 'unknown', tx };
+  }
+
+  const described = describeStatus(created.status);
+  const details = { ...base, payoutId: created.payoutId, batchId: created.batchId, status: described.status, amountUSD: usd };
+  if (described.state === 'refused' || described.state === 'failed') {
+    await save(tx, { ...details, state: described.state, error: created.error || null });
+    return { state: described.state, tx };
+  }
+  await save(tx, { ...details, state: 'created' });
+  return confirm(tx, api, details);
+}
+
+// A payout that waits at NOWPayments: ask again and complete the withdrawal when it is FINISHED (or fill the TXID later).
+async function refreshCryptoPayout(txId, { client, env = process.env } = {}) {
+  const tx = await Transaction.findOne({
+    _id: txId,
+    $or: [
+      { status: 'pending', 'metadata.cryptoPayout.state': 'sent' },
+      { status: 'completed', 'metadata.cryptoPayout.txidPending': true },
+    ],
+  });
+  if (!tx) return null;
+  const api = client || createNowPaymentsClient({ env });
+  let shaped;
+  try {
+    shaped = await api.getPayout(tx.metadata.cryptoPayout.payoutId);
+  } catch {
+    return { state: stateOf(tx), completed: tx.status === 'completed', tx }; // no answer: nothing changes
+  }
+  if (tx.status === 'completed') {
+    if (shaped.txid) await save(tx, { txidPending: false }, { txid: shaped.txid });
+    return { state: 'sent', completed: true, tx };
+  }
+  return applyStatus(tx, shaped);
+}
+
+// Rows interrupted by a restart: a half-done create may exist (-> unknown, a person checks), a half-done confirm is retried.
+async function sweepStale({ now = Date.now() } = {}) {
+  const stale = new Date(now - STALE_MS);
+  const unknown = await Transaction.updateMany(
+    { status: 'pending', 'metadata.cryptoPayout.state': 'sending', 'metadata.cryptoPayout.claimedAt': { $lt: stale } },
+    { $set: { 'metadata.cryptoPayout.state': 'unknown', 'metadata.cryptoPayout.error': 'Interrupted while sending: check NOWPayments before doing anything' } }
+  );
+  const created = await Transaction.updateMany(
+    { status: 'pending', 'metadata.cryptoPayout.state': 'verifying', 'metadata.cryptoPayout.claimedAt': { $lt: stale } },
+    { $set: { 'metadata.cryptoPayout.state': 'created' } }
+  );
+  return { unknown: unknown?.modifiedCount || 0, created: created?.modifiedCount || 0 };
+}
+
+module.exports = { sendCryptoPayout, refreshCryptoPayout, sweepStale, isNewStyleCrypto, CRYPTO_IN_FLIGHT, CRYPTO_METHODS };

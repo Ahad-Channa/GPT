@@ -6,6 +6,9 @@ const Transaction = require('../../models/Transaction');
 const User = require('../../models/User');
 const { WithdrawalError } = require('./withdrawal');
 const { createNowPaymentsClient, isConfigured, NowPaymentsError } = require('./nowpaymentsClient');
+const { sendCryptoPayout } = require('./cryptoPayout');
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const MAX_ENABLED_COINS = 4; // agreed scope: at most 4 coins. More is an extension, not a setting.
 const DEFAULT_MIN_USD = 1;
@@ -89,7 +92,7 @@ function quoteCrypto(coin, coins, { coinsPerUSD }) {
   return { total, net, fee, usd: net / coinsPerUSD };
 }
 
-async function createCryptoWithdrawal({ settings, user, body }, deps = {}) {
+async function createCryptoWithdrawal({ req, settings, user, body }, deps = {}) {
   const Tx = deps.Transaction || Transaction;
   const Users = deps.User || User;
   const config = cryptoConfig(settings);
@@ -110,6 +113,10 @@ async function createCryptoWithdrawal({ settings, user, body }, deps = {}) {
   // Not configured (no .env values): the local check above is all there is. Unreachable: refuse, never guess.
   const env = deps.env || process.env;
   const client = deps.client || (isConfigured(env) ? createNowPaymentsClient({ env }) : null);
+
+  // Automatic only when NOWPayments is set up, for users nothing is flagged on, and for small amounts (limit 0 = never).
+  const clean = (user.fraudStatus || 'clean') === 'clean' && req?.fraud?.flagged !== true;
+  let auto = Boolean(client) && clean && config.autoLimitUSD > 0 && q.usd <= config.autoLimitUSD;
   if (client) {
     let valid;
     try {
@@ -147,7 +154,7 @@ async function createCryptoWithdrawal({ settings, user, body }, deps = {}) {
         metadata: {
           feePercent: coin.feePercent,
           coinsPerUSD,
-          crypto: { coin: coin.id, symbol: coin.symbol, label: coin.label, network: coin.network, address },
+          crypto: { coin: coin.id, symbol: coin.symbol, label: coin.label, network: coin.network, address, usd: q.usd, auto },
         },
       }], { session }));
       transaction = created;
@@ -155,7 +162,37 @@ async function createCryptoWithdrawal({ settings, user, body }, deps = {}) {
   } finally {
     await session.endSession();
   }
-  return { transaction, user: updatedUser, quote: q };
+
+  // Daily cap, counted after creating: requests sent at the same moment see each other.
+  let dailyCapReached = false;
+  if (auto && config.autoDailyUSD > 0) {
+    const today = await Tx.find({
+      userId: user._id,
+      transactionType: 'withdrawal',
+      'metadata.crypto.auto': true,
+      status: { $ne: 'rejected' },
+      createdAt: { $gte: new Date(Date.now() - DAY_MS) },
+      _id: { $lte: transaction._id },
+    }).select('metadata').lean();
+    const sum = today.reduce((total, t) => total + (t.metadata?.crypto?.usd || 0), 0);
+    if (sum > config.autoDailyUSD + 1e-9) {
+      auto = false;
+      dailyCapReached = true;
+      await Tx.updateOne({ _id: transaction._id }, { $set: { 'metadata.crypto.auto': false } });
+    }
+  }
+
+  // Anything that goes wrong here leaves the request pending for the admin; the coins are already taken, so it is never lost.
+  let sent = null;
+  if (auto) {
+    try {
+      sent = await (deps.sendCryptoPayout || sendCryptoPayout)(transaction._id, { client, env, approvedBy: 'automatic' });
+      if (sent?.state !== 'sent') console.error('[crypto payout] not finished, left for the admin:', sent?.state, sent?.tx?.metadata?.cryptoPayout?.error);
+    } catch (err) {
+      console.error('[crypto payout] automatic send failed, left for the admin:', err.message);
+    }
+  }
+  return { transaction, user: updatedUser, quote: q, completed: sent?.completed === true, dailyCapReached };
 }
 
 module.exports = {

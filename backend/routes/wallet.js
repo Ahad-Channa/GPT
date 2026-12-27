@@ -404,19 +404,25 @@ router.post('/withdraw', verifyToken, fraudCheck('withdrawal', 'full'), async (r
     if (req.body.coin) {
       if (!withdrawUser) return res.status(404).json({ success: false, error: 'User not found' });
       const settings = await Settings.getSingleton();
-      const { transaction, user } = await createCryptoWithdrawal({ settings, user: withdrawUser, body: req.body });
+      const { transaction, user, completed, dailyCapReached } = await createCryptoWithdrawal({ req, settings, user: withdrawUser, body: req.body });
       broadcastNewEarning({ transaction, user });
-      await notify(user._id, 'withdrawal_submitted', 'Withdrawal Pending', `Your payout of ${Math.abs(transaction.amount)} coins is pending.`, { txId: transaction._id });
+      if (dailyCapReached) {
+        await notify(user._id, 'withdrawal_update', 'Daily automatic limit reached', 'You reached the daily limit for automatic payouts. This payout is waiting for a manual review.', { txId: transaction._id });
+      } else if (!completed) {
+        await notify(user._id, 'withdrawal_submitted', 'Withdrawal Pending', `Your payout of ${Math.abs(transaction.amount)} coins is pending.`, { txId: transaction._id });
+      } else {
+        await notify(user._id, 'withdrawal_approved', 'Withdrawal Approved!', `Your payout of ${Math.abs(transaction.amount)} coins has been sent.`, { txId: transaction._id });
+      }
       return res.status(200).json({
         success: true,
-        message: 'Withdrawal request submitted',
+        message: completed ? 'Payout sent' : 'Withdrawal request submitted',
         transaction: {
           _id: transaction._id,
           amount: Math.abs(transaction.amount),
           fee: transaction.fee,
           method: transaction.method,
           payoutDestination: transaction.payoutDestination,
-          status: 'pending',
+          status: completed ? 'completed' : 'pending',
         },
         newBalance: user.walletBalance,
       });

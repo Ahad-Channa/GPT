@@ -708,7 +708,7 @@ const AdminSettings = () => {
         {/* Crypto payouts (NOWPayments): coin list for the users. Sending comes in a later step. */}
         <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, padding: '1.25rem', marginBottom: '1.25rem' }}>
           <h3 style={{ color: '#0E0F0C', fontSize: '0.95rem', fontWeight: 700, margin: 0, fontFamily: "'Bricolage Grotesque', sans-serif" }}>Crypto Payouts</h3>
-          <p style={{ color: '#6B7280', fontSize: '0.75rem', margin: '4px 0 12px' }}>When on, the Crypto section of the withdraw page shows the coins ticked below (at most {MAX_CRYPTO_COINS}) instead of the single Litecoin tile. Off = Litecoin works as before. Requests wait for an admin to approve; the TXID is typed in when approving.</p>
+          <p style={{ color: '#6B7280', fontSize: '0.75rem', margin: '4px 0 12px' }}>When on, the Crypto section of the withdraw page shows the coins ticked below (at most {MAX_CRYPTO_COINS}) instead of the single Litecoin tile. Off = Litecoin works as before. With NOWPayments set up on the server, requests up to the automatic limit are paid at once; bigger ones wait for an admin, and approving sends them (TXID comes from NOWPayments). Without it, requests wait and the TXID is typed in when approving.</p>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#0E0F0C', fontWeight: 600, marginBottom: 12 }}>
             <input id="crypto-enabled" type="checkbox" checked={cryptoPay.enabled} onChange={(e) => updateCrypto('enabled', e.target.checked)} /> Crypto coins on
           </label>
@@ -732,7 +732,7 @@ const AdminSettings = () => {
             ))}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', marginTop: 14 }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600 }}>Automatic up to ($ per request, used when sending is switched on)
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600 }}>Automatic up to ($ per request, 0 = every request waits for an admin)
               <input type="number" min="0" value={cryptoPay.autoLimitUSD} onChange={(e) => updateCrypto('autoLimitUSD', e.target.value)} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />
             </label>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600 }}>Automatic per user in 24 h ($, 0 = no cap)

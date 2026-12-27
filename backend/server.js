@@ -128,6 +128,7 @@ app.get('/api/health', (req, res) => {
 require('./utils/streakWarningJob');
 require('./utils/referralHoldJob');
 require('./utils/earningHoldJob');
+require('./utils/cryptoPayoutJob');
 
 
 // Daily: every day at midnight UTC

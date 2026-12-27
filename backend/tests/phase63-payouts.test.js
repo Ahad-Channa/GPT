@@ -97,9 +97,10 @@ test('admin approve and reject claim the withdrawal before changing anything', (
   const source = fs.readFileSync(path.join(__dirname, '../routes/admin.js'), 'utf8');
   const approve = source.slice(source.indexOf("router.put('/withdrawals/:id/approve'"), source.indexOf("router.put('/withdrawals/:id/reject'"));
   const reject = source.slice(source.indexOf("router.put('/withdrawals/:id/reject'"), source.indexOf('PLATFORM SETTINGS SECTION'));
-  assert.ok(approve.indexOf("claimAdminAction(tx._id, 'approve')") > 0);
+  // the second argument is the crypto release list (Phase 3): failed / unknown rows are released only after a person checked NOWPayments
+  assert.ok(approve.indexOf("claimAdminAction(tx._id, 'approve'") > 0);
   assert.ok(approve.indexOf('claimAdminAction') < approve.indexOf('tx.save()'));
-  assert.ok(reject.indexOf("claimAdminAction(tx._id, 'reject')") > 0);
+  assert.ok(reject.indexOf("claimAdminAction(tx._id, 'reject'") > 0);
   assert.ok(reject.indexOf('claimAdminAction') < reject.indexOf('$inc'));
 });
 
