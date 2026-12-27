@@ -2092,3 +2092,9 @@ Code goes to `merge-main-test` (worktree `GPT-merge-test`), this file to `delive
 **Deploy and check on staging (user):** `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend; cd ../frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`. First WITHOUT any `NOWPAYMENTS_*` in `.env`: request stays pending, admin approve needs the TXID like before, the new state line shows nothing. Real sending is only tested in Phase 4 with Harun's setup (server IP in NOWPayments Whitelist IPs, wallet whitelist off, 2FA setup key, funded balance, values only in the server `.env`).
 
 **Next: Phase 4** = export / admin display check, a real tiny payout per coin, go-live list. Needs the user's OK and Harun's NOWPayments setup. Still open from before: staging deploy of `1cabd20` + `ac07ce4` + this, Harun's answers, survey leaderboard (not agreed).
+
+## 27 Dec 2026 (evening) - Phase 3 staging check started, admin card layout fixed
+- User deployed `e90486c` on staging (checked with `git log`). `DISABLE_CRON_JOBS=true` is set in the staging `.env` (checked), so the job does not run there.
+- Wallet page on staging shows the 4 coin tiles (Litecoin, Bitcoin, Ethereum, USDT TRC20) with 5 % fee. Admin Crypto card showed the new texts; the switch "Crypto coins on" was still off in the first screenshot.
+- Layout fix (admin Crypto card was one narrow column, coin rows cramped): card now spans the full width, rows have a divider and a max width. Commit on `merge-main-test` (see `git log`), build and `crypto-payouts.test.js` ok. Needs a staging deploy to see it.
+- Still to do by the user on staging (no NOWPayments values in `.env`): request stays pending, approve with TXID completes, reject refunds. Then Phase 4 with Harun's NOWPayments setup.
