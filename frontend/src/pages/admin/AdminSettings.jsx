@@ -706,19 +706,19 @@ const AdminSettings = () => {
         </div>
 
         {/* Crypto payouts (NOWPayments): coin list for the users. Sending comes in a later step. */}
-        <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, padding: '1.25rem', marginBottom: '1.25rem' }}>
+        <div style={{ gridColumn: '1 / -1', background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, padding: '1.25rem', marginBottom: '1.25rem' }}>
           <h3 style={{ color: '#0E0F0C', fontSize: '0.95rem', fontWeight: 700, margin: 0, fontFamily: "'Bricolage Grotesque', sans-serif" }}>Crypto Payouts</h3>
-          <p style={{ color: '#6B7280', fontSize: '0.75rem', margin: '4px 0 12px' }}>When on, the Crypto section of the withdraw page shows the coins ticked below (at most {MAX_CRYPTO_COINS}) instead of the single Litecoin tile. Off = Litecoin works as before. With NOWPayments set up on the server, requests up to the automatic limit are paid at once; bigger ones wait for an admin, and approving sends them (TXID comes from NOWPayments). Without it, requests wait and the TXID is typed in when approving.</p>
+          <p style={{ color: '#6B7280', fontSize: '0.75rem', margin: '4px 0 12px', maxWidth: 820, lineHeight: 1.5 }}>When on, the Crypto section of the withdraw page shows the coins ticked below (at most {MAX_CRYPTO_COINS}) instead of the single Litecoin tile. Off = Litecoin works as before. With NOWPayments set up on the server, requests up to the automatic limit are paid at once; bigger ones wait for an admin, and approving sends them (TXID comes from NOWPayments). Without it, requests wait and the TXID is typed in when approving.</p>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#0E0F0C', fontWeight: 600, marginBottom: 12 }}>
             <input id="crypto-enabled" type="checkbox" checked={cryptoPay.enabled} onChange={(e) => updateCrypto('enabled', e.target.checked)} /> Crypto coins on
           </label>
           <div style={{ fontSize: '0.75rem', color: cryptoPay.coins.filter((c) => c.enabled).length > MAX_CRYPTO_COINS ? '#B91C1C' : '#6B7280', fontWeight: 600, marginBottom: 8 }} data-testid="crypto-coin-count">
             {cryptoPay.coins.filter((c) => c.enabled).length} of {MAX_CRYPTO_COINS} coins on
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 560 }}>
             {cryptoPay.coins.map((coin) => (
-              <div key={coin.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 1.2fr) repeat(2, minmax(110px, 1fr))', gap: '0.75rem', alignItems: 'end' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#0E0F0C', fontWeight: 600 }}>
+              <div key={coin.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(150px, 1.3fr) repeat(2, minmax(100px, 1fr))', gap: '0.75rem', alignItems: 'end', paddingBottom: 10, borderBottom: '1px solid #F3F4F6' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#0E0F0C', fontWeight: 600, paddingBottom: '0.5rem' }}>
                   <input type="checkbox" checked={coin.enabled} onChange={(e) => updateCryptoCoin(coin.id, 'enabled', e.target.checked)} />
                   {CRYPTO_COINS.find((c) => c.id === coin.id)?.label || coin.id}
                 </label>
@@ -731,7 +731,7 @@ const AdminSettings = () => {
               </div>
             ))}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', marginTop: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.75rem', marginTop: 14, maxWidth: 560 }}>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600 }}>Automatic up to ($ per request, 0 = every request waits for an admin)
               <input type="number" min="0" value={cryptoPay.autoLimitUSD} onChange={(e) => updateCrypto('autoLimitUSD', e.target.value)} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />
             </label>
