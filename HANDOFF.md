@@ -2154,3 +2154,31 @@ Never push to `main` without asking right before; deploys are the user's; no pri
 - Facts from the code (checked): today the fee is our own percent set in Admin > Settings (defaults PayPal 5, bank 5, Visa 0, gift cards 0, Litecoin / crypto 5 per coin) and is taken out of the user's coins before the order (`services/payouts/withdrawal.js` `quote`, `cryptoCoins.js` `quoteCrypto`). `tremendousClient.js` and `catalog.js` contain no fee logic at all: nothing reads a fee from Tremendous. The export (24 Dec) lists a fee only for crypto, because PayPal / bank / gift card fees were treated as paid by the user through Tremendous (see the section of 24 Dec evening).
 - NOT verified: whether Tremendous can deduct its fee from the recipient's reward and whether its API names the fee before the order; this needs the Tremendous docs or a sandbox order. For crypto the NOWPayments docs list a fee call (`GET /v1/payout/fee`, summary only), so a real network fee could be read, but it changes over time and would need a rule (estimate shown to the user, taken out of the amount).
 - This is a change of the money rules (admin fee % replaced by provider fees). It is extra work, not part of Phase 4. Decision belongs to the user (check the original scope wording on Discord first). Draft to Harun: clarifying questions only, no yes, no price. Old open point stays: Harun said users may pay the Tremendous fee twice (our percent plus the recipient fee); not proven.
+
+---
+
+## TO DO AT THE OFFICE - ADDITION (written 2026-12-28, late night): read together with the section "TO DO AT THE OFFICE (written 2026-12-28, night)" above
+
+One more thing for tomorrow, AFTER the NOWPayments message to Harun, the staging check and Phase 4 have been started: **Harun's fee message** (details and code facts in the section "Harun's new message about fees" just above).
+
+### What the user has to decide (Claude agrees to nothing)
+1. Read the original scope wording on Discord: was "fees through the providers, paid by the recipient" part of the agreed scope, or is it extra work? Price and yes/no are the user's alone.
+2. If it is extra or unclear: send Harun the questions below first. Do not start any code before his answers and the user's OK.
+3. Facts to keep in mind: today the fee is OUR percent from the admin (PayPal 5, bank 5, Visa 0, gift cards 0, crypto 5), taken from the user's coins; nothing reads a fee from Tremendous. Not verified: whether Tremendous can deduct its fee from the recipient and tell the fee before the order (needs Tremendous docs or a sandbox order); for crypto the NOWPayments fee call exists in the docs (summary only) but the fee changes over time.
+4. Simple first step that needs no code: setting all fees to 0 in the admin already exists, but it only removes our percent; it does NOT make the recipient pay the provider fee.
+
+### German questions for Harun (NOT sent; only questions, no yes, no price)
+```
+Written for: Harun (German, informal "du").
+Ich will sichergehen, dass ich dich richtig verstanden habe:
+1) Heißt das, dass wir selbst gar keine Gebühr mehr behalten (0 %), und alles, was Tremendous bzw. der Krypto-Anbieter an Gebühr abzieht, dem Empfänger abgezogen wird? Der Empfänger bekommt dann also etwas weniger als der Coin-Betrag.
+2) Soll der Nutzer die Gebühr vor der Auszahlung sehen (bei Krypto nur als Schätzung, weil die Netzwerkgebühr schwankt)?
+3) Gilt das für alles (PayPal, Bank, Gutscheine, Visa und alle Krypto-Coins), oder nur für PayPal, Bank und Krypto?
+Das ist eine Änderung am bisherigen Ablauf (bisher feste Prozent im Admin). Wie und wann wir das machen, besprechen wir danach separat.
+```
+
+### ROMAN URDU
+- Harun ka naya message: provider ki fee receiver bhare, wo khud kuch nahi leta, aur Tremendous ki fee admin panel se nahi balki khud Tremendous se aaye. Crypto mein bhi yehi.
+- Ye **naya kaam** hai (abhi fee hamari apni % hai jo admin mein set hoti hai). Main ne kuch agree nahi kiya, koi price nahi.
+- Kal: pehle Discord mein purane agreement ke alfaaz dekhein. Agar ye pehle se scope mein nahi, to upar wale 3 sawal Harun ko bhejein. Jawab aane aur aap ke OK ke baghair code shuru nahi hoga.
+- Ye kaam NOWPayments test aur Phase 4 ke baad aata hai, unse pehle nahi.
