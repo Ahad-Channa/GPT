@@ -2104,3 +2104,47 @@ Code goes to `merge-main-test` (worktree `GPT-merge-test`), this file to `delive
 - The user's own NOWPayments test account has the staging server IP whitelisted. 2FA is off there (turning it on asks for a Sumsub identity check), balance $0, wallet whitelist enabled. Decision of the user: do NOT use it for the real test; use Harun's account, which already has 2FA.
 - Harun has to: whitelist the staging IP, whitelist a test wallet address (or wait up to 48 h for the wallet whitelist to be switched off), fund a small balance, create an API key, and turn 2FA off and on again to get the text setup key (Google Authenticator never shows it again). Values go ONLY into the server `.env` (`NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_EMAIL`, `NOWPAYMENTS_PASSWORD`, `NOWPAYMENTS_2FA_SECRET`), sent by a one-time link, never pasted into Discord, chat, repo or this file. He changes password and API key afterwards. German draft was written in the chat (no prices, no promises); the user sends it.
 - Staging cron is OFF (`DISABLE_CRON_JOBS=true`): payouts left at `sent` are only refreshed by an admin approve click there.
+
+---
+
+## TO DO AT THE OFFICE (written 2026-12-28, night): start here tomorrow ("read handoff" -> tell the user THIS section)
+
+### Where we are (short)
+- Crypto payout via NOWPayments: Phase 1, 2 and 3 are DONE and on `merge-main-test` (latest code `27b8d6d`, Phase 3 = `e90486c`). Staging was deployed at `e90486c`; the admin card layout fix `27b8d6d` (frontend only) may still need a staging deploy. Phase 4 (export / admin display check, real tiny payout per coin, go-live list) NOT started: it waits for the user's OK and Harun's NOWPayments setup.
+- Nothing real was sent to NOWPayments yet. Staging `.env` has NO `NOWPAYMENTS_*` values, so crypto is still manual there.
+- The user's own NOWPayments test account is NOT used for the real test (2FA there would need an identity check). Decision: test with HARUN's account (he already has 2FA).
+- The user will send Harun the message below TOMORROW (28 Dec night it was NOT yet sent).
+
+### Order for tomorrow
+1. **Send Harun the German message below** (the user sends it, Claude does not). Remove the last sentence if the user wants it harder; no prices, nothing promised.
+2. **Staging check of Phase 3 without NOWPayments values** (still not reported by the user): deploy `27b8d6d` if not done (`cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`), then Admin > Settings > Crypto card: switch on + Save, Wallet > Crypto: small Litecoin request stays `pending`, Admin > Withdrawals: approve without TXID is refused, approve with a TXID completes, a second request rejected refunds the coins.
+3. **When Harun has sent the values** (one-time link, never in Discord, chat, repo or this file): the user puts the four values into the staging `/var/www/taskmint-staging/backend/.env` (`NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_EMAIL`, `NOWPAYMENTS_PASSWORD`, `NOWPAYMENTS_2FA_SECRET`), `pm2 restart taskmint-staging-backend`, and tells Claude only "values are in". Staging keeps `DISABLE_CRON_JOBS=true` (staging and live share ONE MongoDB; NOWPayments values only on ONE server).
+4. **Then Phase 4 with Claude:** a first real request of about $1 to the whitelisted test wallet, automatic limit set very low in the admin card, check the state line in Admin > Withdrawals, the TXID, the export row, then one tiny payout per coin, then the go-live list. With staging cron off, a payout left at `sent` is refreshed by clicking approve again.
+5. After the tests: Harun changes his password and API key (he sent them by link), live server IP goes into his NOWPayments Whitelist IPs only at go-live.
+
+### What Harun has to do (so the message makes sense)
+Whitelist the staging server IP in NOWPayments (Settings > Whitelist > Whitelist IPs), whitelist ONE test wallet address (or wait up to 48 h to switch the wallet whitelist off), fund a small balance, create an API key, send e-mail + password of the dashboard, and turn 2FA off and on again to get the TEXT setup key (Google Authenticator never shows it later; he must add the new QR to his phone again). The 2FA code is mandatory for every payout by default and an unverified payout is rejected after one hour (docs), so the server needs that key.
+
+### German message for Harun (NOT sent yet; no greeting; the user decides)
+```
+Written for: Harun (German, informal "du").
+Für den ersten echten Test mit NOWPayments brauche ich von deinem Konto ein paar Dinge. Bitte nichts davon (Passwort, Keys) einfach in den Discord-Chat schreiben, sondern über einen Einmal-Link (z. B. ein Tool für selbstzerstörende Notizen) schicken. Danach änderst du das Passwort und den API-Key.
+1) IP-Whitelist: Trag bitte unter Settings > Whitelist > Whitelist IPs die IP 81.17.100.61 ein (das ist der Testserver).
+2) Wallet-Whitelist: Für den Test reicht es, wenn du meine Test-Wallet-Adresse unter Whitelist addresses manuell einträgst. Die Adresse schicke ich dir. Die Whitelist komplett abzuschalten dauert laut Seite bis zu 48 Stunden.
+3) Guthaben: Ein kleiner Betrag im NOWPayments-Konto für den Test (Litecoin zuerst).
+4) API-Key: Settings > Payments > API keys, dort einen neuen Key anlegen.
+5) Login: E-Mail und Passwort des NOWPayments-Dashboards (nur über den Einmal-Link).
+6) 2FA-Schlüssel: Der Google Authenticator zeigt den Schlüssel nachträglich nicht mehr an. Bitte unter Settings > Account > 2FA die 2FA einmal ausschalten und wieder einschalten. Beim Einrichten steht neben dem QR-Code ein Text-Schlüssel (Setup-Key). Den brauche ich (auch nur über den Einmal-Link), und den neuen QR-Code musst du in deinem Authenticator neu hinzufügen.
+Die Werte kommen nur in die Server-Konfiguration, nirgendwo sonst hin. Schreib mir, was du lieber so oder anders machen möchtest.
+```
+Before sending: the user needs a test Litecoin wallet address of their own to give Harun (point 2).
+
+### Rules unchanged
+Never push to `main` without asking right before; deploys are the user's; no prices, passwords, keys, addresses or other people's e-mails in this file; the untracked zips / mp4 / `withdrawals_*.csv` in the repo root are never committed; Harun drafts: German, informal "du", no greeting, copy-paste block, only what was agreed, offers and prices are the user's alone. The 7 backend test files that never exit on this PC (phase8, 13, 16, 18, 20, 22, 27) are an old problem: run backend tests per file with a time limit.
+
+### ROMAN URDU (user ke liye, "read handoff" par Claude ye bataye)
+- **Kal subah pehla kaam:** Harun ko upar wala German message bhejna (aap khud bhejte hain). Bhejne se pehle apna ek test Litecoin address tayyar rakhein (point 2 ke liye).
+- Jab tak Harun jawab de, staging par Phase 3 ka basic check karein (deploy `27b8d6d`, request pending, TXID ke bina approve nahi, TXID ke saath approve ho, reject par refund).
+- Harun ki values (API key, e-mail, password, 2FA key) sirf Einmal-Link se aayen aur sirf staging ki `.env` mein jayen. Phir `pm2 restart taskmint-staging-backend` aur mujhe "values daal di" bata dein.
+- Phir main Phase 4 shuru karta hoon: $1 ke aas paas ka pehla asli test, export aur admin check, har coin ka chhota test, go-live list.
+- Aap ka apna NOWPayments test account asli test ke liye istemal nahi hoga (2FA ke liye Sumsub chahiye).
