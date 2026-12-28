@@ -2215,3 +2215,29 @@ Das sind neue Regeln und Coins, die nicht zu den bisherigen Phasen gehören. Wan
 - **Existing users:** with the default rule (10) every existing user is "new" until 10 completed payouts. Set both fields to 0 in the admin to switch the rule off.
 - **TXID into the export:** with NOWPayments configured the TXID comes from the provider (`metadata.txid`) and goes into the export by itself; to be proven in Phase 4 (never seen a real payout yet). The old "TXID required" wording applies only to the manual path (send from own wallet first, then type the TXID).
 - **Fees paid by the recipient (NOT built, research only):** NOWPayments' mass-payouts integration guide (Notion) lists an optional "Fee paid by user" feature; the guide says the service fee then rises to 1%; whether it is an API field is NOT confirmed (needs the official API docs / support). Tremendous: no source found that takes a reward fee from the recipient's amount; its fees are on the funding side (card 3%, bank / PayPal 4-6%, per the pricing page). Needs answers from NOWPayments and Tremendous support before any code; the admin fee % stays as it is until then.
+
+---
+
+## STATE end of 28 Dec 2026 (night): what is DONE and what is LEFT (read this first, "read handoff")
+
+### DONE (code on `merge-main-test`, latest `598add3`, pushed; NOT on main)
+- NOWPayments crypto payout Phases 1, 2, 3 (client, coin list + request, sending with state machine and job). Latest before tonight: `27b8d6d`.
+- NEW tonight (`598add3`): new users' first payouts manual (number OR dollars, admin card, both Tremendous and crypto), Solana (no memo/tag), max 8 coins at once. Tests pass, build ok.
+- Docs / answers: Harun fee research written (see the section above).
+
+### LEFT (in this order)
+1. **Deploy `598add3` to staging** (user): `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd backend && npm install && pm2 restart taskmint-staging-backend; cd ../frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`. Check: Admin > Settings has the card "New users: first payouts manual"; Solana tile appears when ticked; 5+ coins can be ticked; with the rule on a small request from a user with fewer than 10 completed payouts stays `pending`. Existing users count as "new" until 10 completed payouts (set both fields 0 to switch off).
+2. **Send Harun the German message** with the NOWPayments setup list (IP whitelist, test wallet, balance, API key, login, 2FA text key). The user needs a test Litecoin wallet address first.
+3. **Send Harun the questions** (not answered yet): 10 payouts or $100 or whichever first; do Tremendous payouts count or only crypto; do only manually reviewed payouts count; which are the 8 coins (Solana + one more unknown); fee questions (see below). Defaults used meanwhile: 10 payouts, dollars off, all methods count.
+4. **Phase 3 staging check without NOWPayments values** (still not reported): small Litecoin request stays `pending`, approve without TXID refused, approve with a TXID completes, a rejected request refunds the coins.
+5. **When Harun's four `NOWPAYMENTS_*` values arrive** (one-time link only, staging `.env` only, never chat / repo / this file): `pm2 restart taskmint-staging-backend`, tell Claude "values are in".
+6. **Phase 4 (NOT started):** first real payout about $1 (admin automatic limit very low, or 0 = all manual), check the state line in Admin > Withdrawals, TXID from the provider, the export row (TXID must arrive by itself), one tiny payout per coin, then the go-live list. Staging cron is off: a payout left at `sent` is refreshed by clicking approve again.
+7. **Fees paid by the recipient (Harun, NOT built):** needs answers first. NOWPayments: is "Fee paid by user" an API field / dashboard setting, and does the service fee rise to 1%? Tremendous: can the fee be taken from the recipient's reward, and is the fee known before the order? Then decide with the user (scope on Discord, price is the user's alone). Show the fee to the user in TaskMint; for crypto only as an estimate (`GET /v1/payout/fee`, summary only). The admin fee % stays until this is decided.
+8. **After the tests:** Harun changes his password and API key; the live server IP goes into his NOWPayments whitelist only at go-live; main merge only after asking right before.
+
+### Rules unchanged
+Never push to `main` without asking right before; deploys are the user's; no passwords / keys / addresses / other people's e-mails in this file; the untracked zips / csv in the repo root are never committed; Harun drafts: German, informal "du", no greeting, copy-paste block, only what was agreed, no prices; run backend tests per file with a time limit (7 files never exit on this PC: phase8, 13, 16, 18, 20, 22, 27).
+
+### ROMAN URDU
+- **Ho gaya:** NOWPayments Phase 1-3; aaj raat naya: naye user ki pehli payouts manual (10 payouts ya $ amount), Solana, 8 coins tak. Sab `merge-main-test` par (`598add3`), staging par abhi nahi.
+- **Baqi:** (1) staging par deploy aur check, (2) Harun ko setup wala message, (3) Harun ko sawal (10 ya $100, kaun si payouts ginti mein, aathwa coin kaun sa, fee), (4) Phase 3 ka staging check, (5) Harun ki values aane par Phase 4 ka asli test, (6) fee recipient se katne wala kaam, jo pehle NOWPayments/Tremendous ke jawab par depend karta hai, (7) test ke baad Harun password aur API key badle.
