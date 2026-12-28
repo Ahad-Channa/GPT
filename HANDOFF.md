@@ -2273,3 +2273,51 @@ Never push to `main` without asking right before; deploys are the user's; no pas
 - **Yaad rakhein:** fee rule badla NAHI hai. Recipient se fee katne wala kaam abhi baqi hai. Harun ko ye na kahein ke ho gaya.
 - Code: `merge-main-test` par `d25ba48` (push). Staging par `598add3`; Solana logo wala fix ka frontend deploy baqi.
 - Kal: (1) staging par `d25ba48` deploy aur 7 mein se faltu coins untick, (2) Harun ko NOWPayments setup message + sawal (pehle apna test Litecoin address), (3) Phase 3 check, (4) values aane par mujhe "values daal di" batayein -> Phase 4, (5) fees baad mein.
+
+---
+
+## 29 Dec 2026 (night): Harun's messages, fee docs research, CORRECTION "test account" was Harun's real account
+
+### 1. What Harun wrote (Discord 28/29 Dec) and what was answered
+- Harun's questions: why only 4 coins (he named 8); why the TXID does not reach the export by itself; why first payouts of new users are not manual for all providers; fees paid directly by the providers (recipient pays, Tremendous and crypto, user sees it in TaskMint); and why he must give API key / whitelist / login ("you do all that").
+- The user sent a point-by-point German answer (screenshot seen): 1) account items only the account owner can do, 2) with NOWPayments set up, Approve sends and the TXID comes from the provider, 3) up to 8 coins, catalog has 7, which 8?, 4) new-user rule covers all providers, 5) fees: docs read, Tremendous "fee charged to recipient" is a campaign setting, NOWPayments dashboard "Withdrawal Fee Paid By", real effect tested first, 6) closing line "the fees are a change to the previous process (until now fixed percent per method in the admin)". No price, no promise.
+- Then Harun (01:26-01:30): "you have full access to the account, you can do all that yourself, the only thing I can do is fund the balance; this is the ONLY account that exists, nobody ever said it is a test account; I confirmed by e-mail several times that you can log in". The user had answered "No, I have no access to your NOWPayments account, I only work with my own test account" (01:28, WRONG) and then asked which login e-mail it is; Harun: "that is the only account that exists".
+
+### 2. CORRECTION (important, supersedes every older "test account" line)
+- The NOWPayments account the user logs into (the dashboard e-mail Harun gave) is **Harun's only, REAL account**. It was never a test account. Everything done there is in his real account: the server IP (81.17.100.61) is already whitelisted; 2FA is OFF there; balance was $0.
+- Older lines in this file saying "the user's own test account" / "not Harun's" are wrong. Do not use the old "own test account, no sandbox" thinking: the first payout moves REAL money.
+- Rules for the test: first payout about $1, Litecoin only, only to the user's own whitelisted wallet; staging and live share ONE MongoDB, so on staging approve ONLY the own test request, never a real user's pending request; the four `NOWPAYMENTS_*` values on ONE server only (staging keeps `DISABLE_CRON_JOBS=true`).
+- Who can do what: the user can do API key, wallet whitelist, IP (done), `.env`. Only Harun can: fund the balance and turn 2FA on (turning it on triggers an identity check, Sumsub, of the account owner); the 2FA text key then goes into the server `.env` only. Payout verify needs 2FA, so Phase 4 is blocked until Harun does this.
+- Point 1 of the answer already sent asked Harun for e-mail/password/API key; that now contradicts his statement that the user has the login. Correct this in the next message.
+
+### 3. Fee history search (HANDOFF, not the Discord text)
+- 18 Dec: gift cards no fee, PayPal/bank have a payout fee, Visa unsure. 19 Dec: "the user pays the fee". 21 Dec 04:35: user must see why they get less; "the number must follow the admin setting"; the user told him the fee per method is typed in Admin > Settings > Tremendous Payouts (no objection recorded). 23 Dec: export asks for collected fees. 25 Dec: "users may pay the Tremendous fee twice".
+- "The provider takes the fee from the recipient, not set in the admin" first appears 28 Dec. So it IS a change; whether he said it earlier can only be checked by the user on Discord (search: Gebühr, Gebühren, Empfänger, fee). The sentence "a change to the previous process" is fine to keep but do not add "you wanted this on 21 Dec" unless the Discord text shows it.
+
+### 4. Fee docs research (not built; summary of docs, partly from summaries)
+- **Tremendous:** campaign field `fee_charged_to` = `SENDER` / `RECIPIENT` (per campaign, via `reward.campaign_id`; RECIPIENT = fee deducted from the recipient's reward; the campaign needs at least one fee-free product). PayPal / Venmo / Cash App / instant debit / ACH about 4-6 %, gift cards / prepaid / donations free; no fee field on products; order answer `payment.subtotal/total/fees` only after EXECUTED, so the real fee is known after the order. Unproven: whether the campaign setting applies when `products` is also sent, and whether the denomination is gross or net (needs one sandbox order). Help-center pages returned 403 (not read).
+- **NOWPayments:** dashboard setting "Withdrawal Fee Paid By: Receiver / Sender" (account level, no payout API field); fee estimate `GET /v1/payout/fee?currency&amount` (estimate, can differ); service fee when the receiver pays unclear (0.5 / 1 / 0 % sources conflict); payouts sandbox not documented. Payout verify with 2FA mandatory, unverified payouts rejected after 1 hour.
+- Design (only after the Tremendous sandbox test and NOWPayments dashboard check, and the user's scope/price decision): per-method "fee mode" (own % vs provider fee), estimate shown in the withdraw modal, real fee saved from the provider answer, extra export column. Plan file: `C:\Users\farru\.claude\plans\curried-singing-acorn-of-514270cd-3123-44df-931d-9ed5af5e7cc8.md` (local only).
+
+### 5. Decisions today
+- Fee work: verify first, then build; nothing built, nothing agreed, no price.
+- The real NOWPayments test is done with Harun's account (see correction); nothing sent to Harun after the 01:30 message.
+- The user does NOT reply to Harun tonight; continues at the office.
+
+---
+
+## TO DO AT THE OFFICE (30 Dec 2026) - start here
+
+1. `git pull --ff-only` in `GPT-merge-test` (2 commits behind). Deploy `d25ba48` (frontend) on staging; untick coins not wanted (7 were on).
+2. **Check the e-mail inbox** for what Harun says he confirmed several times (login / invite). Check on NOWPayments which items already exist in the account (API key? wallet whitelist?).
+3. **Send Harun the corrected message** (draft, German, informal "du", no greeting): "Missverständnis von mir: das Konto (E-Mail-Login) ist dein einziges, ich habe den Zugang, die Server-IP ist schon eingetragen; API-Key und Whitelist meiner Test-Wallet mache ich selbst. Von dir brauche ich nur, was nur du kannst: 2FA aktivieren (Identitätsprüfung durch dich) und mir den Text-Schlüssel sicher schicken, und ein kleines Guthaben (Litecoin zuerst). Erste Auszahlung ca. 1 Dollar." No price, no promise. Also still open for him: which is the 8th coin; do all payouts count for the new-user rule (10 payouts / $100).
+4. Make API key + whitelist the user's test Litecoin wallet in the account (the user needs a Litecoin address), put the four `NOWPAYMENTS_*` values only into the ONE server `.env`, `pm2 restart taskmint-staging-backend`, tell Claude "values are in" -> Phase 4 (about $1, TXID in export, tiny test per coin, go-live list). Blocked until Harun has turned on 2FA.
+5. Phase 3 staging check without values (request pending, approve without TXID refused, with TXID completes, reject refunds).
+6. Tremendous sandbox test of `fee_charged_to: RECIPIENT` (campaign, one $10 PayPal order, read `payment`), then decide fee scope/price with Harun. Do not say the fee rule is done.
+7. After the tests: Harun changes his password and API key (he pasted a password in Discord once; it was never stored or used).
+
+### ROMAN URDU
+- **Sab se zaroori galti sahih:** NOWPayments ka account jis mein aap login karte hain wo Harun ka ikloota **asli** account hai, test account nahi. IP wahan whitelist ho chuki hai, 2FA band hai, balance $0. Is liye pehli payout $1 ke aas-paas, sirf apne wallet par. Staging aur live ka database ek hai: sirf apni hi test request approve karein.
+- Aap Harun ko "mere paas access nahi" keh chuke hain, wo galat tha. Kal corrected message bhejein (upar draft). 2FA aur balance sirf Harun kar sakta hai (2FA par uski identity check aata hai); jab tak 2FA nahi, Phase 4 ruka hua hai.
+- Fee wala kaam: abhi kuch nahi banaya. Harun ne pehle (18-21 Dec) admin wali fee maani thi; "recipient se provider kaate" wali baat 28 Dec ko pehli baar aayi. Discord mein search karke dekhein.
+- Kal: (1) pull aur `d25ba48` deploy, (2) email inbox check, (3) corrected message Harun ko, (4) API key + wallet whitelist, `.env` mein values, (5) Phase 3 check, (6) Tremendous sandbox fee test.
