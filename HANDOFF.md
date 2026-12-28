@@ -2257,3 +2257,19 @@ Never push to `main` without asking right before; deploys are the user's; no pas
 - On the staging wallet 7 coins were ticked at that moment (Litecoin, Bitcoin, Ethereum, USDT, Dogecoin, TRON, Solana) although the admin card said "4 of 8". Untick the ones not wanted. Not yet checked which are on after the save.
 - The new-user rule on staging is only visible in the admin so far. Its real test (a small request from a user with fewer than 10 completed payouts stays `pending`) needs NOWPayments values (crypto) or an automatic Tremendous request: done in Phase 4 or with Tremendous sandbox.
 - Everything else in "LEFT" of the section "STATE end of 28 Dec 2026 (night)" is unchanged (message to Harun, questions, Phase 3 check, Phase 4, fees).
+
+---
+
+## 28 Dec 2026 (end of day, user goes home): Harun asked for the status; message drafted; WHERE WE STOP
+- **Harun (Discord, German):** "wie schauts aus? ich würde gerne fertig werden, du wolltest eigentlich vor 2 Tagen fertig werden". The user said: they do not delay on purpose, want to finish fast because of other work; real delays are genuine. Claude wrote a German status message (copy-paste, no date, no price, no promise). NOT confirmed whether the user sent it.
+- **Correction to keep in mind:** the user first said "fees rule changed". It was NOT: the recipient-pays-fee work is NOT built; the admin fee % is unchanged. The draft says so honestly. Do not tell Harun the fee rule is done.
+- **What the draft told Harun is done (all true):** NOWPayments Phase 1-3 (send, status, TXID automatic, export), automatic under the limit / manual above, new-user first-payouts-manual rule (admin card, default 10 payouts, dollars off, all methods count, Tremendous + crypto), Solana without memo, up to 8 coins.
+- **What the draft told Harun is open:** (1) fees paid by the recipient (needs NOWPayments "Fee paid by user" and the Tremendous answer first), (2) the real NOWPayments test needs his setup (IP whitelist, test wallet, balance, API key, login, 2FA text key; list sent separately), (3) which is the 8th coin (catalog has 7), (4) do all payouts count for the new-user rule or only crypto.
+- **Code state:** `merge-main-test` at `d25ba48` (pushed). Staging has `598add3`; the Solana logo fix `d25ba48` still needs the frontend deploy (command in the section above). Live has none of this. `delivery-postback-clean` carries this file.
+- **Tomorrow, in this order:** (1) deploy `d25ba48` to staging, untick coins not wanted (7 were on); (2) send Harun the NOWPayments setup message (the user needs a test Litecoin address first) and the questions; (3) Phase 3 check on staging; (4) when Harun's four `NOWPAYMENTS_*` values are in the staging `.env` and the backend is restarted, tell Claude "values are in" -> Phase 4 (about $1 real payout, export TXID check, tiny test per coin, go-live list); (5) fees only after the provider answers and the user's decision. Details: "STATE end of 28 Dec 2026 (night)" above.
+
+### ROMAN URDU
+- Harun ne status poocha ("2 din pehle khatam karna tha"). Aap ne kaha jaan kar delay nahi karte. German status message likha gaya (koi date, price ya waada nahi). Maloom nahi aap ne bheja ya nahi.
+- **Yaad rakhein:** fee rule badla NAHI hai. Recipient se fee katne wala kaam abhi baqi hai. Harun ko ye na kahein ke ho gaya.
+- Code: `merge-main-test` par `d25ba48` (push). Staging par `598add3`; Solana logo wala fix ka frontend deploy baqi.
+- Kal: (1) staging par `d25ba48` deploy aur 7 mein se faltu coins untick, (2) Harun ko NOWPayments setup message + sawal (pehle apna test Litecoin address), (3) Phase 3 check, (4) values aane par mujhe "values daal di" batayein -> Phase 4, (5) fees baad mein.
