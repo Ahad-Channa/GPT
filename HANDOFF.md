@@ -2248,3 +2248,12 @@ Never push to `main` without asking right before; deploys are the user's; no pas
 - `git log --oneline -1` on the staging server (`/var/www/taskmint-staging`) showed `27b8d6d` (branch `merge-main-test`). So staging has NOWPayments Phase 1-3 AND the admin card layout fix. It does NOT yet have `598add3` (new-user manual rule, Solana, 8 coins). This corrects the older lines that say staging is at `e90486c`.
 - Live (taskmint.me) has none of the NOWPayments work (never merged to `main`).
 - Next deploy command (user): see "LEFT" point 1 in the section "STATE end of 28 Dec 2026 (night)" above. After it, `git log --oneline -1` must show `598add3` or newer.
+
+---
+
+## 28 Dec 2026 (night): `598add3` deployed to staging by the user and seen working; Solana logo fix `d25ba48`
+- The user deployed `598add3` on staging and sent screenshots. Seen: Admin > Settings has the card "New users: first payouts manual" (values 10 and 0); the Crypto card shows "4 of 8 coins on"; the wallet shows Solana as a coin tile.
+- Bug found in the screenshot: the Solana tile had NO logo. Fixed in `d25ba48` (merge-main-test, pushed, frontend only: `SiSolana` + colour in `PayoutOptions.jsx`). Tests: `crypto-payouts` 6/6, build ok. **Staging still needs this frontend deploy:** `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test; cd frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`. Then `git log --oneline -1` shows `d25ba48`.
+- On the staging wallet 7 coins were ticked at that moment (Litecoin, Bitcoin, Ethereum, USDT, Dogecoin, TRON, Solana) although the admin card said "4 of 8". Untick the ones not wanted. Not yet checked which are on after the save.
+- The new-user rule on staging is only visible in the admin so far. Its real test (a small request from a user with fewer than 10 completed payouts stays `pending`) needs NOWPayments values (crypto) or an automatic Tremendous request: done in Phase 4 or with Tremendous sandbox.
+- Everything else in "LEFT" of the section "STATE end of 28 Dec 2026 (night)" is unchanged (message to Harun, questions, Phase 3 check, Phase 4, fees).
