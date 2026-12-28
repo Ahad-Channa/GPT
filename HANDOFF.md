@@ -2241,3 +2241,10 @@ Never push to `main` without asking right before; deploys are the user's; no pas
 ### ROMAN URDU
 - **Ho gaya:** NOWPayments Phase 1-3; aaj raat naya: naye user ki pehli payouts manual (10 payouts ya $ amount), Solana, 8 coins tak. Sab `merge-main-test` par (`598add3`), staging par abhi nahi.
 - **Baqi:** (1) staging par deploy aur check, (2) Harun ko setup wala message, (3) Harun ko sawal (10 ya $100, kaun si payouts ginti mein, aathwa coin kaun sa, fee), (4) Phase 3 ka staging check, (5) Harun ki values aane par Phase 4 ka asli test, (6) fee recipient se katne wala kaam, jo pehle NOWPayments/Tremendous ke jawab par depend karta hai, (7) test ke baad Harun password aur API key badle.
+
+---
+
+## Staging state checked by the user (2026-12-28, night)
+- `git log --oneline -1` on the staging server (`/var/www/taskmint-staging`) showed `27b8d6d` (branch `merge-main-test`). So staging has NOWPayments Phase 1-3 AND the admin card layout fix. It does NOT yet have `598add3` (new-user manual rule, Solana, 8 coins). This corrects the older lines that say staging is at `e90486c`.
+- Live (taskmint.me) has none of the NOWPayments work (never merged to `main`).
+- Next deploy command (user): see "LEFT" point 1 in the section "STATE end of 28 Dec 2026 (night)" above. After it, `git log --oneline -1` must show `598add3` or newer.
