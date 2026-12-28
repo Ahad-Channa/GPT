@@ -2182,3 +2182,26 @@ Das ist eine Änderung am bisherigen Ablauf (bisher feste Prozent im Admin). Wie
 - Ye **naya kaam** hai (abhi fee hamari apni % hai jo admin mein set hoti hai). Main ne kuch agree nahi kiya, koi price nahi.
 - Kal: pehle Discord mein purane agreement ke alfaaz dekhein. Agar ye pehle se scope mein nahi, to upar wale 3 sawal Harun ko bhejein. Jawab aane aur aap ke OK ke baghair code shuru nahi hoga.
 - Ye kaam NOWPayments test aur Phase 4 ke baad aata hai, unse pehle nahi.
+
+---
+
+## 28 Dec 2026 (night) - Harun: first payouts manual for new users + Solana + more coins (NEW, NOT agreed, NOT built, no price given)
+- Harun (Discord, German), meaning: (1) every new user's first 10 payouts are always manual, automatic rules apply only from the 11th; OR instead of a count, a value: only after the user has been paid $100 successfully through manual review are later payouts automatic (if they match the automatic rules). Reason: fraudsters doing quick tasks with many accounts and cashing out at once. (2) Currently only 6 of 8 coins exist and only 4 can be picked at once; Solana has a tag/memo option but it is not needed, Solana only WITHOUT tag/memo.
+- Facts from the handoff (code not re-checked tonight): automatic crypto send today needs all four `NOWPAYMENTS_*` values, user clean and not flagged, USD <= admin limit (0 = all manual), daily cap per user not exceeded (`cryptoCoins.js`). There is NO "first N payouts / first $X manual" rule. Known coins: Litecoin, Bitcoin, Ethereum, USDT (TRC20), Dogecoin, TRON (6); max 4 ticked is already enforced. Solana is not in the list; adding it without memo fits the existing "no coin that needs memo/tag" rule (address format check + NOWPayments coin code, not verified). The second missing coin is unknown.
+- Open questions (draft below, NOT sent): count (10) or value ($100) or whichever comes first; do Tremendous payouts count or only crypto; does "$100" count only payouts completed after manual review; which are the two missing coins.
+- This is new work (a new rule + coins). Claude agreed to nothing, no price. Decision, scope check on Discord and price are the user's alone. It probably belongs BEFORE the real automatic payouts go live, so before Phase 4 live use / go-live; Phase 4 test itself can run with auto limit 0 (all manual).
+
+### German questions for Harun (NOT sent; only questions, no yes, no price)
+```
+Written for: Harun (German, informal "du").
+Zu den neuen Punkten, damit ich es richtig verstehe:
+1) Neue User: Soll es die ersten 10 Auszahlungen sein, oder 100 $ erfolgreich ausgezahlt, oder das, was zuerst erreicht wird?
+2) Zählen dabei alle Auszahlungen (PayPal, Bank, Gutscheine, Krypto) oder nur Krypto?
+3) Bei den 100 $: zählen nur Auszahlungen, die nach manueller Prüfung abgeschlossen wurden?
+4) Solana ohne Tag/Memo ist klar. Welche zwei Coins fehlen noch außer Solana? Maximal 4 gleichzeitig auswählbar bleibt so.
+Das sind neue Regeln und Coins, die nicht zu den bisherigen Phasen gehören. Wann und wie wir das machen, besprechen wir danach separat.
+```
+
+### ROMAN URDU
+- Harun ne naya message bheja: naye user ki pehli 10 payouts manual (ya $100 successfully paid hone tak), phir automatic rules. Aur Solana bina memo ke, aur 8 mein se 6 coins hain.
+- Ye naya kaam hai. Main ne kuch agree nahi kiya, koi price nahi. Upar ke 4 sawal Harun ko bhejein; jawab aur aap ke OK ke baghair code shuru nahi hoga.
