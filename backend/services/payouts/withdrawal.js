@@ -6,6 +6,7 @@ const User = require('../../models/User');
 const { getClientIp } = require('../../utils/geo');
 const { loadCatalog, optionsFor, PAYOUT_COUNTRIES, DEFAULT_BRANDS } = require('./catalog');
 const { sendPayout } = require('./payoutService');
+const { isEstablishedUser } = require('./newUserRule');
 const { normalizeCampaignId } = require('./tremendousClient');
 
 // Feed / admin label for a gift card. "Amazon.de" already says the country, "Steam TR" ends with it,
@@ -120,6 +121,8 @@ async function createTremendousWithdrawal({ req, settings, user, body }, deps = 
   // Automatic only for small amounts from users nothing is flagged on.
   const clean = (user.fraudStatus || 'clean') === 'clean' && req.fraud?.flagged !== true;
   let auto = clean && q.usd <= config.autoLimitUSD;
+  // New users: the first payouts always wait for an admin (see newUserRule.js).
+  if (auto && !(await isEstablishedUser(user._id, settings, { Transaction: Tx }))) auto = false;
 
   // One database transaction: the coins leave the wallet and the payout record is written together, or neither.
   // A failure rolls the coins back, so no manual refund is needed (and none may be added: that would pay twice).

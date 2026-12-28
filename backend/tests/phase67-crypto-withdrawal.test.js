@@ -47,7 +47,7 @@ function fakeDeps({ balance = 100000, client } = {}) {
 }
 const user = (walletBalance = 100000) => ({ _id: 'u1', walletBalance });
 
-test('defaults: switch off, only Litecoin, never more than 4 coins', () => {
+test('defaults: switch off, only Litecoin, never more than the maximum', () => {
   const none = cryptoConfig({});
   assert.equal(none.enabled, false);
   assert.deepEqual(none.enabledCoins.map((c) => c.id), ['ltc']);
@@ -55,8 +55,9 @@ test('defaults: switch off, only Litecoin, never more than 4 coins', () => {
   assert.deepEqual(cryptoOptions({ coinsPerUSD: 1000 }), { enabled: false });
 
   const six = cryptoConfig(on(...COIN_CATALOG.map((c) => c.id)));
-  assert.equal(MAX_ENABLED_COINS, 4);
-  assert.deepEqual(six.enabledCoins.map((c) => c.id), ['ltc', 'btc', 'eth', 'usdttrc20']); // catalog order, cut at 4
+  assert.equal(MAX_ENABLED_COINS, 8);
+  assert.equal(six.enabledCoins.length, Math.min(COIN_CATALOG.length, MAX_ENABLED_COINS)); // catalog order, Solana included
+  assert.ok(six.enabledCoins.some((c) => c.id === 'sol'));
   // unknown ids are dropped, bad numbers fall back to the defaults
   const odd = cryptoConfig(settingsWith({ enabled: true, coins: [{ id: 'shib', enabled: true }, { id: 'btc', enabled: true, minUSD: 'x', feePercent: 99 }] }));
   assert.deepEqual(odd.enabledCoins.map((c) => c.id), ['btc']);
@@ -153,10 +154,8 @@ test('refused requests change nothing', async () => {
   await attempt(on('ltc'), { ...good, amount: 12.5 });
   await attempt(on('ltc'), { ...good, amount: 5000 }, { balance: 4999 }); // not enough balance
 
-  // a fifth coin never gets through even if it is stored as on
-  const five = cryptoConfig(on('ltc', 'btc', 'eth', 'usdttrc20', 'doge'));
-  assert.equal(five.enabledCoins.some((c) => c.id === 'doge'), false);
-  await attempt(on('ltc', 'btc', 'eth', 'usdttrc20', 'doge'), { coin: 'doge', amount: 5000, payoutDestination: ADDRESS.doge });
+  // a coin that is not switched on never gets through
+  await attempt(on('ltc', 'btc', 'eth', 'usdttrc20'), { coin: 'doge', amount: 5000, payoutDestination: ADDRESS.doge });
 });
 
 test('the provider checks the address before any coin leaves the wallet', async () => {

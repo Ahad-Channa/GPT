@@ -26,8 +26,8 @@ test('the admin card lists the same coins as the server and allows at most 4', (
   const settings = read('pages/admin/AdminSettings.jsx');
   const screenIds = [...settings.matchAll(/\{ id: '([a-z0-9]+)', label:/g)].map((m) => m[1]);
   assert.deepEqual(screenIds, serverIds);
-  assert.match(server, /MAX_ENABLED_COINS = 4/);
-  assert.match(settings, /MAX_CRYPTO_COINS = 4/);
+  assert.match(server, /MAX_ENABLED_COINS = 8/);
+  assert.match(settings, /MAX_CRYPTO_COINS = 8/);
   assert.match(settings, /cryptoPayouts: \{/); // saved with the rest of the settings
   assert.match(settings, /At most \$\{MAX_CRYPTO_COINS\} crypto coins can be switched on/);
   assert.match(settings, /Crypto Payouts/);

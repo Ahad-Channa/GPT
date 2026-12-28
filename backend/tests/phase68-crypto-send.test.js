@@ -298,6 +298,7 @@ test('the job does nothing without NOWPayments and never touches failed or unkno
 // ---- the request: automatic or left for the admin ----
 const settings = (extra = {}) => ({
   coinsPerUSD: 1000,
+  newUserManual: { manualPayouts: 0, manualUSD: 0 }, // the new-user rule is tested in phase69
   cryptoPayouts: { enabled: true, autoLimitUSD: 5, autoDailyUSD: 10, coins: [{ id: 'ltc', enabled: true, minUSD: 1, feePercent: 5 }], ...extra },
 });
 

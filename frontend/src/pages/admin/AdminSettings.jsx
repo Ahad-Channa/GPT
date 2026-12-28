@@ -80,7 +80,7 @@ const tremendousForm = (saved) => ({
   campaignId: saved?.campaignId || '',
 });
 
-// Same coins as backend/services/payouts/cryptoCoins.js (a test keeps the two lists equal). At most 4 may be switched on.
+// Same coins as backend/services/payouts/cryptoCoins.js (a test keeps the two lists equal). At most 8 may be switched on.
 export const CRYPTO_COINS = [
   { id: 'ltc', label: 'Litecoin' },
   { id: 'btc', label: 'Bitcoin' },
@@ -88,8 +88,9 @@ export const CRYPTO_COINS = [
   { id: 'usdttrc20', label: 'USDT (TRC20)' },
   { id: 'doge', label: 'Dogecoin' },
   { id: 'trx', label: 'TRON' },
+  { id: 'sol', label: 'Solana' },
 ];
-export const MAX_CRYPTO_COINS = 4;
+export const MAX_CRYPTO_COINS = 8;
 const cryptoForm = (saved) => {
   const stored = Array.isArray(saved?.coins) ? saved.coins : [];
   return {
@@ -102,6 +103,8 @@ const cryptoForm = (saved) => {
     }),
   };
 };
+
+const newUserForm = (saved) => ({ manualPayouts: saved?.manualPayouts ?? 10, manualUSD: saved?.manualUSD ?? 0 });
 
 const AdminSettings = () => {
   const { currentUser, isPrimaryAdmin } = useAuth();
@@ -120,6 +123,7 @@ const AdminSettings = () => {
   const [showGlobalStats, setShowGlobalStats] = useState(false);
   const [tremendous, setTremendous] = useState(tremendousForm());
   const [cryptoPay, setCryptoPay] = useState(cryptoForm());
+  const [newUser, setNewUser] = useState(newUserForm());
   const [earnHoldEnabled, setEarnHoldEnabled] = useState(false);
   const [earnHoldThreshold, setEarnHoldThreshold] = useState('');
   const [earnHoldDays, setEarnHoldDays] = useState('');
@@ -157,6 +161,7 @@ const AdminSettings = () => {
       setShowGlobalStats(Boolean(data.settings.showGlobalStats));
       setTremendous(tremendousForm(data.settings.tremendousPayouts));
       setCryptoPay(cryptoForm(data.settings.cryptoPayouts));
+      setNewUser(newUserForm(data.settings.newUserManual));
       setDirty(false);
     } catch (err) {
       setError(err.message || 'Failed to load settings');
@@ -172,6 +177,11 @@ const AdminSettings = () => {
 
   const updateTremendous = (field, value) => {
     setTremendous((prev) => ({ ...prev, [field]: value }));
+    markDirty();
+  };
+
+  const updateNewUser = (field, value) => {
+    setNewUser((prev) => ({ ...prev, [field]: value }));
     markDirty();
   };
 
@@ -242,6 +252,7 @@ const AdminSettings = () => {
             dailyBonusReward: earnReward.map(Number),
           },
           showGlobalStats,
+          newUserManual: { manualPayouts: Number(newUser.manualPayouts), manualUSD: Number(newUser.manualUSD) },
           tremendousPayouts: { ...tremendous, brands: tremendous.brands.split(',').map((b) => b.trim()).filter(Boolean) },
           cryptoPayouts: {
             enabled: cryptoPay.enabled,
@@ -702,6 +713,20 @@ const AdminSettings = () => {
                 setNewBrand('');
               }} style={{ padding: '0.5rem 0.9rem', borderRadius: 8, border: 0, background: '#24324D', color: '#FFFFFF', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}>Add</button>
             </div>
+          </div>
+        </div>
+
+        {/* New users: first payouts are always manual (all payout methods) */}
+        <div style={{ gridColumn: '1 / -1', background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, padding: '1.25rem', marginBottom: '1.25rem' }}>
+          <h3 style={{ color: '#0E0F0C', fontSize: '0.95rem', fontWeight: 700, margin: 0, fontFamily: "'Bricolage Grotesque', sans-serif" }}>New users: first payouts manual</h3>
+          <p style={{ color: '#6B7280', fontSize: '0.75rem', margin: '4px 0 12px', maxWidth: 820, lineHeight: 1.5 }}>Until a user has this many completed payouts, or has been paid this many dollars (whichever is reached first), every payout of that user waits for an admin, even when it is under the automatic limit. Counts completed payouts of every method. 0 switches one of the two off; both 0 = no such rule. Applies to Tremendous and crypto.</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.75rem', maxWidth: 560 }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600 }}>Manual until this many payouts are completed (0 = off)
+              <input type="number" min="0" step="1" value={newUser.manualPayouts} onChange={(e) => updateNewUser('manualPayouts', e.target.value)} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.75rem', color: '#6B7280', fontWeight: 600 }}>Or until this many dollars are paid out ($, 0 = off)
+              <input type="number" min="0" step="1" value={newUser.manualUSD} onChange={(e) => updateNewUser('manualUSD', e.target.value)} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.7rem', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: '0.85rem' }} />
+            </label>
           </div>
         </div>
 

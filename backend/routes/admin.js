@@ -34,6 +34,7 @@ const { parseRange, toCsv, selectRows, ratesNeeded, MAX_DAYS } = require('../ser
 const BookOrder = require('../models/BookOrder');
 const EXPORT_MAX_ROWS = 20000;
 const { payoutConfig } = require('../services/payouts/withdrawal');
+const { newUserRule } = require('../services/payouts/newUserRule');
 const { cryptoConfig, COIN_CATALOG, MAX_ENABLED_COINS } = require('../services/payouts/cryptoCoins');
 const { sendCryptoPayout, refreshCryptoPayout, isNewStyleCrypto } = require('../services/payouts/cryptoPayout');
 const { isConfigured: nowPaymentsConfigured } = require('../services/payouts/nowpaymentsClient');
@@ -1358,10 +1359,10 @@ router.get('/settings', requirePermission('manage_withdrawals'), async (req, res
 // PUT update platform settings
 router.put('/settings', requirePermission('manage_withdrawals'), async (req, res) => {
   try {
-    const { withdrawalFeePercent, withdrawalMethods, coinsPerUSD, rewardEngine, referralConfig, earningHoldConfig, showGlobalStats, tremendousPayouts, cryptoPayouts } = req.body;
+    const { withdrawalFeePercent, withdrawalMethods, coinsPerUSD, rewardEngine, referralConfig, earningHoldConfig, showGlobalStats, tremendousPayouts, cryptoPayouts, newUserManual } = req.body;
     const settings = await Settings.getSingleton();
 
-    // Crypto payouts: only coins of the catalog, values bounded, never more than 4 switched on. Checked before anything is changed.
+    // Crypto payouts: only coins of the catalog, values bounded, never more than MAX_ENABLED_COINS switched on. Checked before anything is changed.
     let cryptoNext = null;
     if (cryptoPayouts !== undefined && cryptoPayouts !== null && typeof cryptoPayouts === 'object') {
       const current = cryptoConfig(settings);
@@ -1457,6 +1458,18 @@ router.put('/settings', requirePermission('manage_withdrawals'), async (req, res
 
     if (cryptoNext) settings.set('cryptoPayouts', cryptoNext);
 
+    if (newUserManual !== undefined && newUserManual !== null && typeof newUserManual === 'object') {
+      const current = newUserRule(settings);
+      const within = (value, fallback, max) => {
+        const n = Number(value);
+        return value !== '' && value !== null && value !== undefined && Number.isFinite(n) && n >= 0 && n <= max ? n : fallback;
+      };
+      settings.set('newUserManual', {
+        manualPayouts: Math.floor(within(newUserManual.manualPayouts, current.manualPayouts, 1000)),
+        manualUSD: within(newUserManual.manualUSD, current.manualUSD, 100000),
+      });
+    }
+
     if (rewardEngine !== undefined) {
       settings.rewardEngine = { ...settings.rewardEngine, ...rewardEngine };
     }
@@ -1465,7 +1478,7 @@ router.put('/settings', requirePermission('manage_withdrawals'), async (req, res
 
     await createLog(req.dbUser._id, 'ADJUST_BALANCE', null, {
       action: 'UPDATE_SETTINGS',
-      changes: { withdrawalFeePercent, coinsPerUSD, withdrawalMethods, rewardEngine, tremendousPayouts, cryptoPayouts },
+      changes: { withdrawalFeePercent, coinsPerUSD, withdrawalMethods, rewardEngine, tremendousPayouts, cryptoPayouts, newUserManual },
     });
 
     res.json({ success: true, settings: withoutCashSpin(settings) });

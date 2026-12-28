@@ -19,7 +19,7 @@ const catalog = {
     product('CHAR', 'charity', 'Charity', ['DE'], [usd(1, 10)]),
   ],
 };
-const settings = (extra = {}) => ({ coinsPerUSD: 1000, tremendousPayouts: { enabled: true, ...extra } });
+const settings = (extra = {}) => ({ coinsPerUSD: 1000, newUserManual: { manualPayouts: 0, manualUSD: 0 }, tremendousPayouts: { enabled: true, ...extra } });
 const req = (fraud) => ({ fraud, app: { get: () => 1 }, ip: '1.2.3.4' });
 
 test('options follow the country: listed brands only, own currency, every country Tremendous lists', () => {

@@ -7,10 +7,11 @@ const User = require('../../models/User');
 const { WithdrawalError } = require('./withdrawal');
 const { createNowPaymentsClient, isConfigured, NowPaymentsError } = require('./nowpaymentsClient');
 const { sendCryptoPayout } = require('./cryptoPayout');
+const { isEstablishedUser } = require('./newUserRule');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const MAX_ENABLED_COINS = 4; // agreed scope: at most 4 coins. More is an extension, not a setting.
+const MAX_ENABLED_COINS = 8; // Harun 28 Dec: up to 8 coins at once (the first scope said 4).
 const DEFAULT_MIN_USD = 1;
 const DEFAULT_FEE_PERCENT = 5;
 
@@ -22,6 +23,8 @@ const COIN_CATALOG = Object.freeze([
   { id: 'usdttrc20', symbol: 'USDT', label: 'USDT (TRC20)', network: 'Tron (TRC20)', address: /^T[1-9A-HJ-NP-Za-km-z]{33}$/ },
   { id: 'doge', symbol: 'DOGE', label: 'Dogecoin', network: 'Dogecoin', address: /^D[5-9A-HJ-NP-U][1-9A-HJ-NP-Za-km-z]{32}$/ },
   { id: 'trx', symbol: 'TRX', label: 'TRON', network: 'Tron', address: /^T[1-9A-HJ-NP-Za-km-z]{33}$/ },
+  // Solana without memo / tag (not needed for Solana). NOWPayments checks the address again when it is configured.
+  { id: 'sol', symbol: 'SOL', label: 'Solana', network: 'Solana', address: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/ },
 ]);
 
 const coinById = (id) => COIN_CATALOG.find((c) => c.id === String(id || '').toLowerCase()) || null;
@@ -32,7 +35,7 @@ const number = (value, fallback, { min = 0, max = Infinity } = {}) => {
 };
 
 // What the admin saved, cleaned up. `coins` lists every known coin (the admin card shows all of them);
-// `enabledCoins` is what users may use: switched on, in catalog order, never more than 4.
+// `enabledCoins` is what users may use: switched on, in catalog order, never more than MAX_ENABLED_COINS.
 function cryptoConfig(settings) {
   const raw = settings?.cryptoPayouts || {};
   const saved = Array.isArray(raw.coins) ? raw.coins : [];
@@ -117,6 +120,8 @@ async function createCryptoWithdrawal({ req, settings, user, body }, deps = {}) 
   // Automatic only when NOWPayments is set up, for users nothing is flagged on, and for small amounts (limit 0 = never).
   const clean = (user.fraudStatus || 'clean') === 'clean' && req?.fraud?.flagged !== true;
   let auto = Boolean(client) && clean && config.autoLimitUSD > 0 && q.usd <= config.autoLimitUSD;
+  // New users: the first payouts always wait for an admin (see newUserRule.js).
+  if (auto && !(await isEstablishedUser(user._id, settings, { Transaction: Tx }))) auto = false;
   if (client) {
     let valid;
     try {

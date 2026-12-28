@@ -50,8 +50,13 @@ const settingsSchema = new mongoose.Schema(
       campaignId: { type: String, default: '' },            // Tremendous campaign: logo and text of the payout e-mail (optional)
       brands: { type: [String], default: ['Amazon', 'Netflix', 'Google Play', 'Steam', 'PlayStation', 'Xbox', 'Spotify', 'Apple'] },
     },
+    // New users: first payouts are always manual (any method). Number OR dollars, whichever is reached first; 0 = that part off.
+    newUserManual: {
+      manualPayouts: { type: Number, default: 10, min: 0 },
+      manualUSD: { type: Number, default: 0, min: 0 },
+    },
     // Crypto payouts (NOWPayments). Off = the old Litecoin method above works as before.
-    // coins: only the ids of services/payouts/cryptoCoins.js count, at most 4 switched on (checked in cryptoConfig).
+    // coins: only the ids of services/payouts/cryptoCoins.js count, at most 8 switched on (checked in cryptoConfig).
     cryptoPayouts: {
       enabled: { type: Boolean, default: false },
       coins: {
