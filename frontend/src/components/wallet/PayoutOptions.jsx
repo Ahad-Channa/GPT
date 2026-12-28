@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { FiX, FiAlertCircle, FiLoader, FiBook } from 'react-icons/fi';
 import { FaPaypal, FaUniversity, FaCreditCard, FaGift, FaCoins } from 'react-icons/fa';
-import { SiLitecoin, SiBitcoin, SiEthereum, SiTether, SiDogecoin } from 'react-icons/si';
+import { SiLitecoin, SiBitcoin, SiEthereum, SiTether, SiDogecoin, SiSolana } from 'react-icons/si';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -18,8 +18,8 @@ const BODY = { fontFamily: '"Poppins", sans-serif' };
 const ICONS = { book: FiBook, paypal: FaPaypal, bank: FaUniversity, visa: FaCreditCard, giftcard: FaGift, litecoin: SiLitecoin };
 const ICON_COLORS = { paypal: '#00457C', bank: '#24324D', visa: '#1A1F71', giftcard: '#7C3AED', litecoin: '#345D9D' };
 // One icon per crypto coin (ids as in backend/services/payouts/cryptoCoins.js).
-const COIN_ICONS = { ltc: SiLitecoin, btc: SiBitcoin, eth: SiEthereum, usdttrc20: SiTether, doge: SiDogecoin, trx: FaCoins };
-const COIN_COLORS = { ltc: '#345D9D', btc: '#F7931A', eth: '#627EEA', usdttrc20: '#26A17B', doge: '#C2A633', trx: '#E50914' };
+const COIN_ICONS = { ltc: SiLitecoin, btc: SiBitcoin, eth: SiEthereum, usdttrc20: SiTether, doge: SiDogecoin, trx: FaCoins, sol: SiSolana };
+const COIN_COLORS = { ltc: '#345D9D', btc: '#F7931A', eth: '#627EEA', usdttrc20: '#26A17B', doge: '#C2A633', trx: '#E50914', sol: '#9945FF' };
 
 const money = (value, currency) => `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${currency}`;
 
