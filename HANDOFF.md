@@ -2321,3 +2321,49 @@ Never push to `main` without asking right before; deploys are the user's; no pas
 - Aap Harun ko "mere paas access nahi" keh chuke hain, wo galat tha. Kal corrected message bhejein (upar draft). 2FA aur balance sirf Harun kar sakta hai (2FA par uski identity check aata hai); jab tak 2FA nahi, Phase 4 ruka hua hai.
 - Fee wala kaam: abhi kuch nahi banaya. Harun ne pehle (18-21 Dec) admin wali fee maani thi; "recipient se provider kaate" wali baat 28 Dec ko pehli baar aayi. Discord mein search karke dekhein.
 - Kal: (1) pull aur `d25ba48` deploy, (2) email inbox check, (3) corrected message Harun ko, (4) API key + wallet whitelist, `.env` mein values, (5) Phase 3 check, (6) Tremendous sandbox fee test.
+
+---
+
+## 31 Dec 2026 (night): Harun impatient; he turned 2FA on; text key confusion; USDT is on BSC; official NOWPayments docs read; "must be automatic"
+
+### 1. Discord (30-31 Dec), meaning
+- Harun (30 Dec 00:23 - 31 Dec 01:18): wants to finish; "you wanted everything done this morning"; "others who use NOWPayments did the whole setup in one day"; asks several times for the real status ("wie weit bist du?", "arbeitest du dran? ich seh keinerlei Fortschritt"). The user answered 30 Dec 12:35 "very ill the last two days, will test everything today". He also asks (30 Dec 23:42) to **undo the header logo change** ("bigger and just as bad"): NEW request, not decided; the user decides (the logo change was the earlier `TaskMint_Header_Logo_Sharp` work).
+- Harun said (first, before the above, still open): new-user rule must need at least 10 payouts AND at least $100 total, not either one. Defaults in admin are 10 payouts / $0 and "either" logic: to be checked and changed after the user's OK.
+- Harun: "NOWPayments will hold only ONE coin; I will not deposit Litecoin, only a stable coin; NOWPayments sends from that balance in all coins we offer", later: "I do not have to hold Solana, Litecoin, BTC, ETH, one stable coin is enough?", and after the docs answer: **"no, this must work automatically; I asked 2 different people several times, both said exactly the same"**.
+- Harun turned **2FA on** in the account. He asked "what do you mean with text key? nowhere was a text key; do you mean the backup code? or the code from the authenticator I typed in? NOWPayments gave me nothing". The setup screen apparently showed only the QR code. Backup codes and the 6-digit code are NOT what we need (the 6-digit code changes every 30 s).
+- His balance screenshot: the only asset is **USDT on BSC** (primary), $0. Our catalog has only `usdttrc20`. 
+- NOWPayments dialog (his words): turning 2FA off restricts payouts for 24 hours. Whether turning it on again lifts that is not documented. Decision (user): not decided; the advice was to turn it off/on once to see the key, accept the 24 h wait (balance is $0 anyway).
+- Which drafts were really sent was not confirmed by the user; Harun's answers show that the text-key explanation was sent. The corrected "account is yours, I have access" message of 29 Dec: see the section of 29 Dec.
+
+### 2. Official NOWPayments docs, read 31 Dec by two web-fetch agents (Postman collection JSON, nowpayments.io blog; the end of the collection and the Notion integration guide were NOT read)
+- Payout verify with a 2FA code is **mandatory by default**; no skip / flag documented. Verify accepts the authenticator code OR an e-mail code (e-mail if no 2FA app). Docs: "Using the API you can automate 2fa by implementing the OTP generation library in your code": our approach (secret on the server) is the documented one. 10 attempts; unverified payouts rejected after 1 hour (another line says they stay "creating": not reconciled).
+- Setup screen / "text key" name / the 24 h restriction: **not in any official page**.
+- Balance: nothing says a payout in coin X can be taken from a balance in another coin. API has **POST /v1/conversion** (`from_currency`, `to_currency`, `amount`; statuses WAITING, PROCESSING, FINISHED, REJECTED; GET /v1/conversion/:id). **Auto-conversion at payout time exists only in the dashboard (Mass Payouts), "not supported via API"** (NOWPayments blog "Simplify Mass Payouts with Auto-Conversion"); it also needs "Withdrawal fee paid by = Receiver", minimum $1. So with API payouts: either balance per coin, or our code converts first (NEW work, not agreed, no price).
+- **Whitelists:** IP and wallet addresses are required by default for payouts ("Payouts can be requested only using a whitelisted IP address, and to whitelisted wallet addresses"). Disabling is by request to NOWPayments (partners@nowpayments.io): wallet whitelist up to 48 hours, IP one business day. Real users' payouts (any address) need the wallet whitelist off: Harun's security decision as the account owner. For the first test only the user's own wallet must be whitelisted.
+- Currency codes: `usdttrc20`, `usdterc20`, `usdt` appear; `usdtbsc` only in sub-partner examples (not in the currency list); to confirm with `GET /v1/currencies` on the real account.
+- Fees: no fee-payer field in create payout (`fee_paid_by: null` in responses, unexplained); estimate `GET /v1/payout/fee` ("can differ"); blog mentions the dashboard "Withdrawal fee paid by" setting.
+
+### 3. Answer prepared for Harun (German; sent or not not confirmed)
+- Points: (1) 2FA mandatory, we need the text key (setup key next to the QR code, not the 6-digit code, not backup codes), via a one-time link, never in chat; (2) stable coin for everything: auto-conversion only in the dashboard, not via API; API has a conversion endpoint, so it would be an extension to talk about separately; (3) USDT BSC vs TRC20: ask which for the first test; (4) wallet whitelist on by default, for real users must be requested off (his decision); (5) 2FA off/on and the 24 h wait.
+- Final reply to "must work automatically": quote the blog sentence ("At the moment, this functionality is available only in the dashboard. It is not supported via API.") + the Postman "Conversions" folder; say the API way needs a conversion step before each payout (extension, separate talk), the test with one coin is not affected. No price, no promise, no new work accepted. The user should open the blog link himself before sending (the quote came from an agent).
+
+### 4. What is true now / what is open
+- Code: nothing changed today. `merge-main-test` at `d25ba48` (staging has `598add3`; `d25ba48` frontend deploy still pending).
+- Account: Harun's only real NOWPayments account; IP 81.17.100.61 already whitelisted; 2FA now ON (his authenticator), **text key not available to us**; balance $0 (USDT BSC). Phase 4 is blocked until the text key (or the QR screenshot, which holds the same key) arrives over a one-time link, a balance is in, and a coin decision is made (USDT TRC20 vs BSC added to the catalog = NEW small work, not agreed).
+- **A one-time link tool is NOT ready yet** (the user must choose a way before sending any "I send you a link" message). Never ask for the key / QR in chat.
+- Open decisions of the user (not mine): header logo undo (new request), BSC in the catalog, conversion step, fee mode, price/scope for any of it, answer on the new-user rule (10 payouts AND $100).
+
+---
+
+## TO DO AT THE OFFICE (next working day after 31 Dec 2026) - start here
+
+1. `git pull --ff-only` in `GPT-merge-test`; deploy `d25ba48` (frontend) on staging; untick the extra coins.
+2. Decide how the text key will reach us (one-time link); then send Harun the reply for 2FA text key (or QR screenshot as the fallback) + the docs references answer + the coin question (TRC20 vs BSC). Check the e-mail inbox for his earlier "login confirmed" mails.
+3. When the key and a balance are there: put the four `NOWPAYMENTS_*` values only into ONE server `.env`, restart the backend, create the API key if not yet, whitelist the user's own wallet, tell Claude "values are in" -> Phase 4 (about $1 in the coin that has balance). Check `GET /v1/currencies` for the real USDT code.
+4. Phase 3 staging check; Tremendous sandbox fee test; new-user rule change to 10 AND $100 (needs OK); logo question.
+
+### ROMAN URDU
+- Harun ne 2FA on kar di, lekin text key nahi mili (shayad sirf QR dikha). 6-digit code aur backup codes nahi chahiye. Key ya to QR ke saath wala text hai, ya QR ki screenshot (wahi key). Einmal-Link ka tareeqa abhi tayyar nahi, chat mein kuch nahi.
+- Uska balance USDT **BSC** hai, hamare catalog mein sirf TRC20 hai. 2FA off karne par NOWPayments 24 ghante payout restrict karta hai (docs mein nahi, sirf us ke dialog mein).
+- Docs ne tay kiya: 2FA verify zaroori, secret server par chahiye. Ek stable coin se sab coins: auto-conversion sirf dashboard mein, API se nahi; API mein conversion endpoint hai, yani hum bana sakte hain lekin naya kaam (pehle tay nahi). Wallet whitelist default on, asli users ke liye NOWPayments se band karwana padega (Harun ka faisla).
+- Harun naraz hai, logo wapas karne ki nayi request bhi hai (aap ka faisla). Kuch code nahi badla.
