@@ -17,7 +17,7 @@ async function runCryptoPayoutJob({ env = process.env, now = Date.now(), logger 
     transactionType: 'withdrawal',
     method: { $in: ['litecoin', 'crypto'] },
     $or: [
-      { status: 'pending', 'metadata.cryptoPayout.state': { $in: ['created', 'sent'] } },
+      { status: 'pending', 'metadata.cryptoPayout.state': { $in: ['converting', 'created', 'sent'] } },
       { status: 'completed', 'metadata.cryptoPayout.txidPending': true },
     ],
   }).select('_id status metadata.cryptoPayout.state').lean();
@@ -25,7 +25,7 @@ async function runCryptoPayoutJob({ env = process.env, now = Date.now(), logger 
   let checked = 0;
   for (const row of rows) {
     try {
-      if (row.status === 'pending' && row.metadata?.cryptoPayout?.state === 'created') await send(row._id, { env, now });
+      if (row.status === 'pending' && ['created', 'converting'].includes(row.metadata?.cryptoPayout?.state)) await send(row._id, { env, now });
       else await refresh(row._id, { env });
       checked += 1;
     } catch (err) {

@@ -25,6 +25,7 @@ const TXID_OK = /^[A-Za-z0-9]{20,128}$/;
 const UNCLEAR_STATES = ['failed', 'unknown'];
 const CRYPTO_STATE_TEXT = {
   sending: { text: 'sending', color: '#D97706' },
+  converting: { text: 'converting the balance first (approve again or wait a few minutes)', color: '#D97706' },
   created: { text: 'created, waiting for the 2FA confirmation', color: '#D97706' },
   verifying: { text: 'confirming', color: '#D97706' },
   sent: { text: 'sent, waiting for FINISHED', color: '#2563EB' },

@@ -1158,7 +1158,7 @@ router.put('/withdrawals/:id/approve', requirePermission('manage_withdrawals'), 
       const result = cryptoState === 'sent'
         ? await refreshCryptoPayout(tx._id)
         : await sendCryptoPayout(tx._id, { approvedBy: req.dbUser.email });
-      if (!result || !['sent', 'created'].includes(result.state)) {
+      if (!result || !['sent', 'created', 'converting'].includes(result.state)) {
         return res.status(502).json({ success: false, error: `NOWPayments did not send it: ${result?.tx?.metadata?.cryptoPayout?.error || result?.state || 'unknown result'}` });
       }
       await createLog(req.dbUser._id, 'APPROVE_WITHDRAWAL', tx.userId._id, {

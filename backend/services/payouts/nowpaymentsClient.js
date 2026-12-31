@@ -73,6 +73,18 @@ function describeStatus(status) {
   }
 }
 
+// Custody conversion (POST /v1/conversion): WAITING and PROCESSING are not final, FINISHED and REJECTED are.
+function describeConversion(status) {
+  const name = String(status || '').toUpperCase();
+  switch (name) {
+    case 'FINISHED': return { status: name, state: 'finished' };
+    case 'REJECTED': return { status: name, state: 'rejected' };
+    case 'WAITING':
+    case 'PROCESSING': return { status: name, state: 'in_progress' };
+    default: return { status: name, state: 'unknown' };
+  }
+}
+
 function createNowPaymentsClient({ env = process.env, fetchImpl = globalThis.fetch, timeoutMs = TIMEOUT_MS, now = () => Date.now() } = {}) {
   if (!isConfigured(env)) {
     throw new NowPaymentsError('NOWPayments is not configured (NOWPAYMENTS_API_KEY, NOWPAYMENTS_EMAIL, NOWPAYMENTS_PASSWORD, NOWPAYMENTS_2FA_SECRET)');
@@ -161,6 +173,19 @@ function createNowPaymentsClient({ env = process.env, fetchImpl = globalThis.fet
     };
   }
 
+  function shapeConversion(r) {
+    if (!r || r.id === undefined || r.id === null) throw new NowPaymentsError('Unreadable conversion answer from NOWPayments');
+    const toAmount = r.to_amount === null || r.to_amount === undefined ? null : Number(r.to_amount);
+    return {
+      conversionId: String(r.id),
+      ...describeConversion(r.status),
+      from: r.from_currency ? String(r.from_currency).toLowerCase() : null,
+      to: r.to_currency ? String(r.to_currency).toLowerCase() : null,
+      fromAmount: r.from_amount === null || r.from_amount === undefined ? null : Number(r.from_amount),
+      toAmount: Number.isFinite(toAmount) ? toAmount : null,
+    };
+  }
+
   return {
     baseUrl,
 
@@ -212,6 +237,25 @@ function createNowPaymentsClient({ env = process.env, fetchImpl = globalThis.fet
       return true;
     },
 
+    // Changes custody balance from one coin to another (NOWPayments support: needs the JWT only, no 2FA, fee 0.5 %, usually minutes).
+    // `amount` is in the from-coin. A timeout (error.status === null) means the conversion may exist.
+    async createConversion({ from, to, amount }) {
+      const value = Number(amount);
+      if (!from || !to || !(value > 0)) throw new NowPaymentsError('Conversion needs from, to and an amount');
+      const { data } = await withJwt('POST', '/conversion', {
+        amount: Math.round(value * 100) / 100,
+        from_currency: String(from).toLowerCase(),
+        to_currency: String(to).toLowerCase(),
+      });
+      return shapeConversion(data?.result);
+    },
+
+    async getConversion(conversionId) {
+      if (!conversionId) throw new NowPaymentsError('Status needs the conversion id');
+      const { data } = await withJwt('GET', `/conversion/${encodeURIComponent(conversionId)}`);
+      return shapeConversion(data?.result);
+    },
+
     // Status of one payout by its payout id (the collection lists only the API key for this call).
     async getPayout(payoutId) {
       if (!payoutId) throw new NowPaymentsError('Status needs the payout id');
@@ -221,4 +265,4 @@ function createNowPaymentsClient({ env = process.env, fetchImpl = globalThis.fet
   };
 }
 
-module.exports = { createNowPaymentsClient, NowPaymentsError, isConfigured, totp, base32Decode, describeStatus, REQUIRED_ENV };
+module.exports = { createNowPaymentsClient, NowPaymentsError, isConfigured, totp, base32Decode, describeStatus, describeConversion, REQUIRED_ENV };

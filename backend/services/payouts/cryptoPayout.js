@@ -2,7 +2,9 @@
 // every action first claims the transaction atomically, and the payout carries the transaction id as unique_external_id.
 // State lives in metadata.cryptoPayout.state (never in metadata.payout, that belongs to Tremendous):
 //   sending   claimed, written BEFORE the call to NOWPayments
-//   created   NOWPayments has the payout, the 2FA confirmation is still to do (a retry only confirms, never creates)
+//   converting only when NOWPAYMENTS_FUNDING_COIN is set: the balance held in that coin is changed into the payout coin first
+//             (POST /v1/conversion), the payout is created only after the conversion is FINISHED; a retry resumes it, never converts twice
+//   created  NOWPayments has the payout, the 2FA confirmation is still to do (a retry only confirms, never creates)
 //   verifying a confirmation is running
 //   sent      confirmed, waiting for FINISHED
 //   refused   NOWPayments proved nothing was created or it was REJECTED: the only state that may be sent again (new external id)
@@ -18,7 +20,24 @@ const CRYPTO_METHODS = ['litecoin', 'crypto'];
 // Answers that prove NOWPayments did not take the payout.
 const REFUSED = [400, 401, 402, 403, 404, 422, 429];
 
+const POLL_TRIES = 8;
+const POLL_MS = 3000;
+const DEFAULT_BUFFER_PERCENT = 3; // covers the 0.5 % conversion fee, a small rate move and the network fee of the payout
+
 const stateOf = (tx) => tx?.metadata?.cryptoPayout?.state;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// The coin the NOWPayments balance is held in (for example a stable coin). Empty = no conversion: every coin needs its own balance.
+function fundingCoin(env, coin) {
+  const fund = String(env.NOWPAYMENTS_FUNDING_COIN || '').trim().toLowerCase();
+  return fund && fund !== String(coin).toLowerCase() ? fund : null;
+}
+
+function bufferPercent(env) {
+  const raw = String(env.NOWPAYMENTS_CONVERSION_BUFFER_PERCENT ?? '').trim();
+  const value = Number(raw);
+  return raw && value >= 0 && value <= 20 ? value : DEFAULT_BUFFER_PERCENT;
+}
 
 // Only requests made through the coin list carry metadata.crypto; older Litecoin rows stay manual.
 const isNewStyleCrypto = (tx) => CRYPTO_METHODS.includes(tx?.method) && Boolean(tx?.metadata?.crypto?.coin);
@@ -52,7 +71,7 @@ function claim(txId, now, { verifyOnly }) {
       'metadata.adminAction': { $exists: false },
       ...(verifyOnly
         ? { 'metadata.cryptoPayout.state': 'created' }
-        : { 'metadata.cryptoPayout.state': { $in: [null, 'refused'] } }),
+        : { 'metadata.cryptoPayout.state': { $in: [null, 'refused', 'converting'] } }),
     },
     { $set: { 'metadata.cryptoPayout.state': verifyOnly ? 'verifying' : 'sending', 'metadata.cryptoPayout.claimedAt': new Date(now) } },
     { returnDocument: 'before' }
@@ -101,7 +120,46 @@ async function confirm(tx, api, base) {
   }
 }
 
-async function sendCryptoPayout(txId, { client, env = process.env, now = Date.now(), approvedBy } = {}) {
+// Changes the funding balance into the payout coin and waits (a few seconds) for FINISHED.
+// Returns null when the funds are there, otherwise the result to hand back (`converting` = still waiting, the job resumes it).
+async function convertFirst(tx, api, base, { usd, coin, fund, env, sleep }) {
+  let conv = tx.metadata?.cryptoPayout?.conversion || null;
+  let latest = null;
+  if (!conv?.id) {
+    const fromAmount = Math.ceil(usd * (1 + bufferPercent(env) / 100) * 100) / 100;
+    conv = { from: fund, to: coin, fromAmount };
+    // Stays `sending` (claimed) while we work: `converting` means "waiting, anybody may resume", and only exists once the conversion has an id.
+    await save(tx, { ...base, state: 'sending', conversion: conv }); // written before the call: a crash leaves it visible (sweep -> unknown)
+    try {
+      latest = await api.createConversion({ from: fund, to: coin, amount: fromAmount });
+    } catch (err) {
+      const proven = err instanceof NowPaymentsError && REFUSED.includes(err.status);
+      await save(tx, { ...base, state: proven ? 'refused' : 'unknown', conversion: proven ? null : conv, error: `Conversion: ${err.message}${proven ? '' : ' (it may exist: check the NOWPayments conversions)'}` });
+      return { state: proven ? 'refused' : 'unknown', tx };
+    }
+    conv = { ...conv, id: latest.conversionId, status: latest.status };
+    await save(tx, { conversion: conv });
+  }
+  for (let i = 0; i < POLL_TRIES; i += 1) {
+    if (!latest) {
+      try { latest = await api.getConversion(conv.id); } catch { latest = null; } // no answer: ask again
+    }
+    if (latest?.state === 'finished') {
+      await save(tx, { conversion: { ...conv, status: 'FINISHED', toAmount: latest.toAmount, finishedAt: new Date() } });
+      return null;
+    }
+    if (latest?.state === 'rejected') {
+      await save(tx, { ...base, state: 'refused', conversion: null, rejectedConversionId: conv.id, error: 'NOWPayments rejected the conversion (amount too small or balance too low?)' });
+      return { state: 'refused', tx };
+    }
+    latest = null;
+    if (i < POLL_TRIES - 1) await sleep(POLL_MS);
+  }
+  await save(tx, { state: 'converting', checkedAt: new Date(), error: null });
+  return { state: 'converting', tx };
+}
+
+async function sendCryptoPayout(txId, { client, env = process.env, now = Date.now(), approvedBy, sleep = wait } = {}) {
   const api = client || createNowPaymentsClient({ env }); // fails before anything is claimed
 
   // A payout that is `created` is only confirmed, never created a second time.
@@ -125,6 +183,14 @@ async function sendCryptoPayout(txId, { client, env = process.env, now = Date.no
 
   // Written down before sending: after a crash this row is never sent again by itself.
   await save(tx, { ...base, state: 'sending' });
+
+  // Balance held in one funding coin: change it into the payout coin first (the payout is created only after FINISHED).
+  const fund = fundingCoin(env, crypto.coin);
+  if (fund) {
+    const stopped = await convertFirst(tx, api, base, { usd, coin: crypto.coin, fund, env, sleep });
+    if (stopped) return stopped;
+    await save(tx, { ...base, state: 'sending' });
+  }
 
   let created;
   try {

@@ -15,7 +15,7 @@ class PayoutError extends Error {}
 // Admin approve / reject: only one of them, once, and never while a payout is in flight.
 // Crypto (NOWPayments) states that block an admin action. `failed` and `unknown` may still turn out paid,
 // so only a person who checked the NOWPayments dashboard may release them (`release: ['failed', 'unknown']`).
-const CRYPTO_IN_FLIGHT = ['sending', 'created', 'verifying', 'sent', 'unknown', 'failed'];
+const CRYPTO_IN_FLIGHT = ['sending', 'converting', 'created', 'verifying', 'sent', 'unknown', 'failed'];
 
 function claimAdminAction(txId, action, { release = [] } = {}) {
   const blocked = CRYPTO_IN_FLIGHT.filter((state) => !release.includes(state) || !['failed', 'unknown'].includes(state));
