@@ -2423,3 +2423,18 @@ Never push to `main` without asking right before; deploys are the user's; no pas
 - **Server:** staging par `7bca4b4`; `3c1e8c0` deploy baqi. IPv6 ki wajah se 403 aaya tha; IPv4 flag pm2 ko diya.
 - **Admin:** "Automatic up to" abhi 0 hai (pehle 5). Go-live se pehle tay karein.
 - **Baqi:** payout ka TXID aur export asli payout se abhi nahi dekha. Harun ko status bhejna, 2FA/whitelist ki email, fee mode, naye user ka rule (10 aur $100), logo/TRX/PDF ke faisle, aur Harun ki 2FA chaabi badalna (wo Discord mein aa gayi thi).
+
+---
+
+## 1 Jan 2027: the questions sent to NOWPayments support (text as drafted; the user pasted it into the support chat, wording there may differ slightly)
+
+**Round 1 (7 questions):**
+Subject: Payout API: paying out different coins from a single USDC balance (conversion via API). We integrate the Mass Payouts API (POST /v1/payout with 2FA verify). The custody balance will hold only USDC on Solana; users request payouts in several coins (LTC, BTC, ETH, SOL, TRX, DOGE, USDT TRC20). The blog says auto-conversion for payouts works only in the dashboard, not via API. Questions: 1) Is the flow "POST /v1/conversion (USDC Solana -> payout coin), wait for FINISHED, then POST /v1/payout" officially supported? 2) Exact currency codes for USDC on Solana and USDT on BSC (conversion and payout); which conversion pairs exist? 3) Minimum amounts for a conversion and for a payout per coin, conversion fee and who pays it. 4) Does POST /v1/conversion need only the JWT from /v1/auth or also 2FA; which error codes for too small amount or insufficient balance? 5) How long after FINISHED until the converted balance can be paid out? 6) Payouts need whitelisted wallet addresses but users enter their own: can the wallet whitelist be disabled and how long does it take? 7) Is "Withdrawal Fee Paid By" (Receiver/Sender) account level only or settable per payout via API?
+Answers: see section "NOWPayments support" above (round 1).
+
+**Round 2 (5 questions):**
+1) Minimum amount for POST /v1/conversion per pair and is there an API call to read it (payout minimum exists via API, conversion minimum only in the dashboard). 2) What exactly is deducted from the balance when we pay out (for example 20 USD in LTC, Withdrawal Fee Paid By Sender vs Receiver); is there a payout service fee on top of the network fee. 3) Which HTTP status and message for (a) payout with insufficient balance in the payout coin, (b) payout below the minimum, (c) conversion below the minimum or insufficient balance. 4) After a network timeout on POST /v1/payout we cannot tell whether it was created: is there a call to find a payout by our unique_external_id (or a list of payouts), and is unique_external_id enforced as unique. 5) Is there a sandbox / test mode for payouts and conversions.
+Answers: see round 2 above (no conversion-minimum API; only network fee, service-fee sentence unclear; errors "like general HTTP responses"; List of payouts + Get payout status exist; sandbox gone).
+
+**Also asked and answered (2FA):** disabling 2FA for payouts needs a written consent mail from the registration e-mail to whitelist@nowpayments.io (see above).
+**Still not answered by support:** the exact conversion minimum per pair, the exact error text for insufficient balance / below minimum (the real refusal we got on 1 Jan was "Payouts cannot be initiated because two-step authentication was disabled. Please try again in 2 hours."), whether the "service fee" sentence means no service fee.
