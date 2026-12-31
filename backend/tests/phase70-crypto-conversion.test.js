@@ -235,3 +235,23 @@ test('the conversion code writes no console output and no secret', () => {
   assert.ok(!/console\./.test(source));
   assert.ok(!/NOWPAYMENTS_(PASSWORD|2FA_SECRET|API_KEY)/.test(source));
 });
+
+test('any 4xx answer from NOWPayments is a refusal (nothing created), 408 and 5xx stay unknown', async () => {
+  for (const [status, expected] of [[409, 'refused'], [423, 'refused'], [403, 'refused'], [408, 'unknown'], [500, 'unknown'], [null, 'unknown']]) {
+    const store = makeStore();
+    const doc = store.add();
+    const client = fakeClient({ createPayout: () => { throw new NowPaymentsError('Payouts cannot be initiated because two-step authentication was disabled. Please try again in 2 hours.', status); } });
+    const result = await sendCryptoPayout('tx1', { client, env: {}, sleep: noSleep });
+    assert.equal(result.state, expected, `status ${status}`);
+    assert.equal(doc.metadata.cryptoPayout.state, expected);
+  }
+});
+
+test('a refused conversion (4xx other than the old list) is `refused` too', async () => {
+  const store = makeStore();
+  store.add();
+  const client = fakeClient({ createConversion: () => { throw new NowPaymentsError('amount too small', 409); } });
+  const result = await sendCryptoPayout('tx1', { client, env: ENV, sleep: noSleep });
+  assert.equal(result.state, 'refused');
+  assert.equal(client.calls.create, 0);
+});

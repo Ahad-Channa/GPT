@@ -18,7 +18,8 @@ const { usdOf, PayoutError, CRYPTO_IN_FLIGHT } = require('./payoutService');
 const STALE_MS = 2 * 60 * 1000;
 const CRYPTO_METHODS = ['litecoin', 'crypto'];
 // Answers that prove NOWPayments did not take the payout.
-const REFUSED = [400, 401, 402, 403, 404, 422, 429];
+// Any 4xx answer (except 408 "request timeout") is NOWPayments saying "no": nothing was created. No answer, a network error or a 5xx stays `unknown`.
+const isRefusal = (err) => err instanceof NowPaymentsError && Number.isInteger(err.status) && err.status >= 400 && err.status < 500 && err.status !== 408;
 
 const POLL_TRIES = 8;
 const POLL_MS = 3000;
@@ -133,7 +134,7 @@ async function convertFirst(tx, api, base, { usd, coin, fund, env, sleep }) {
     try {
       latest = await api.createConversion({ from: fund, to: coin, amount: fromAmount });
     } catch (err) {
-      const proven = err instanceof NowPaymentsError && REFUSED.includes(err.status);
+      const proven = isRefusal(err);
       await save(tx, { ...base, state: proven ? 'refused' : 'unknown', conversion: proven ? null : conv, error: `Conversion: ${err.message}${proven ? '' : ' (it may exist: check the NOWPayments conversions)'}` });
       return { state: proven ? 'refused' : 'unknown', tx };
     }
@@ -196,7 +197,7 @@ async function sendCryptoPayout(txId, { client, env = process.env, now = Date.no
   try {
     created = await api.createPayout({ externalId, address: crypto.address, currency: crypto.coin, usd, description: `TaskMint withdrawal ${tx._id}` });
   } catch (err) {
-    const proven = err instanceof NowPaymentsError && REFUSED.includes(err.status);
+    const proven = isRefusal(err);
     await save(tx, { ...base, state: proven ? 'refused' : 'unknown', error: err.message });
     return { state: proven ? 'refused' : 'unknown', tx };
   }
