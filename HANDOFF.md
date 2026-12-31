@@ -2367,3 +2367,59 @@ Never push to `main` without asking right before; deploys are the user's; no pas
 - Uska balance USDT **BSC** hai, hamare catalog mein sirf TRC20 hai. 2FA off karne par NOWPayments 24 ghante payout restrict karta hai (docs mein nahi, sirf us ke dialog mein).
 - Docs ne tay kiya: 2FA verify zaroori, secret server par chahiye. Ek stable coin se sab coins: auto-conversion sirf dashboard mein, API se nahi; API mein conversion endpoint hai, yani hum bana sakte hain lekin naya kaam (pehle tay nahi). Wallet whitelist default on, asli users ke liye NOWPayments se band karwana padega (Harun ka faisla).
 - Harun naraz hai, logo wapas karne ki nayi request bhi hai (aap ka faisla). Kuch code nahi badla.
+
+---
+
+## 1 Jan 2027 (night): conversion built, first REAL test on Harun's account, support answers, bug fixed
+
+### 1. What Harun said (30 Dec - 1 Jan, Discord)
+- He is impatient ("others did it in one day", "I want to finish"). He deposited about $9.75 as **USDC on Solana** (not USDT BSC any more) and asked for ONE stable-coin balance that pays out every coin automatically. He pasted an AI text with the flow (conversion via API, wait FINISHED, then payout with `to_amount`), and pasted the 2FA key in Discord (NOT written here; it must be replaced: ask Harun to set 2FA up again after the tests).
+- New requests (NOT decided, the user's alone): TRX logo, header logo undo, **export as PDF (not editable)**.
+- Harun asked why the key is needed; answered: payouts need a 2FA code, the server builds it from the same key (NOWPayments docs: "automate 2fa by implementing the OTP generation library").
+
+### 2. NOWPayments support (written answers, user asked in the support chat)
+- Round 1: converting inside custody and then paying by API is supported; conversion fee 0.5 % on the custody balance; **no 2FA for conversion**; available within minutes; wallet whitelist off = request in the dashboard (Whitelist > "send request"), up to 48 h; "Withdrawal fee paid by" is account level.
+- Disable 2FA for payouts: only after a written consent mail from the REGISTRATION e-mail to whitelist@nowpayments.io with the text "I'd like to confirm to disable 2fa for payouts and take all the risks related to it" (up to 2 business days). Harun's decision.
+- Round 2: no API for the minimum conversion amount (dashboard only); for withdrawals only the network fee applies (the sentence about a service fee was unclear, probably "no"); errors "like general HTTP responses", no list; "List of payouts" and "Get payout status" endpoints exist (could later resolve `unknown` by searching); **sandbox no longer exists**: test on production with near-minimum amounts in low-fee coins (minimums on https://nowpayments.io/status-page).
+- The 12-section interactive guide (netlify) was read: no answers to the open questions; it confirms the payout flow, that payouts need Custody + IP/wallet whitelist + payout verification, payout webhooks exist (`ipn_callback_url`, `x-nowpayments-sig`).
+
+### 3. Code (branch `merge-main-test`, pushed, NOT on main)
+- `7bca4b4` **conversion before the payout.** `NOWPAYMENTS_FUNDING_COIN` (server `.env`, optional; here `usdcsol`) names the coin the balance is held in. `cryptoPayout.js` `convertFirst`: converts `usd + 3 %` (buffer, env `NOWPAYMENTS_CONVERSION_BUFFER_PERCENT`, rounded up to cents; covers 0.5 % fee, rate move, network fee) via `POST /v1/conversion` (JWT only), polls up to about 24 s for FINISHED, then creates the payout (`fiat_amount` USD) and verifies it with the 2FA code. A conversion still waiting leaves the row `converting`; Approve again or the job resumes it; it never converts twice (conversion id is stored in `metadata.cryptoPayout.conversion`); REJECTED conversion = `refused`, no payout. Without the env var nothing changes. Client: `createConversion`, `getConversion`. Admin Withdrawals shows "converting the balance first". Tests `backend/tests/phase70-crypto-conversion.test.js`.
+- `3c1e8c0` **any 4xx answer from NOWPayments = refusal** (nothing created, `refused`); only no answer / 408 / 5xx stay `unknown`. Reason: the real refusal below had a status outside the old list and the row got stuck in `unknown`.
+- Tests: phase 63, 66, 67, 68, 69, 70 and frontend `crypto-payouts` pass (run per file; the 7 files that never exit on this PC are unchanged).
+
+### 4. Server (staging) and account state
+- Staging was at `7bca4b4`; **`3c1e8c0` still to deploy**. `.env` has the four `NOWPAYMENTS_*` values plus `NOWPAYMENTS_FUNDING_COIN=usdcsol` (no values here). Staging cron stays off (`DISABLE_CRON_JOBS=true`), so a waiting payout is advanced by clicking Approve again.
+- **IPv6 problem:** the server called NOWPayments over IPv6 (`2a02:c207:2284:7054::1`), only the IPv4 was whitelisted: balance / payout calls gave 403 "Invalid IP" (login does not check the IP). Fixed with `NODE_OPTIONS=--dns-result-order=ipv4first` given to pm2 (`NODE_OPTIONS="--dns-result-order=ipv4first" pm2 restart taskmint-staging-backend --update-env && pm2 save`; checked in `/proc/<pid>/environ`). Adding the IPv6 address to the NOWPayments IP whitelist is the backup.
+- Account facts: the real currency code for USDC on Solana is `usdcsol` (seen in `GET /v1/currencies`, together with `ltc`, `trx`, `doge`); Litecoin payout minimum 0.0006 LTC. The own test Litecoin address is whitelisted ("Whitelisted"). A request to disable address whitelisting is already sent (banner in the dashboard, up to 48 h).
+- **Admin setting changed for the test:** Crypto "Automatic up to" is now **0** (every request waits for the admin), it was 5 (daily cap 10). Decide before go-live. Minimum $1, fee 5 % per coin unchanged. The settings are shared with live (one MongoDB).
+- The test user got +1000 coins through Admin > Users > Adjust balance (shows as "Bonus" in the live feed, counts for VIP).
+
+### 5. First REAL test (1 Jan 2027, about 01:35-01:42)
+- Test user withdrew 1,500 coins in Litecoin (fee 75, value $1.43) to the whitelisted address. Approve (TXID empty): the conversion ran on the real account: **USDC 9.757162 -> 8.287162 (1.47 USDC), LTC +0.03659**. The first Approve ended in "converting" (24 s window), the second Approve created the payout, which **NOWPayments refused**: "Payouts cannot be initiated because two-step authentication was disabled. Please try again in 2 hours." (Harun toggled 2FA to read the key; this is NOWPayments' security block.) **Nothing was sent** (balances unchanged afterwards, payout history empty).
+- The row became `unknown` ("no answer") because of the old status list: fixed by `3c1e8c0`. For this one row, after the waiting time and after checking the dashboard (no payout), it must be marked `refused` once (one-line update of `metadata.cryptoPayout.state` in MongoDB on the server for the one pending crypto row of the test user, state `unknown`), then Approve again: the stored FINISHED conversion is reused, no second conversion.
+- Not yet seen at all with a real payout: verify with the 2FA code (key not yet tried: the login test with the key code only checked the HTTP login 200 and the 6-digit code `totp`), FINISHED, TXID, the export row.
+
+### 6. Drafts for Harun (German; the user decides what to send, not confirmed which were sent)
+- Status: the conversion worked on his account, the payout is blocked 2 hours by NOWPayments after his 2FA change (nothing sent, balance only converted), I try again after the time. How to turn off the wallet whitelist (request already sent, up to 48 h) and, if he wants, payouts-2FA (mail text above, up to 2 business days), with the risk sentence (no 2FA + no wallet whitelist = anyone with the API key can send to any address). Delay is on NOWPayments' side. Do not say "everything is done": payout + TXID + export are not proven yet; fee mode, TRX logo, header logo, PDF export are open.
+
+### 7. Open items / decisions (the user's alone)
+- Fee mode (recipient pays) NOT built; new-user rule: Harun said 10 payouts AND $100 total (default is 10 payouts, dollars off, "either"); logo and PDF requests; per-coin minimum withdrawal in the admin (conversion minimum is unknown, a $1.43 net payout worked, $1 request would not: fee 5 % + 3 % buffer under the likely $1 conversion minimum); buffer too small for tiny BTC / ETH payouts (network fee); NOWPayments balance is only about $8.3 USDC + 0.0366 LTC: Harun must refill before real use (an admin alert for a low balance would be good); if Harun disables payout 2FA the code needs a small change (skip verify when the payout is not waiting for it, make `NOWPAYMENTS_2FA_SECRET` optional); a one-time link tool for secrets is still not ready; ask Harun to replace the 2FA key (it was in Discord).
+
+---
+
+## TO DO AT THE OFFICE (next session, from 1 Jan 2027, after about 03:40 server time) - start here
+
+1. Deploy `3c1e8c0` on staging (`git pull --ff-only origin merge-main-test`, `npm install`, restart backend WITH `NODE_OPTIONS="--dns-result-order=ipv4first" pm2 restart taskmint-staging-backend --update-env && pm2 save`, frontend build is not needed for this commit). Check the Litecoin row in Admin > Withdrawals.
+2. Check NOWPayments > Balance > History: no crypto payout exists for the test. Then mark the one `unknown` row `refused` (see 5.), Approve (TXID empty), Approve again after 1-2 minutes until Completed; check the TXID, the row in the export, and that no second conversion appeared.
+3. If NOWPayments refuses again, read the message in the row, send it to Claude; do not approve other rows (staging shares the database with live).
+4. Then tiny tests per cheap coin (TRX, DOGE; USDC Solana has $8 left), look at conversion minimum errors (raise the minimum withdrawal or the amount), and write down the result.
+5. Send Harun the status (section 6) and, when he turns off wallet whitelist / payout 2FA, adjust the code; decide fee mode, new-user rule, logo / TRX / PDF requests with Harun (price is the user's).
+6. Phase 4 go-live list: live server env values on ONE server only, `NOWPAYMENTS_FUNDING_COIN`, whitelist the live server IP (IPv4 and IPv6) and switch off the test server, "Automatic up to" decision, balance, replace the 2FA key, merge to `main` only after asking right before.
+
+### ROMAN URDU
+- **Ho gaya:** conversion ka code (`7bca4b4`) aur 4xx wala fix (`3c1e8c0`), dono `merge-main-test` par push. Asli account par pehla test: conversion kamyab (1.47 USDC se LTC 0.03659), payout NOWPayments ne 2FA badalne ki wajah se 2 ghante ke liye mana kar di. Paisa nahi gaya.
+- **Row "unknown" hui** (bug): fix `3c1e8c0` mein. Us ek row ko server par ek baar "refused" karna hai, phir Approve.
+- **Server:** staging par `7bca4b4`; `3c1e8c0` deploy baqi. IPv6 ki wajah se 403 aaya tha; IPv4 flag pm2 ko diya.
+- **Admin:** "Automatic up to" abhi 0 hai (pehle 5). Go-live se pehle tay karein.
+- **Baqi:** payout ka TXID aur export asli payout se abhi nahi dekha. Harun ko status bhejna, 2FA/whitelist ki email, fee mode, naye user ka rule (10 aur $100), logo/TRX/PDF ke faisle, aur Harun ki 2FA chaabi badalna (wo Discord mein aa gayi thi).
