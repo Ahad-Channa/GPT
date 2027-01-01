@@ -18,7 +18,15 @@ const BODY = { fontFamily: '"Poppins", sans-serif' };
 const ICONS = { book: FiBook, paypal: FaPaypal, bank: FaUniversity, visa: FaCreditCard, giftcard: FaGift, litecoin: SiLitecoin };
 const ICON_COLORS = { paypal: '#00457C', bank: '#24324D', visa: '#1A1F71', giftcard: '#7C3AED', litecoin: '#345D9D' };
 // One icon per crypto coin (ids as in backend/services/payouts/cryptoCoins.js).
-const COIN_ICONS = { ltc: SiLitecoin, btc: SiBitcoin, eth: SiEthereum, usdttrc20: SiTether, doge: SiDogecoin, trx: FaCoins, sol: SiSolana };
+// react-icons has no Tron mark: a small own one (outlined triangle with the inner facet), coloured by the tile.
+const TronIcon = ({ size = 34, style }) => (
+  <svg viewBox="0 0 64 64" width={size} height={size} style={style} fill="currentColor" aria-hidden="true">
+    <path fillRule="evenodd" d="M4 6l56 12-26 41L4 6zm10.5 9.6l19.4 31.3 17.7-27.9-37.1-3.4z" />
+    <path d="M19 19.5l13.5 2.6-7.6 12.1z" />
+  </svg>
+);
+
+const COIN_ICONS = { ltc: SiLitecoin, btc: SiBitcoin, eth: SiEthereum, usdttrc20: SiTether, doge: SiDogecoin, trx: TronIcon, sol: SiSolana };
 const COIN_COLORS = { ltc: '#345D9D', btc: '#F7931A', eth: '#627EEA', usdttrc20: '#26A17B', doge: '#C2A633', trx: '#E50914', sol: '#9945FF' };
 
 const money = (value, currency) => `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${currency}`;
