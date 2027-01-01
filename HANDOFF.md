@@ -2464,3 +2464,27 @@ Answers: see round 2 above (no conversion-minimum API; only network fee, service
 - Header logo wapas kiya (`280e2d2`), TRON ka asli logo laga (`2ff5e1a`), 8th coin USDC (Solana) add hua (`4980adb`). Sab `merge-main-test` par push, staging par deploy ghar se aap karenge.
 - PDF export abhi nahi bana (naya library, aap ka faisla). Fee mode, naye user ki "10 aur $100" rule aur payout ka asli test abhi baqi hain.
 - Ghar par: deploy command upar, phir wallet (8 tiles), header (light/dark), phir payout test (pehle dashboard mein payout history khali dekhein, "unknown" row ko "refused" karein, phir Approve). 2FA key chat mein ya file mein nahi.
+
+---
+
+## 2 Jan 2027 (00:45-00:55 server time): second real payout try, refused again because of Harun's 2FA switch
+
+### What happened (staging, Harun's real NOWPayments account)
+- Staging is on `2ff5e1a` (contains the 4xx fix `3c1e8c0`, checked with `git merge-base --is-ancestor`); backend restarted with `NODE_OPTIONS=--dns-result-order=ipv4first` (`--update-env`, `pm2 save`).
+- NOWPayments dashboard Balance > History > Crypto payout: "No transactions yet" (nothing was ever sent). Balances unchanged: USDC Solana about 8.287, LTC 0.03659, total about $9.77.
+- The old test row (user `iamitskode`, 1,425 coins, fee 75, Litecoin) was still `unknown`. Set once to `refused` with a one-time server one-liner (`updateOne` on that user's pending withdrawal with state `unknown`, printed `updated 1`). Admin then showed "NOWPayments: refused, nothing was sent (approve to try again)".
+- Approve (TXID empty) -> NOWPayments answered: "Payouts cannot be initiated because two-step authentication was disabled. Please try again in **24 hours**." The new code handled it right: message "NOWPayments did not send it", row stays `refused` and pending, no second conversion (the FINISHED conversion stays stored).
+- Lesson: the NOWPayments restriction starts again every time the 2FA switch on Harun's account changes (earlier text said 2 hours, now 24 hours). Harun turned 2FA off again on 2 Jan (his login did not work), so the timer most likely restarted. **Nobody should touch the 2FA setting until the payout test is finished.**
+
+### Still proven / not proven
+- Proven on the real account: auth, balance over IPv4, conversion (USDC -> LTC), 4xx refusal shown clearly, retry path.
+- NOT yet proven: the payout itself, 2FA verify with the text key, FINISHED + TXID, export row, retry without a second conversion.
+
+### Next
+1. Harun: leave 2FA exactly as it is (on or off, but no more toggling). If payout 2FA should stay off, the written consent mail from the registration e-mail to NOWPayments is the official way (his decision); then our code needs a small change (skip the verify step, make `NOWPAYMENTS_2FA_SECRET` optional).
+2. Retry: about 24 hours after the last switch (ask Harun the exact time), plain Approve on the same row, TXID empty, again after 1-2 minutes until Completed. No server command needed any more.
+3. If it still refuses: copy the exact message; do not mark anything by hand unless the dashboard shows no payout.
+
+### ROMAN URDU
+- Doosri koshish bhi NOWPayments ne refuse ki (2FA ki wajah se, ab "24 hours"). Paisa nahi gaya, dashboard khali hai. Naya code theek chala: saaf message, row "refused" rahi, conversion dobara nahi hui.
+- Harun ne aaj phir 2FA badla, is liye timer shayad dobara shuru hua. Jab tak test khatam na ho 2FA ko na chhere. Kam az kam 24 ghante baad wohi row dobara Approve.
