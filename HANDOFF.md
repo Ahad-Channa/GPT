@@ -2438,3 +2438,29 @@ Answers: see round 2 above (no conversion-minimum API; only network fee, service
 
 **Also asked and answered (2FA):** disabling 2FA for payouts needs a written consent mail from the registration e-mail to whitelist@nowpayments.io (see above).
 **Still not answered by support:** the exact conversion minimum per pair, the exact error text for insufficient balance / below minimum (the real refusal we got on 1 Jan was "Payouts cannot be initiated because two-step authentication was disabled. Please try again in 2 hours."), whether the "service fee" sentence means no service fee.
+
+---
+
+## 1 Jan 2027 (evening): header logo undone, TRX logo, 8th coin USDC (Solana) built; what to check at home
+
+### What Harun asked (Discord, 1 Jan 02:03 and 18:02-18:18)
+- "On the website the 8th coin is still missing; the Tron logo is wrong; export as PDF; undo the header logo (it is big and bad now, the change brought nothing)". He later clarified the header logo is still the last one (the designer's "improvement" only made it bigger), and that the Tron logo on the tile is "some random logo, not Tron's". He had already named 8 coins: **bitcoin, litecoin, solana, tron, usdt, usdc, ethereum, dogecoin**.
+- The user told him the 2FA / conversion status (German text, the 0.5 % conversion fee, about 0.007 USD on the 1.47 USDC test conversion; the real number is in his NOWPayments conversion history) and asked him for the OTP by e-mail and for the logo file.
+
+### What was done (all on `merge-main-test`, pushed, NOT on main, NOT yet deployed at the time of writing)
+- `280e2d2` **Header logo undone:** `git revert` of `a83cd67`, `a7290b4`, `2d87228` (designer's sharper file). Main header is the inline SVG again (old wordmark colour), offerwall header back to the old size, `logo final dark.svg` removed. Landing logo and other logo work untouched. `logo-pixel-paths` test fails, as it already did before (baseline).
+- `3f2ef69` then `2ff5e1a` **TRON tile logo:** first my own drawing (wrong), now the real Tron mark (red circle, white facets; path from the CC0 cryptocurrency-icons set) as `TronIcon` in `frontend/src/components/wallet/PayoutOptions.jsx`.
+- `4980adb` **8th coin = USDC on Solana** (`usdcsol`, address like Solana, no memo / tag): `COIN_CATALOG` in `backend/services/payouts/cryptoCoins.js`, `CRYPTO_COINS` in `AdminSettings.jsx` (same order; a test keeps both lists equal), own `UsdcIcon` in `PayoutOptions.jsx`. The catalog now has 8 coins: LTC, BTC, ETH, USDT (TRC20), DOGE, TRX, SOL, USDC (Solana); up to 8 can be on. For `usdcsol` payouts the conversion step is skipped when `NOWPAYMENTS_FUNDING_COIN=usdcsol` (same coin; `fundingCoin()` returns null). Tests: phase67 (12), 68, 69, 70, frontend `crypto-payouts` pass; builds ok.
+- Not done: **export as PDF** (no PDF library in the project, new work, the user decides; plan in the plan notes: `pdfkit`, PDF next to the CSV), fee mode, new-user rule "10 AND $100", per-coin minimum vs conversion minimum.
+- Open question for Harun: is USDT meant as TRC20 (what we have) or another network.
+
+### To check at home (the user does it)
+1. Deploy on staging (backend and frontend changed): `cd /var/www/taskmint-staging && git pull --ff-only origin merge-main-test && cd backend && npm install && NODE_OPTIONS="--dns-result-order=ipv4first" pm2 restart taskmint-staging-backend --update-env && pm2 save && cd ../frontend && npm install && npm run build && pm2 restart taskmint-ssl-frontend`. `git log --oneline -1` must show `2ff5e1a` or newer.
+2. Wallet: 8 tiles (USDC Solana, TRON with the real logo). Admin > Settings > Crypto: 8 coins, tick USDC. Header in light and dark mode back to the old look.
+3. Payout test (still open): deploy includes `3c1e8c0`; check NOWPayments payout history is empty, mark the ONE `unknown` test row `refused` (after looking at it with `find` first), Approve (TXID empty), Approve again after 1-2 minutes. The 2FA key must be the CURRENT one; never write it into a file. Harun was asked to confirm 2FA is on.
+4. Harun: send him the updated state (logo undone, TRON logo, USDC as 8th coin) only when the staging check looks right; the PDF export is not built, no date, no price.
+
+### ROMAN URDU
+- Header logo wapas kiya (`280e2d2`), TRON ka asli logo laga (`2ff5e1a`), 8th coin USDC (Solana) add hua (`4980adb`). Sab `merge-main-test` par push, staging par deploy ghar se aap karenge.
+- PDF export abhi nahi bana (naya library, aap ka faisla). Fee mode, naye user ki "10 aur $100" rule aur payout ka asli test abhi baqi hain.
+- Ghar par: deploy command upar, phir wallet (8 tiles), header (light/dark), phir payout test (pehle dashboard mein payout history khali dekhein, "unknown" row ko "refused" karein, phir Approve). 2FA key chat mein ya file mein nahi.
