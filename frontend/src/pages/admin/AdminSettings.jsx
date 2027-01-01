@@ -89,6 +89,7 @@ export const CRYPTO_COINS = [
   { id: 'doge', label: 'Dogecoin' },
   { id: 'trx', label: 'TRON' },
   { id: 'sol', label: 'Solana' },
+  { id: 'usdcsol', label: 'USDC (Solana)' },
 ];
 export const MAX_CRYPTO_COINS = 8;
 const cryptoForm = (saved) => {

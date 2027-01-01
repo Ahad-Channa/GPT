@@ -26,8 +26,16 @@ const TronIcon = ({ size = 34, style }) => (
   </svg>
 );
 
-const COIN_ICONS = { ltc: SiLitecoin, btc: SiBitcoin, eth: SiEthereum, usdttrc20: SiTether, doge: SiDogecoin, trx: TronIcon, sol: SiSolana };
-const COIN_COLORS = { ltc: '#345D9D', btc: '#F7931A', eth: '#627EEA', usdttrc20: '#26A17B', doge: '#C2A633', trx: '#E50914', sol: '#9945FF' };
+// USDC: blue circle with a dollar sign (no USDC mark in react-icons).
+const UsdcIcon = ({ size = 34, style }) => (
+  <svg viewBox="0 0 64 64" width={size} height={size} style={style} aria-hidden="true">
+    <circle cx="32" cy="32" r="30" fill="currentColor" />
+    <text x="32" y="43" textAnchor="middle" fontSize="34" fontWeight="700" fontFamily="Arial, sans-serif" fill="#fff">$</text>
+  </svg>
+);
+
+const COIN_ICONS = { ltc: SiLitecoin, btc: SiBitcoin, eth: SiEthereum, usdttrc20: SiTether, doge: SiDogecoin, trx: TronIcon, sol: SiSolana, usdcsol: UsdcIcon };
+const COIN_COLORS = { ltc: '#345D9D', btc: '#F7931A', eth: '#627EEA', usdttrc20: '#26A17B', doge: '#C2A633', trx: '#E50914', sol: '#9945FF', usdcsol: '#2775CA' };
 
 const money = (value, currency) => `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${currency}`;
 

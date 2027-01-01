@@ -25,6 +25,8 @@ const COIN_CATALOG = Object.freeze([
   { id: 'trx', symbol: 'TRX', label: 'TRON', network: 'Tron', address: /^T[1-9A-HJ-NP-Za-km-z]{33}$/ },
   // Solana without memo / tag (not needed for Solana). NOWPayments checks the address again when it is configured.
   { id: 'sol', symbol: 'SOL', label: 'Solana', network: 'Solana', address: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/ },
+  // USDC on Solana (the 8th coin Harun named). Same address format as Solana; no memo / tag.
+  { id: 'usdcsol', symbol: 'USDC', label: 'USDC (Solana)', network: 'Solana', address: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/ },
 ]);
 
 const coinById = (id) => COIN_CATALOG.find((c) => c.id === String(id || '').toLowerCase()) || null;

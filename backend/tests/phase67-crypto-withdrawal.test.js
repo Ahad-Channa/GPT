@@ -255,3 +255,12 @@ test('wiring: model, wallet route, settings route and approve rule', () => {
   // nothing sends a payout in this phase
   assert.ok(!/createPayout|verifyPayout/.test(read('services/payouts/cryptoCoins.js')));
 });
+
+test('the 8th coin: USDC on Solana is in the catalog, uses the Solana address format and the NOWPayments code usdcsol', () => {
+  assert.equal(COIN_CATALOG.length, 8);
+  const sol = '7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV';
+  assert.equal(checkAddress('usdcsol', sol), true);
+  assert.equal(checkAddress('usdcsol', 'not-an-address'), false);
+  assert.equal(checkAddress('usdcsol', ADDRESS.eth), false);
+  assert.equal(MAX_ENABLED_COINS >= COIN_CATALOG.length, true); // all 8 can be on at once
+});
